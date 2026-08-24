@@ -245,6 +245,95 @@ impl Estimate {
         }
     }
 
+    /// The same update, with the observation's evidence **aged** to the instant `as_of`.
+    ///
+    /// # ⭐ Why this exists as a separate method rather than replacing [`Estimate::update`]
+    ///
+    /// Until this, a GPS fix taken six hours ago folded with exactly the sigma it had when it
+    /// was taken. That is wrong in the dangerous direction — stale evidence keeps full
+    /// authority — and it is the second of the two gaps `notes/40` §2 names. A participant who
+    /// measured their position accurately last week and has since moved would have that old fix
+    /// outvote everything since, because nothing in the arithmetic knew it was old.
+    ///
+    /// ⭐ The correction is [`crate::cell::staleness_widening`], and note the *form* of it.
+    /// Nothing is evicted and no rule says "discard after N minutes". The observation's sigma
+    /// simply grows with age until it stops being separated from the field and stops deciding
+    /// anything. That is death by widening, and it is the same procedure the whole crate uses
+    /// for everything else — one decision rule, applied to freshness as well as to value.
+    ///
+    /// # ⚠️ Why `update` is left alone
+    ///
+    /// [`Estimate::update`]'s docs promise **order-independence**: the gain depends only on the
+    /// two sigmas, so folding a log in any order gives the same answer, and that is what makes
+    /// `fold(log) == cache` a fair test rather than a coincidence. Ageing depends on *when you
+    /// ask*, so an aged fold is a function of `(log, as_of)` rather than of `log` alone. Folding
+    /// ageing into `update` would silently break the promise the server's cache test relies on.
+    ///
+    /// So there are two folds, and the difference is stated rather than hidden:
+    /// [`Estimate::fold`] is the ledger's definition, reproducible forever from the log alone;
+    /// [`Estimate::fold_as_of`] is what to show a reader *now*. ⚠️ Anything written back to the
+    /// ledger must come from the former.
+    ///
+    /// An observation taken *after* `as_of` is not aged — see
+    /// [`crate::cell::staleness_widening`], which returns zero for a negative age. A clock skew
+    /// must not be able to erase good evidence.
+    pub fn update_as_of(&self, observation: &Observation, as_of: Utc) -> Estimate {
+        let Some((target, sigma_o)) = observation.constraint_on(self.at) else {
+            return *self;
+        };
+
+        // Julian days to milliseconds. ⚠️ Via `unix()` rather than by scaling `julian()`
+        // directly: the difference of two large Julian day numbers loses precision that the
+        // Unix-epoch form keeps, and an age is a difference.
+        let age_ms = (as_of.unix() - observation.taken_at().unix()) * 1_000.0;
+
+        // ⚠️ Widening is *relative* to the observation's own sigma, not an absolute number of
+        // metres. An absolute widening would punish a 5 m GPS fix and a 25 km corridor equally,
+        // which would make an hour-old fix worse than a fresh corridor — exactly backwards. As a
+        // multiplier, a headway-aged observation loses the same *fraction* of its authority
+        // whatever scale it started at.
+        let inflation = 1.0 + crate::cell::staleness_widening(age_ms, 1.0);
+        let sigma_o = (sigma_o * inflation).max(MIN_SIGMA_M);
+
+        let sigma_e = self.sigma_m.max(MIN_SIGMA_M);
+        let var_e = sigma_e * sigma_e;
+        let var_o = sigma_o * sigma_o;
+        let gain = var_e / (var_e + var_o);
+
+        let (de, dn) = offset_m(self.at, target);
+        let at = translate_m(self.at, de * gain, dn * gain);
+        let var_post = (1.0 - gain) * var_e;
+
+        Estimate {
+            at,
+            sigma_m: var_post.sqrt().max(MIN_SIGMA_M),
+            as_of: Some(observation.taken_at()),
+            observation_count: self.observation_count.saturating_add(1),
+            strongest_source: Some(match self.strongest_source {
+                Some(existing) => existing.max(observation.source()),
+                None => observation.source(),
+            }),
+        }
+    }
+
+    /// This estimate's uncertainty as a [`crate::cell::Cell`] in metres.
+    ///
+    /// ⭐ The bridge that lets a position take part in the same ranking as a price or a journey
+    /// time. Two candidate locations whose cells overlap cannot be ranked, and
+    /// [`crate::cell::rank`] will say so rather than pick the one with the smaller midpoint.
+    ///
+    /// ⚠️ An uninformed estimate is [`crate::cell::Cell::unknown`], not a very wide finite band.
+    /// The distinction is load-bearing: an unknown never wins a separation test *and never loses
+    /// one either*, so an unmeasured participant stays a live hypothesis instead of being ranked
+    /// last on the strength of a placeholder sigma nobody measured.
+    pub fn sigma_cell(&self) -> crate::cell::Cell {
+        if !self.is_informed() {
+            return crate::cell::Cell::unknown(crate::cell::CellUnit::Metres);
+        }
+        crate::cell::Cell::from_floor(0.0, self.sigma_m.max(MIN_SIGMA_M), crate::cell::CellUnit::Metres)
+            .unwrap_or_else(|_| crate::cell::Cell::unknown(crate::cell::CellUnit::Metres))
+    }
+
     /// Fold an observation log into an estimate.
     ///
     /// ⭐ **This is the definition of the estimate; the server's running filter is a cache of
@@ -256,6 +345,21 @@ impl Estimate {
     ) -> Estimate {
         log.into_iter()
             .fold(Estimate::uninformed(near), |est, obs| est.update(obs))
+    }
+
+    /// The same fold, with every observation aged to `as_of`.
+    ///
+    /// ⚠️ **This is a view, not the ledger's definition.** See [`Estimate::update_as_of`]:
+    /// the answer depends on when you ask, so it must not be written back as though it were a
+    /// property of the log. Use [`Estimate::fold`] for anything persisted.
+    pub fn fold_as_of<'a>(
+        near: Geodetic,
+        log: impl IntoIterator<Item = &'a Observation>,
+        as_of: Utc,
+    ) -> Estimate {
+        log.into_iter().fold(Estimate::uninformed(near), |est, obs| {
+            est.update_as_of(obs, as_of)
+        })
     }
 
     /// The estimate as an [`Extent`], for handing to
@@ -884,5 +988,96 @@ mod tests {
         let (de, dn) = offset_m(HARARE, there);
         let back = translate_m(HARARE, de, dn);
         assert!(great_circle_km(back, there) < 0.001);
+    }
+
+    #[test]
+    fn a_stale_observation_moves_the_estimate_less_than_a_fresh_one() {
+        // ⭐ The gap this closes, asserted end to end. The same fix, folded twice against the
+        // same prior; the only difference is how long ago it was taken.
+        let day = t(2_460_000.5);
+        let obs = Observation::fix(at(-17.9, 31.1), 30.0, Source::Instrument, day);
+        let prior = Estimate::uninformed(HARARE);
+
+        let fresh = prior.update_as_of(&obs, day);
+        // A week later.
+        let stale = prior.update_as_of(&obs, t(2_460_007.5));
+
+        assert!(
+            stale.sigma_m > fresh.sigma_m,
+            "stale {} should be wider than fresh {}",
+            stale.sigma_m,
+            fresh.sigma_m
+        );
+        // ⚠️ It still counts as an observation — nothing was evicted, it just carries less weight.
+        assert_eq!(stale.observation_count, 1);
+        assert!(stale.rests_on_observation());
+    }
+
+    #[test]
+    fn ageing_at_the_observations_own_instant_matches_the_unaged_update() {
+        // ⚠️ Zero age must be exactly the old behaviour, or the two folds would disagree on a
+        // fresh log and `fold(log) == cache` would stop being a fair test.
+        let day = t(2_460_000.5);
+        let obs = Observation::fix(at(-17.9, 31.1), 30.0, Source::Instrument, day);
+        let prior = Estimate::uninformed(HARARE);
+        let plain = prior.update(&obs);
+        let aged = prior.update_as_of(&obs, day);
+        assert!((plain.sigma_m - aged.sigma_m).abs() < 1e-9);
+        assert!(great_circle_km(plain.at, aged.at) < 1e-9);
+    }
+
+    #[test]
+    fn an_observation_from_the_future_is_not_aged() {
+        // ⚠️ A clock skew must not be able to erase good evidence.
+        let obs = Observation::fix(at(-17.9, 31.1), 30.0, Source::Instrument, t(2_460_007.5));
+        let prior = Estimate::uninformed(HARARE);
+        let asked_earlier = prior.update_as_of(&obs, t(2_460_000.5));
+        let at_its_instant = prior.update_as_of(&obs, t(2_460_007.5));
+        assert!((asked_earlier.sigma_m - at_its_instant.sigma_m).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_fresh_observation_outweighs_a_stale_one_that_disagrees() {
+        // ⭐ The behaviour that actually matters on the page: a participant who measured
+        // accurately last week and has since moved should not have the old fix win.
+        let old_day = t(2_460_000.5);
+        let now = t(2_460_030.5);
+        let stale_here = Observation::fix(at(-17.0, 31.0), 30.0, Source::Instrument, old_day);
+        let fresh_there = Observation::fix(at(-18.0, 31.0), 30.0, Source::Instrument, now);
+        let log = [stale_here, fresh_there];
+
+        let aged = Estimate::fold_as_of(HARARE, log.iter(), now);
+        let to_fresh = great_circle_km(aged.at, at(-18.0, 31.0));
+        let to_stale = great_circle_km(aged.at, at(-17.0, 31.0));
+        assert!(
+            to_fresh < to_stale,
+            "aged fold sat {to_fresh} km from the fresh fix and {to_stale} km from the stale one"
+        );
+    }
+
+    #[test]
+    fn an_uninformed_estimate_has_an_unknown_sigma_cell() {
+        // ⭐ Not a very wide finite band: an unknown never wins a separation test and never
+        // loses one either, so an unmeasured participant stays a live hypothesis.
+        assert!(Estimate::uninformed(HARARE).sigma_cell().is_unknown());
+
+        let obs = Observation::fix(at(-17.9, 31.1), 30.0, Source::Instrument, t(2_460_000.5));
+        let informed = Estimate::uninformed(HARARE).update(&obs);
+        let c = informed.sigma_cell();
+        assert!(!c.is_unknown());
+        assert_eq!(c.unit, crate::cell::CellUnit::Metres);
+    }
+
+    #[test]
+    fn the_unaged_fold_is_still_the_ledgers_definition() {
+        // ⚠️ `fold` must remain a function of the log alone, whatever `fold_as_of` does.
+        let log = [
+            Observation::fix(at(-17.9, 31.1), 30.0, Source::Instrument, t(2_460_000.5)),
+            Observation::fix(at(-17.8, 31.0), 40.0, Source::Instrument, t(2_460_005.5)),
+        ];
+        let a = Estimate::fold(HARARE, log.iter());
+        let b = Estimate::fold(HARARE, log.iter());
+        assert_eq!(a.sigma_m, b.sigma_m);
+        assert_eq!(a.observation_count, 2);
     }
 }

@@ -38,7 +38,7 @@
 use std::collections::HashMap;
 
 use olduvai_core::fusion::{Estimate, Observation};
-use olduvai_core::orbit::Geodetic;
+use olduvai_core::orbit::{Geodetic, Utc};
 
 /// Every participant's observation log, and the running estimate folded from it.
 #[derive(Debug, Default)]
@@ -111,6 +111,27 @@ impl Positions {
             .map(|e| Estimate::fold(e.origin, &e.log))
     }
 
+    /// ⭐ Recompute from the log with every observation aged to `as_of`.
+    ///
+    /// The same fold as [`Positions::refold`], with one difference that decides where it may
+    /// be used: each observation's sigma is widened by its own age, so a GPS fix from six
+    /// hours ago pulls the estimate less than the one taken a minute ago.
+    ///
+    /// ⚠️ **This is a view, and it must never be written back.** [`Positions::refold`] is a
+    /// function of the log alone and reproduces the same bytes forever, which is what makes
+    /// [`Positions::verify`] a fair test. This one is a function of `(log, as_of)` and gives a
+    /// different answer every time it is called — correct for showing a reader how much the
+    /// evidence is still worth, wrong for anything the ledger records.
+    ///
+    /// ⚠️ Deliberately **not** wired into [`Positions::observe`]. Ageing at write time would
+    /// bake the submission instant into the cache and break `fold(log) == cache`.
+    #[allow(dead_code)]
+    pub fn refold_as_of(&self, participant: &str, as_of: Utc) -> Option<Estimate> {
+        self.entries
+            .get(participant)
+            .map(|e| Estimate::fold_as_of(e.origin, &e.log, as_of))
+    }
+
     /// ⭐ Does the cache still equal the fold?
     ///
     /// ⚠️ Exact equality, not a tolerance. The two paths perform the same operations on the
@@ -158,7 +179,6 @@ impl Positions {
 mod tests {
     use super::*;
     use olduvai_core::footprint::Footprint;
-    use olduvai_core::orbit::Utc;
     use olduvai_core::provenance::Source;
 
     fn harare() -> Geodetic {
@@ -211,6 +231,41 @@ mod tests {
         assert!(p.verify("farm-1"));
         assert_eq!(p.estimate("farm-1"), p.refold("farm-1"));
         assert!(p.divergent().is_empty());
+    }
+
+    #[test]
+    fn an_aged_refold_is_weaker_than_the_ledgers_fold() {
+        // ⭐ What ageing is for: the same log, read a day later, is worth less. The ledger's
+        // fold is unchanged — it is a function of the log alone — while the view widens.
+        let mut p = Positions::new();
+        for obs in mixed_log() {
+            p.observe("farm-1", harare(), obs);
+        }
+        let ledger = p.refold("farm-1").expect("folded");
+        // The log ends at JD 2_460_000.8; a day later every observation has a real age.
+        let aged = p
+            .refold_as_of("farm-1", t(2_460_001.8))
+            .expect("folded");
+        assert!(
+            aged.sigma_m > ledger.sigma_m,
+            "aged sigma {} did not exceed ledger sigma {}",
+            aged.sigma_m,
+            ledger.sigma_m
+        );
+    }
+
+    #[test]
+    fn ageing_is_a_view_and_never_touches_the_cache() {
+        // ⚠️ The contract `verify` rests on. Reading the aged view must not disturb the
+        // stored estimate, or `fold(log) == cache` would depend on who looked and when.
+        let mut p = Positions::new();
+        for obs in mixed_log() {
+            p.observe("farm-1", harare(), obs);
+        }
+        let before = p.estimate("farm-1").expect("cached");
+        let _ = p.refold_as_of("farm-1", t(2_460_050.0));
+        assert_eq!(p.estimate("farm-1"), Some(before));
+        assert!(p.verify("farm-1"));
     }
 
     #[test]

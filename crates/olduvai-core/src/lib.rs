@@ -28,6 +28,12 @@
 //! - [`fusion`] — ⭐ many weak position observations combined into one estimate that knows
 //!   how good it is. Not verification: no source here is trusted enough to check another
 //!   against, so the operation is combination weighted by admitted noise.
+//! - [`cell`] — ⭐ the same commitment as [`fusion`], for every quantity that is not a
+//!   position. A price, a journey time or a tonnage is a **band**, never a point, and two
+//!   bands that overlap are not ranked — the system declines instead of inventing a number
+//!   to break the tie. It also supplies the two things [`fusion`] was missing: a
+//!   representation for *unknown* that composes and ranks without ever winning, and ageing,
+//!   so evidence loses authority by widening rather than by an eviction rule.
 //!
 //! # Where AI is, and is not
 //!
@@ -87,12 +93,21 @@
 //! feeds [`footprint::Reading::is_distinguishing_for`], so a badly located participant makes
 //! readings *less* admissible. Building a guard's input before the thing being guarded is the
 //! right order; the check on this module is that the arrow keeps pointing that way.
+//!
+//! ⭐ **[`cell`] clears the gate more easily than [`fusion`] does**, and for a reason worth
+//! recording rather than assuming. It is scalar interval arithmetic over quantities that are
+//! not positions — prices, durations, masses — so it never touches `S_k` and offers no map
+//! from anything to a [`Trit`] or an [`Address`]. What it does supply is the *decline*
+//! procedure ([`cell::rank`]), and a decline is the opposite of an unearned coordinate: it is
+//! the refusal to produce one. ⚠️ The check to keep applying is that no function here ever
+//! grows a return type in the address family.
 
 #![forbid(unsafe_code)]
 #![warn(missing_debug_implementations)]
 
 pub mod address;
 pub mod agent;
+pub mod cell;
 pub mod coords;
 pub mod footprint;
 pub mod foreman;
@@ -107,6 +122,15 @@ pub use address::{Address, ParseAddressError, Trit, FULL_DEPTH};
 pub use agent::{
     character_invariant, realised_floor, water_fill, AgentCheck, AgentError, Regime, Scene, Self_,
     Separation, WaterFill,
+};
+// ⚠️ `Cell` and `Ranking` are re-exported bare because nothing else in the crate claims
+// either name. `CellUnit` is *not* shortened to `Unit`, which `units` already owns — the
+// two are unrelated (one tags an interval, one forbids cross-dimension addition) and a
+// shared name would suggest they compose.
+pub use cell::{
+    clock_floor_from_sources, compose, compose_worst, is_stale, rank, staleness_widening,
+    Cell, CellError, CellUnit, Ranking, Stamp, DEFAULT_CLOCK_FLOOR_MS, HEADWAY_MS,
+    MIN_HALF_WIDTH,
 };
 pub use coords::{Axis, CoordinateFn, Coordinates, Normalisers, OutOfRange};
 pub use footprint::{great_circle_km, Extent, Footprint, Reading, Resolution};
