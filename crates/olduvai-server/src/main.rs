@@ -33,6 +33,7 @@ mod participant;
 /// transport-only rule above.
 mod positions;
 mod routes;
+mod seed;
 
 async fn health() -> Json<serde_json::Value> {
     Json(json!({

@@ -103,12 +103,27 @@ export default function PositionBootstrap() {
           setOutcome({ kind: "unauthenticated" });
           return;
         }
-        if (net.ok && body?.network) {
+        /**
+         * ⚠️ **`body.data.network`, not `body.network`.**
+         *
+         * `pages/api/observe/[source].js` returned its success payload bare, and every other
+         * route in the BFF answers `{ok: true, data}`. That inconsistency broke `RailPage`
+         * outright — a successful reading landed in its `blocked` branch — so the route was
+         * brought onto the common envelope, and this is its other consumer.
+         *
+         * ⭐ Read alongside the `net.ok` guard, this would have failed *silently and in the most
+         * misleading direction*: `body.network` would be `undefined`, the branch would not run,
+         * `result.ok` would stay false, and the banner would report that the **browser** could
+         * not determine a position — blaming the geolocation permission for a change in a JSON
+         * envelope. The `net.ok` check passing while the read of its body fails is exactly the
+         * shape of bug that survives a smoke test.
+         */
+        if (net.ok && body?.data?.network) {
           result = {
             ok: true,
-            sigma_m: body.network.sigma_m,
+            sigma_m: body.data.network.sigma_m,
             coarse: true,
-            label: body.network.label,
+            label: body.data.network.label,
           };
         }
       }

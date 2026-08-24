@@ -115,16 +115,30 @@ export const LEFT_RAIL = [
     // ground. `constrains` names an `Observation` variant that exists in `olduvai-core`, and
     // `overpass` is not one — the server would refuse it with `wrong_shape`.
     constrains: "within",
-    blockedBy: "no-elements",
+    // ⚠️ `no-elements` retired. `seed.rs` compiles a Celestrak element set into the binary with
+    // `include_str!`, so a server that answers at all has elements — the gate could only ever
+    // fire now as a wrong diagnosis. What this page genuinely waits on is a *position to
+    // propagate against*: `seed_source` refuses to centre a swath on the `SEED` constant for a
+    // participant whose estimate is still the uninformed prior, because that would report
+    // satellites over Zimbabwe to a reader in Lisbon.
+    blockedBy: "no-observations",
   },
   {
     href: "/dashboard/flights",
     label: "Flights",
-    blurb: "Tracks crossing your area — a direction, not a place",
+    // ⚠️ It read *"Tracks crossing your area"*, and there are no tracks. Nothing in this system
+    // has ever observed an aircraft: the `OLDUVAI_ADSB_API_KEY` that wording assumed is unset in
+    // every environment. What is folded is the two nearest **aerodromes** — note 38 §3.2's probe
+    // — as the ends of a lane. ⭐ The second clause survives verbatim because it is the part
+    // that was always true and is the whole reason an aerodrome pair may be folded at all.
+    blurb: "The lane between your two nearest aerodromes — a direction, not a place",
     api: "/api/observe/flights",
     kind: "observation",
     constrains: "corridor",
-    blockedBy: "no-provider",
+    // ⚠️ `no-provider` retired for the same reason as `no-elements` above: the aerodrome list is
+    // compiled in, so there is no credential to configure and telling someone to choose a
+    // provider would send them after a feed this page does not read.
+    blockedBy: "no-observations",
   },
   {
     href: "/dashboard/gps",
@@ -371,8 +385,24 @@ export const GATES = {
     reference: "web/src/lib/api/upstream.js",
   },
   /**
-   * Distinct from `no-provider` on purpose: element sets are public and free, so this gate
-   * is about ingestion rather than about a commercial decision.
+   * ⭐ **Retired: nothing selects this gate any more, and it is kept as a record rather than as
+   * a reachable state.**
+   *
+   * Distinct from `no-provider` on purpose — element sets are public and free, so this gate was
+   * about ingestion rather than a commercial decision. That was the literal truth for as long as
+   * it stood: `olduvai_core::orbit` was complete and tested and had **no caller anywhere in the
+   * server**, so nothing propagated anything.
+   *
+   * `crates/olduvai-server/src/seed.rs` gave it one, and compiles a Celestrak element set into
+   * the binary with `include_str!` — deliberately, so *"a deployment cannot half-exist: either
+   * the binary has elements or it does not build"*. ⚠️ A server that answers a request therefore
+   * has elements, and this gate could only fire as a false diagnosis: it would tell a reader to
+   * ingest a file that is already inside the binary answering them.
+   *
+   * ⚠️ Left in the table rather than deleted because a page can still name it — `RailPage` looks
+   * gates up by key, and an entry vanishing from here while a stale build still sends the key
+   * would render an empty gate with no title. It costs one object and preserves the account of
+   * why the satellites rail was empty for as long as it was.
    */
   "no-elements": {
     title: "No orbital elements loaded",

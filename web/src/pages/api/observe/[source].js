@@ -105,15 +105,50 @@ const SOURCES = {
     note:
       "What passes overhead, propagated from published two-line elements by olduvai-core::orbit. ⚠️ An overpass is not itself a position observation of the participant — it is the window in which a sensor could have seen them. It becomes an observation only when a reading is taken during that window, and that reading carries its own footprint.",
   },
+  /**
+   * ⚠️ **Rewritten to describe what this source actually is now, which is not what it said.**
+   *
+   * Every field below except `constrains` described an **ADS-B track feed**: `source:
+   * "instrument"`, an `envKey` of `OLDUVAI_ADSB_API_KEY`, and a note about *"the two reported
+   * points are a sample of a flight path"*. That was an accurate description of an integration
+   * that does not exist — the key is unset in every environment and nothing ever read a track.
+   *
+   * ⭐ What `crates/olduvai-server/src/seed.rs` now folds is the probe `notes/38-direction.md`
+   * §3.2 names instead: the **two nearest aerodromes**, from a vendored OpenFlights list. Two
+   * aerodromes define a line, and the traffic between them crosses it — so the shape is
+   * unchanged and everything else about the source is different.
+   *
+   * ⚠️ The old wording was not merely stale, it was the specific kind of stale that misleads: a
+   * reader seeing `instrument` beside a corridor would conclude an aircraft had been tracked
+   * overhead. **Nothing here observed an aircraft.** A published runway coordinate is an
+   * assertion by a community database, which is `third_party` — the same ruling `cell` already
+   * carries below, for the same reason.
+   */
   flights: {
     label: "Flights",
+    // ⭐ Unchanged, and the one field that survived the rewrite intact. A corridor withholds
+    // along-track position by construction, which is exactly why an aerodrome pair may be folded
+    // at all: note 38 §3.2 forbids the airport hop collapsing into a `fix`, because *"an
+    // aerodrome's coordinate is the aerodrome's position, not the participant's, and folding it
+    // as a `fix` would drag the estimate onto a runway"*.
     constrains: "corridor",
-    source: "instrument",
-    units: { track: "deg", altitude: "m", separation: "m" },
-    envKey: "OLDUVAI_ADSB_API_KEY",
-    sigma: "across-track only; along-track is unconstrained by construction",
+    // ⚠️ `third_party`, not `instrument`. See the block comment above — OpenFlights asserts where
+    // a runway is; no device was read. `provenance.rs` orders `ThirdParty` below `Instrument`
+    // deliberately and that ordering "must not be reordered casually".
+    source: "third_party",
+    // ⚠️ No `track` or `altitude`: neither is observed. An aerodrome pair yields two catalogued
+    // points and the across-track tolerance of the lane between them.
+    units: { separation: "m", distance: "km" },
+    // ⭐ `null` — the corridor is computed from a list compiled into the binary, so there is no
+    // credential to wait on and the `no-provider` gate must not fire. While this named
+    // `OLDUVAI_ADSB_API_KEY` (unset everywhere), a working rail would still have reported
+    // "no provider configured" on any upstream hiccup, sending someone to buy a feed the page
+    // does not use.
+    envKey: null,
+    sigma:
+      "25 km across track, and along-track is unconstrained by construction — deliberately loose, because a route between two fields is not a measured track",
     note:
-      "⭐ A track crossing the area is a direction, not a place. The observation says the holding lies near the line and says nothing about where along it — the two reported points are a sample of a flight path, not its extent, so the constraint extends beyond both ends. This is one more noisy instrument that happened to pass overhead, not a check on anything.",
+      "⭐ The two nearest aerodromes, from the vendored OpenFlights list, taken as the ends of a lane. A corridor is a direction, not a place: it says the holding lies near the line and says nothing about where along it, and the constraint extends beyond both ends because the two points are endpoints of a route rather than of the traffic using it. ⚠️ No aircraft was observed and none is claimed — there is no ADS-B feed here. What is folded is a published runway pair, which is a third party's assertion about geography, not a reading off an instrument.",
   },
   /**
    * ⭐ Added because the GPS entry above is the only `fix` source, and it answers for nobody
@@ -209,19 +244,48 @@ export default async function handler(req, res) {
   });
 
   if (result.ok) {
-    // ⭐ The upstream body passes through with the declared facts about the source attached.
-    // Those facts are prose and units — what a reader needs to interpret a reading — and they
-    // are the only thing this route adds. It does not touch `estimate`, `readings`, or any
-    // number the server computed.
+    /**
+     * ⭐ The upstream body passes through with the declared facts about the source attached.
+     * Those facts are prose and units — what a reader needs to interpret a reading — and they
+     * are the only thing this route adds. It does not touch `estimate`, `readings`, or any
+     * number the server computed.
+     *
+     * # ⚠️ Why this is wrapped in `{ok, data}`, and why it was not
+     *
+     * This returned the payload **bare** — no `ok` — while every other route in the BFF answers
+     * `{ok: true, data}` on success (`feeds/[feed].js`) or `{ok: false, …}` on failure (`fail`,
+     * `notImplemented` in `lib/api/upstream.js`). `RailPage` branches on exactly that field:
+     *
+     * ```js
+     * body.ok ? { status: "ready", data: body.data } : { status: "blocked", body }
+     * ```
+     *
+     * ⭐ So a **successful** observe response — readings and all — fell into the `blocked`
+     * branch and rendered a gate. That is the worst possible direction for this bug to point:
+     * the failure is silent, it looks exactly like an honest empty, and it survives any amount
+     * of correct work upstream. The satellites and flights rails could have been answering
+     * perfectly and the pages would still have reported that nothing was ingested.
+     *
+     * ⚠️ Fixed here rather than in `RailPage` deliberately. Loosening the component to accept a
+     * bare body would make *every* route's contract optional, and the next route to forget the
+     * envelope would then fail somewhere else instead — this route is the one outlier and the
+     * convention it broke is the one worth keeping.
+     */
     return res.status(result.status).json({
-      ...result.data,
-      declaration: {
-        source: spec.source,
-        label: spec.label,
-        constrains: spec.constrains,
-        sigma: spec.sigma,
-        units: spec.units,
-        ...(result.data?.declaration ?? {}),
+      ok: true,
+      data: {
+        ...result.data,
+        declaration: {
+          source: spec.source,
+          label: spec.label,
+          constrains: spec.constrains,
+          sigma: spec.sigma,
+          units: spec.units,
+          // ⭐ Carried so the declaration's "Readings" row counts what actually came back,
+          // rather than reporting `none` beside a list the page is drawing.
+          readings: result.data?.readings ?? [],
+          ...(result.data?.declaration ?? {}),
+        },
       },
     });
   }
@@ -245,17 +309,32 @@ export default async function handler(req, res) {
   const unreachable =
     result.reason === Reason.UPSTREAM_UNREACHABLE || result.reason === Reason.UPSTREAM_TIMEOUT;
 
-  // Sources with no `envKey` need no provider — they are blocked on ingestion instead, and
-  // saying "no provider" for them would send someone to configure an API that does not exist.
+  /**
+   * Sources with no `envKey` need no provider — they are blocked on ingestion instead, and
+   * saying "no provider" for them would send someone to configure an API that does not exist.
+   *
+   * ⚠️ **`no-elements` is gone, because it can no longer be true of a running server.**
+   *
+   * That branch read `source === "satellites" ? "no-elements" : …`, and it was correct for as
+   * long as nothing ingested an element set. `crates/olduvai-server/src/seed.rs` now compiles
+   * one in with `include_str!`, which was chosen precisely so *"a deployment cannot half-exist:
+   * either the binary has elements or it does not build"*. ⭐ So a server that answered this
+   * request at all has elements, and a server that has none does not exist — the only remaining
+   * reason to reach here is an outage, which the branch above already names.
+   *
+   * ⚠️ Leaving it would have been the third instance of the mistake `navigation.js` records
+   * twice (`model-too-slow` split from `no-model`, `upstream-unreachable` from
+   * `no-observations`): **a gate is read as a diagnosis, so a gate naming the wrong
+   * precondition is worse than a vague one, because it is actionable and the action cannot
+   * work.** Here it would have told a reader to ingest a TLE set that is already in the binary.
+   */
   const gate = unreachable
     ? "upstream-unreachable"
     : spec.envKey
       ? keyPresent(spec.envKey)
         ? null
         : "no-provider"
-      : source === "satellites"
-        ? "no-elements"
-        : "no-observations";
+      : "no-observations";
 
   return notImplemented(res, {
     blockedBy: gate ?? "no-observations",

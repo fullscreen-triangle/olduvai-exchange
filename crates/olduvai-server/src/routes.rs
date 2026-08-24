@@ -49,11 +49,12 @@ use axum::{
     Json,
 };
 use olduvai_core::fusion::{Estimate, Observation, MIN_SIGMA_M, UNINFORMED_SIGMA_M};
-use olduvai_core::orbit::Geodetic;
+use olduvai_core::orbit::{Geodetic, Utc};
 use serde_json::{json, Value};
 
 use crate::participant::Participant;
 use crate::positions::Positions;
+use crate::seed;
 
 /// Shared server state.
 ///
@@ -252,6 +253,10 @@ pub async fn readings(
         )
     })?;
 
+    // ⭐ The seed sources ingest here, before the read, and the ordering is the whole
+    // argument. See `seed_source` for why an ingest is a write on a GET.
+    let detail = seed_source(&state, &participant, &source);
+
     let positions = state.positions.read().expect("positions lock");
     let readings: Vec<&Observation> = positions
         .log(participant.key())
@@ -264,7 +269,142 @@ pub async fn readings(
         "source": source,
         "constrains": allowed,
         "readings": readings,
+        // ⚠️ Present only for the two seeded sources, and it names what was computed
+        // rather than restating the reading. A satellite pass list and an aerodrome pair are
+        // facts a reader can check against an almanac and a map; the folded region and corridor
+        // are not, on their own, legible as either.
+        "detail": detail,
     })))
+}
+
+/// Fold this source's own reading into the participant's log, and describe what produced it.
+///
+/// # ⭐ Why an ingest happens on a GET, which is not something to do casually
+///
+/// `readings` answers by filtering the participant's log by shape. So a computed reading that
+/// is *not* in the log cannot be reported by it — and reporting one outside the log would be
+/// worse than not reporting it at all: the page would show a reading beside an estimate that
+/// reading never influenced, which is exactly the divergence [`Positions::verify`] exists to
+/// detect. A displayed reading and a folded reading have to be the same object.
+///
+/// The alternative was a background task folding these on a timer. That is the better design
+/// eventually and it is not available now: there is no scheduler, no persistence, and
+/// [`Positions`] is in-memory, so a timer would fold readings for participants who are not
+/// there and lose them on restart. A GET is a participant asking *what does this source say
+/// about me right now*, and answering it truthfully means computing it and folding it.
+///
+/// # ⚠️ Idempotency, and why it is keyed on the log rather than a flag
+///
+/// A rail page refetches on every navigation and on every `olduvai:position-recorded` event.
+/// Folding a fresh region each time would shrink sigma by a factor no measurement earned —
+/// the same multiple-counting error `seed::satellite_observation` refuses *within* one call.
+/// So this folds at most one observation of this source's shape per participant, and detects
+/// that by asking the log, not by keeping a side table of who has been seeded. A side table
+/// would be a second source of truth about the log's contents, and the two would drift.
+///
+/// ⚠️ Returns `None` for every source but the two seeded ones, and for a participant whose
+/// position is still the uninformed prior — centring a swath on [`SEED`] would report
+/// satellites over Zimbabwe to a reader in Lisbon, which is a fabrication with a real number
+/// attached.
+fn seed_source(state: &AppState, participant: &Participant, source: &str) -> Option<Value> {
+    let shape = match source {
+        "satellites" => "within",
+        "flights" => "corridor",
+        _ => return None,
+    };
+
+    // ⚠️ Read lock first, dropped before the write. Taking the write lock unconditionally would
+    // serialise every GET on the two seeded rails behind one another for no reason, and the
+    // common case after the first call is "already seeded, nothing to do".
+    let (centre, already) = {
+        let positions = state.positions.read().expect("positions lock");
+        let estimate = positions.estimate(participant.key())?;
+        // ⭐ The gate. A zero count means no observation has been folded, so there is no
+        // measured place to centre on and any region drawn here would be about the `SEED`
+        // constant rather than about the participant.
+        if estimate.observation_count == 0 {
+            return None;
+        }
+        let already = positions
+            .log(participant.key())
+            .unwrap_or(&[])
+            .iter()
+            .any(|o| shape_of(o) == shape);
+        (estimate.at, already)
+    };
+
+    // ⚠️ The wall clock, not the estimate's `as_of`. The reading being computed is "what is
+    // overhead *now*", and stamping it with the age of the position fix would date a fresh
+    // propagation to whenever the participant last recorded one.
+    let at = Utc::from_unix(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0),
+    );
+
+    match source {
+        "satellites" => {
+            let passes = seed::overhead_now(centre, at, 10.0);
+            if !already {
+                if let Some(obs) = seed::satellite_observation(centre, at, &passes) {
+                    state
+                        .positions
+                        .write()
+                        .expect("positions lock")
+                        .observe(participant.key(), SEED, obs);
+                }
+            }
+            // ⭐ Reported whether or not anything was folded this call. The pass list is a fact
+            // about the sky at this instant and is true again on the next request; the
+            // observation is folded once. Suppressing the detail after the first fold would
+            // make a working page look empty on its second visit.
+            Some(json!({
+                "kind": "overhead",
+                "at_julian": at.julian(),
+                "min_elevation_deg": 10.0,
+                "passes": passes
+                    .iter()
+                    .map(|p| json!({
+                        "catalog_number": p.catalog_number,
+                        "elevation_deg": p.elevation_deg,
+                        "azimuth_deg": p.azimuth_deg,
+                        "range_km": p.range_km,
+                        "element_age_days": p.element_age_days,
+                    }))
+                    .collect::<Vec<_>>(),
+            }))
+        }
+        "flights" => {
+            let (obs, near) = seed::flight_corridor(centre, at)?;
+            if !already {
+                state
+                    .positions
+                    .write()
+                    .expect("positions lock")
+                    .observe(participant.key(), SEED, obs);
+            }
+            Some(json!({
+                "kind": "aerodromes",
+                "at_julian": at.julian(),
+                // ⚠️ Named `airports` and not `flights`: nothing here observed an aircraft, and
+                // a key called `flights` carrying two runway coordinates would invite exactly
+                // the misreading `seed.rs` was written to avoid.
+                "airports": near
+                    .iter()
+                    .map(|(a, km)| json!({
+                        "icao": a.icao,
+                        "iata": a.iata,
+                        "name": a.name,
+                        "latitude": a.at.latitude,
+                        "longitude": a.at.longitude,
+                        "distance_km": km,
+                    }))
+                    .collect::<Vec<_>>(),
+            }))
+        }
+        _ => None,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -650,6 +790,25 @@ mod tests {
         assert!(body["detail"].as_str().unwrap().contains("gps"));
     }
 
+    /// ⚠️ **The second half was asserted against `flights` and now asks `terrain`, and the swap
+    /// is a real change in what this test can claim.**
+    ///
+    /// It read: submit a `fix` to `gps`, then ask `flights` and expect **zero** readings. That
+    /// passed because `flights` had no ingestion path at all — the log contained exactly one
+    /// observation, a `fix`, and `corridor` matched nothing.
+    ///
+    /// ⭐ [`seed_source`] gives `flights` one. A participant with a folded position now gets an
+    /// aerodrome corridor on the first GET, so the count is 1, and **that is the feature
+    /// working**. Asserting 0 here would have pinned the rail shut: the next person to make the
+    /// flights page answer would have had to delete a passing test to do it, which is how a
+    /// test stops describing a requirement and starts describing whatever was true when it was
+    /// written.
+    ///
+    /// ⚠️ So the *claim* is preserved and its subject moved. What this test is for is that the
+    /// log is filtered **by shape** — one log, several sources, no leakage between them — and
+    /// that needs a source which seeds nothing, or the seeding masks the filtering. `terrain`
+    /// constrains `within` and has no ingestion path, so it isolates the property exactly as
+    /// `flights` used to.
     #[tokio::test]
     async fn readings_are_filtered_to_the_source_that_could_have_produced_them() {
         let app = crate::app(AppState::new());
@@ -659,9 +818,64 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["readings"].as_array().unwrap().len(), 1);
 
-        // The same log, asked about through a source that constrains a different shape.
-        let (_, body) = send(app, get("/v1/observe/flights", Some("farm-1"))).await;
+        // The same log, asked about through a source that constrains a different shape and
+        // seeds nothing of its own.
+        let (_, body) = send(app, get("/v1/observe/terrain", Some("farm-1"))).await;
         assert_eq!(body["readings"].as_array().unwrap().len(), 0);
+    }
+
+    /// ⭐ The property the swap above gave up, asserted directly instead of as a side effect.
+    ///
+    /// A participant with a folded position asks `flights`, and gets a corridor that was not
+    /// there before — computed from the vendored aerodrome list rather than submitted. This is
+    /// the rail the whole seeding change exists to light up, so it is asserted rather than left
+    /// to be inferred from a page.
+    ///
+    /// ⚠️ Asserted on **shape and idempotency**, not on a coordinate. Which aerodromes are
+    /// nearest a test coordinate is a fact about OpenFlights and may change when the list is
+    /// re-vendored; that the reading is a corridor, and that asking twice does not fold twice,
+    /// are facts about this server.
+    #[tokio::test]
+    async fn a_seeded_source_folds_once_and_reports_every_time() {
+        let app = crate::app(AppState::new());
+        // A position first — `seed_source` refuses to centre anything on the `SEED` constant.
+        send(app.clone(), post("/v1/observe/gps", Some("farm-1"), a_fix())).await;
+
+        let (status, first) = send(app.clone(), get("/v1/observe/flights", Some("farm-1"))).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(first["readings"].as_array().unwrap().len(), 1);
+        assert_eq!(first["readings"][0]["kind"], "corridor");
+        // ⚠️ `third_party`, not `instrument`: a published runway pair is an assertion about
+        // geography and nothing here read a device.
+        assert_eq!(first["readings"][0]["source"], "third_party");
+        assert_eq!(first["detail"]["kind"], "aerodromes");
+        assert_eq!(first["detail"]["airports"].as_array().unwrap().len(), 2);
+
+        /*
+         * ⭐ The multiple-counting guard. A rail page refetches on every navigation and on every
+         * `olduvai:position-recorded` event, so a second fold per visit would shrink sigma by a
+         * factor no measurement earned — and it would do so invisibly, since each individual
+         * response looks correct.
+         */
+        let (_, second) = send(app, get("/v1/observe/flights", Some("farm-1"))).await;
+        assert_eq!(second["readings"].as_array().unwrap().len(), 1);
+        // ⚠️ The detail is still reported on the second call. Suppressing it after the first
+        // fold would make a working page look empty on its second visit.
+        assert_eq!(second["detail"]["airports"].as_array().unwrap().len(), 2);
+    }
+
+    /// ⚠️ The gate that stops a seeded reading being about the `SEED` constant.
+    ///
+    /// An unobserved participant's estimate is the uninformed prior, centred on a constant in
+    /// this file. Folding an aerodrome corridor around that would report airports near Zimbabwe
+    /// to a reader in Lisbon — a fabrication with two real ICAO codes attached to it, which is
+    /// considerably worse than an empty rail.
+    #[tokio::test]
+    async fn an_unobserved_participant_is_seeded_nothing() {
+        let (status, body) = call(get("/v1/observe/flights", Some("nowhere-yet"))).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["readings"].as_array().unwrap().len(), 0);
+        assert!(body["detail"].is_null());
     }
 
     #[tokio::test]
