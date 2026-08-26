@@ -46,6 +46,11 @@ pkg/
 # purpose index (local cache)
 .purpose/
 
+# spraypaint index (local cache). scenes.toml is a reviewable decision about
+# which trees are searchable, so it is kept.
+.spraypaint/*
+!.spraypaint/scenes.toml
+
 # Editors and OS
 .DS_Store
 Thumbs.db

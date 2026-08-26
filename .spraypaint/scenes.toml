@@ -1,0 +1,21 @@
+# Scene labels for spraypaint's water-filling allocator.
+#
+# WHAT THIS FILE DOES: names the trees so budget is split across them. Without it
+# every top-level directory becomes a scene, including ones nobody wants ranked.
+#
+# WHAT IT DOES NOT DO: exclude anything. Directories left out of this file are not
+# skipped -- they are relabelled into "(unscoped)" and still indexed and still
+# searchable. Measured on this repo: adding this file left the document count at
+# 162 and moved .claude/settings.local.json from its own scene into (unscoped).
+#
+# spraypaint 0.1.0 has no exclude flag, --root is ignored (it walks up to the
+# enclosing repo from any working directory), and .gitignore is not consulted. So
+# the index covers the whole tree and the only real control is what lives in it.
+#
+# The four below are what is worth a ranked passage: two of code, two of argument.
+
+[scenes]
+crates   = ["crates"]
+web      = ["web"]
+notes    = ["notes"]
+analysis = ["analysis"]
