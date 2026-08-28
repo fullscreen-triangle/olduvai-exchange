@@ -101,7 +101,7 @@ const FEEDS = {
     // ⚠️ 90 m is measured, not read off the provider's documentation — see `lib/api/elevation.js`
     // for the row walk that established it. It agrees with the documented SRTM/GLO-90 source
     // here, unlike the forecast grid, where measurement and documentation disagreed.
-    note: `Ground elevation under and around the holding, on the provider's own DEM. ⚠️ Cells are about ${DEM_STEP_M} m across — ${DEM_STEP_DEG}° — and nothing is drawn between samples. A slope computed across two cells is a claim about ${DEM_STEP_M * 2} m of ground, not about a field boundary.`,
+    note: `Ground elevation under and around the holding, on the provider's own DEM. ⚠️ Cells are about ${DEM_STEP_M} m across — ${DEM_STEP_DEG}° — and nothing is drawn between samples, and no slope is computed from this grid: a gradient across two of its cells would be a claim about ${DEM_STEP_M * 2} m of ground, not about a field boundary. ⭐ The page fuses this against a second, finer DEM in the browser, and any slope it shows comes from that one.`,
   },
   /**
    * ⚠️ `TOMTOM_API_KEY`, not `OLDUVAI_TRAFFIC_API_KEY`.
@@ -390,13 +390,22 @@ async function weather(req, res, spec, feed) {
  * for the renderer to notice. It is the single fact that decides whether the numbers below it
  * mean anything, and a renderer that forgot to derive it would draw a confident hillside.
  *
- * # ⚠️ What is deliberately not computed
+ * # ⚠️ What is deliberately not computed *here*
  *
- * No slope, no aspect, no hillshade. All three require differencing neighbouring cells, and a
- * slope across two 90 m cells is a claim about 180 m of ground — which is larger than most
- * holdings and much larger than any field boundary a participant would recognise. Note 37 §4:
- * draw the uncertainty first, draw the value only if it was measured. Slope here would be a
- * derived value dressed as a measured one.
+ * No slope, no aspect, no hillshade **from this grid**. All three require differencing neighbouring
+ * cells, and a slope across two 90 m cells is a claim about 180 m of ground — which is larger than
+ * most holdings and much larger than any field boundary a participant would recognise. Note 37 §4:
+ * draw the uncertainty first, draw the value only if it was measured. Slope from a 90 m grid would
+ * be a derived value dressed as a measured one.
+ *
+ * ⭐ That objection was about the **spacing**, not about slope, and it still holds at 90 m. Since
+ * note 42 the page reads a second DEM — Mapbox Terrain-RGB at z14, ~9.5 m per pixel — where a
+ * gradient describes ~19 m of ground, inside a field rather than across a holding. So slope is
+ * computed, but from that raster and never from this one, and the page labels which.
+ *
+ * ⚠️ **The second DEM cannot be fetched here.** Decoding a PNG needs a canvas, so
+ * `lib/api/mapboxTerrain.js` is browser-only by construction. This route stays single-source and
+ * server-side, which is also what lets the grid paint before the metered source has answered.
  */
 async function terrain(req, res, spec, feed) {
   const declaration = {
