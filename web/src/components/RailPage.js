@@ -262,6 +262,16 @@ function Declaration({ declaration }) {
           ? `${declaration.readings.length}`
           : "none"}
       </Row>
+      {/* The note states what these readings do NOT resolve - the grid step, what is not drawn
+          between samples, which quantities are deliberately not computed. It rendered only on
+          the blocked branch, which is the same inversion the comment above describes: the
+          caveat appeared when there was nothing to caveat and vanished once cells were drawn.
+          It is a full sentence rather than a term/value pair, so it sits below the rows. */}
+      {declaration.note && (
+        <div className="py-3">
+          <p className="text-[13px] leading-relaxed text-muted/70">{declaration.note}</p>
+        </div>
+      )}
     </dl>
   );
 }

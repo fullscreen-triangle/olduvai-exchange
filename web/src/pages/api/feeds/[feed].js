@@ -332,6 +332,9 @@ async function weather(req, res, spec, feed) {
     label: spec.label,
     source: spec.source,
     units: spec.units,
+    // Same reason as terrain below: the grid-step caveat is about the readings, so it belongs
+    // beside them rather than only in the message that explains their absence.
+    note: spec.note,
     resolution_deg: RESOLUTION_DEG,
     readings: [],
   };
@@ -413,6 +416,10 @@ async function terrain(req, res, spec, feed) {
     label: spec.label,
     source: spec.source,
     units: spec.units,
+    // The caveat travels with the data, not only with its absence. It was previously attached
+    // only on the blocked branch, so the reader was told what the grid cannot resolve exactly
+    // when there was no grid, and told nothing on the one path where a grid is actually drawn.
+    note: spec.note,
     dem_step_deg: DEM_STEP_DEG,
     dem_step_m: DEM_STEP_M,
     readings: [],
