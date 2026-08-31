@@ -45,11 +45,110 @@ const PLAN_TOKEN_CAP = 150;
  * save a regex — the same trade `facts.js` makes for its elevation gate, and for the same
  * reason.
  */
-const MARKET_WORDS =
-  /\b(sell|sold|selling|sale|buyer|buyers|market|markets|export|exports|exporting|import|imports|price|prices|pricing|worth|demand|trade|volume|per capita)\b/i;
+const MARKET_VOCAB =
+  "sell|sold|selling|sale|buy|buys|buying|bought|buyer|buyers|market|markets|export|exports|" +
+  "exporting|import|imports|importer|importers|price|prices|pricing|worth|demand|trade|volume|" +
+  "per capita";
+
+/**
+ * ⚠️ Two regexes, one vocabulary, and the duplication is **required** rather than untidy.
+ *
+ * `MARKET_WORDS` is used with `.test()` and must **not** carry `g`: a global regex keeps a
+ * `lastIndex` between calls, so `.test()` on one returns true, then false, then true for the same
+ * string. `MARKET_STRIP` is used with `.replace()` and must carry `g`, or only the first market
+ * word in a sentence is removed. Deriving both from `MARKET_VOCAB` is what keeps a word added to
+ * one from going missing in the other.
+ *
+ * ⭐ `buy`/`buys`/`buying` were added here, and that is a routing change as well as a stripping
+ * one. *"who buys dried moringa leaves"* is a market question by any reading, and it was not
+ * being treated as one — the list had `buyer` and `buyers` but not the verb they come from.
+ */
+const MARKET_WORDS = new RegExp("\\b(" + MARKET_VOCAB + ")\\b", "i");
+const MARKET_STRIP = new RegExp("\\b(" + MARKET_VOCAB + ")\\b", "gi");
 
 const CHEMISTRY_WORDS =
   /\b(compound|compounds|chemical|chemicals|extract|extraction|precursor|precursors|oil|essential oil|active|process|processing|value.?add)\b/i;
+
+/**
+ * ⚠️ The shortest question worth sending to an open search.
+ *
+ * Four characters, which is one real word. Below it there is no subject: `"hi"` and `"?"` route
+ * to whatever Wikipedia happens to title, and an answer about a different thing is worse than a
+ * stated absence. ⭐ This is the *only* thing that now disqualifies a question from being
+ * searched — it replaces a gate made of thirty market words with a gate made of having a
+ * subject, which is the distinction that actually predicts whether a lookup can succeed.
+ */
+const MIN_SEARCHABLE = 4;
+
+/**
+ * ⭐ Words a person uses to **ask**, which say nothing about **what** is being asked about.
+ *
+ * Two lists, because they are two different mistakes. This one is grammar — interrogatives,
+ * pronouns, articles, prepositions. `MARKET_STRIP` above is the vocabulary this file already
+ * uses to *route* a question, and once it has done that job it is spent: having decided "this is
+ * a market question", the word "sell" must not then go on to help decide *which commodity*,
+ * because it names no commodity.
+ */
+const ASK_WORDS = new RegExp(
+  "\\b(what|which|who|whom|whose|where|when|why|how|is|are|was|were|do|does|did|can|could|" +
+    "should|would|will|shall|may|might|i|me|my|we|our|us|you|your|it|its|there|here|any|some|" +
+    "the|a|an|of|for|to|in|on|at|with|from|about|and|or|but|if|that|this|these|those|much|" +
+    "many|good|best|please|tell|show|find|get|help|know|want|wants|need|have|has|had)\\b",
+  "gi",
+);
+
+/**
+ * ⭐ Reduce a question to the words that might name a good.
+ *
+ * # ⚠️⚠️ Measured, against the live 6,897-code reference
+ *
+ * Written after *"who buys dried moringa leaves"* came back as a paragraph about **iron
+ * leaf-springs**. That particular case is fixed in `hs.js` — the resolver now refuses a match
+ * earned only by a form word — and this fixes a different half of the same defect, which the
+ * `hs.js` change does not reach. Both were needed, and the measurement shows why:
+ *
+ * ```
+ * question                                  subject               before        after
+ * where can I sell chamomile tea leaves     chamomile tea leaves  tie x5    →  090220
+ * what are the export markets for avocado   avocado               tie x3    →  080440
+ * who imports sesame seed from Zambia       sesame seed Zambia    tie x5    →  151550
+ * I have 3t of hibiscus, who wants it       3t hibiscus           tie x3    →  none
+ * ```
+ *
+ * ⭐ The last row is the point as much as the first three. The old answer was a tie across
+ * `285100`, `285300` and `490700` — **inorganic fluorides and printed matter** — reached
+ * because "have", "wants" and "it" happened to score. `none` is the correct answer: hibiscus is
+ * absent from HS entirely, like chamomile and moringa, and saying so is a fact about the
+ * classification rather than a failure to look.
+ *
+ * ⚠️ This applies **only** to the lookup sources — `reference` and `commodity`, which match on
+ * words. `search` keeps the whole sentence, because Gemini grounding reads natural language and
+ * *"who buys dried moringa leaves"* is a better prompt for it than *"dried moringa leaves"*.
+ * Sending one string to a word-matcher and to a language model is how one of them ends up
+ * mis-served.
+ *
+ * ⚠️ Two cases it does **not** fix, checked rather than assumed:
+ *
+ *   - `"what is the price of maize in Zambia"` → `maize Zambia`, still a tie. `zambia` scores
+ *     in zero leaves and this has no notion of a country. ⭐ Adding a country list to strip it
+ *     would be a second vocabulary invented for one case; a tie is an honest decline, and the
+ *     trade sources take the country through their own parameter anyway.
+ *   - `"raw cotton"` → ties across gauze, garments and woven fabric. That one is **real**
+ *     ambiguity between a fibre and the things made from it, and declining is right.
+ */
+export function subject(query) {
+  const bare = String(query ?? "")
+    .replace(/[?!.,;:"']/g, " ")
+    .replace(ASK_WORDS, " ")
+    .replace(MARKET_STRIP, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  // ⚠️ If stripping leaves nothing usable, the question was all grammar and the original is no
+  // better — hand back the original rather than an empty string, and let `MIN_SEARCHABLE`
+  // decide. Returning "" here would silently drop the source instead of letting it decline.
+  return bare.length >= MIN_SEARCHABLE ? bare : String(query ?? "").trim();
+}
 
 const WEATHER_WORDS =
   /\b(weather|rain|rainfall|forecast|temperature|dry|drought|wet|humid|humidity|wind|season|planting|harvest)\b/i;
@@ -155,8 +254,17 @@ function editDistanceWithin1(a, b) {
 /**
  * Build the lookup plan for one question.
  *
- * Returns `{ plan, via, note }` — `plan` is an array of `{source, params}`, `via` is
- * `"matched"` or `"model"` or `"none"` for the trace, and `note` explains an empty plan.
+ * Returns `{ plan, via, note }` — `plan` is an array of `{source, params}`, `via` names how the
+ * plan was arrived at, and `note` explains an empty plan.
+ *
+ * `via` is one of:
+ *   - `"matched"`  — a declared commodity or a topic word routed straight to a specific source.
+ *   - `"open"`     — ⭐ nothing specific matched, so the question goes to the open sources as
+ *                    written. **This is the path that makes an unanticipated question answerable**,
+ *                    and it costs no model call.
+ *   - `"model"`    — the base model chose the sources.
+ *   - `"spelling"` — ⚠️ a near-miss on a declared commodity; the note *is* the reply.
+ *   - `"none"`     — nothing to look up at all.
  *
  * ⚠️ `position` is the participant's own estimate, passed in rather than read here. Weather
  * needs a coordinate, and the only honest coordinate is the fused one — but it is supplied
@@ -200,6 +308,41 @@ export async function plan({ query, understanding, base, position }) {
     };
   }
 
+  // ⭐ The open sources are built *before* the fast path, not after it, and that ordering is
+  // the whole of the second fix. Building the list costs nothing — it is string work, and no
+  // source is fetched until `fetchAll` runs — so there is no reason to make the specific
+  // routes return before it exists.
+  const searchable = String(query ?? "").trim();
+
+  // ⭐ The lookup sources get the **subject**; the language model gets the **sentence**. See
+  // `subject()` above for the measurement — one string served both badly.
+  const asWords = subject(searchable);
+  const fallback = [];
+
+  if (searchable.length >= MIN_SEARCHABLE) {
+    // ⭐ Wikipedia first, and unconditionally, because it is keyless. `sources.js` states the
+    // rule this follows: *"a research tool whose evidence evaporates on an expired token is
+    // worse than one with fewer sources"*. The open path must not depend on a credential.
+    fallback.push({ source: "reference", params: { query: asWords } });
+
+    // ⚠️ Gemini is added only when a key is configured, and ⚠️⚠️ **`process.env` can only test
+    // that a key is present, never that it works**. Measured on this deployment: the variable
+    // is set and holds a Google OAuth access token, so the source is planned, runs, and is
+    // refused 401. That is not a bug to hide — `sources.js` reports the rejection in those
+    // words rather than as "no results", which is the distinction that matters. The gate stops
+    // a plan from carrying a source when *nothing at all* is configured; it cannot stop one
+    // from carrying a source configured wrongly.
+    if (process.env.GEMINI_API_KEY) {
+      fallback.push({ source: "search", params: { query: searchable } });
+    }
+
+    // ⭐ A named commodity with no other route still gets its code looked up. This is the case
+    // the twelve-entry table could never reach: a crop nobody declared, asked about in a
+    // sentence with no market word in it. `commodity` consults the declared table first and the
+    // open HS reference second, so a hand-verified code still wins where one exists.
+    if (!commodity) fallback.push({ source: "commodity", params: { commodity: asWords } });
+  }
+
   const out = [];
 
   // ⭐ The commodity path. A named commodity plus a market question is the tea case exactly,
@@ -218,23 +361,77 @@ export async function plan({ query, understanding, base, position }) {
     });
   }
 
-  if (out.length) return { plan: out, via: "matched", note: null };
+  // # ⚠️⚠️ A matched question was left *worse off* than an unmatched one, and it was measured
+  //
+  // The first cut of this fix returned here, with `out` alone. Asked
+  // *"who buys dried moringa leaves"* against the running deployment, the word **buys** hit
+  // `MARKET_WORDS`, the specific path fired, and the answer came back built on one source that
+  // declined: *"World Bank — needs country, which the question did not supply"*. Wikipedia was
+  // never consulted, because a market word had already decided the question was handled.
+  //
+  // ⚠️ That is the same rigidity as the block below, wearing the opposite mask. There it was
+  // *"no market word, so no lookup"*; here it was *"a market word, so no **other** lookup"*.
+  // Both mistake a regex hit for knowledge of what the question needs.
+  //
+  // ⭐ So the open sources are a **floor, not a last resort**. They are appended to the
+  // specific plan rather than replaced by it, and the ordering is deliberate: `out` leads, so
+  // the trade or chemistry figure is the first reading the composer sees and the encyclopaedia
+  // is context behind it. `fetchAll` runs the plan concurrently, so this costs no latency
+  // beyond the slowest source already in it.
+  if (out.length) return { plan: [...out, ...fallback], via: "matched", note: null };
 
-  // ⚠️ Nothing matched. Only now is a model call worth its 40–80s, and only when the question
-  // looks like it wants external context at all — a question about how the exchange works, or
-  // about the participant's own position, has no source here and must not spend a stage
-  // discovering that.
+  // # ⭐⭐ Nothing matched, and that is a reason to search rather than to decline.
+  //
+  // This block used to end the stage:
+  //
+  // > ```js
+  // > if (!wantsMarket && !wantsChem && !wantsWeather) {
+  // >   return { plan: [], via: "none", note: "The question does not ask for external ..." };
+  // > }
+  // > ```
+  //
+  // ⚠️⚠️ **Three regexes decided whether a question deserved any lookup at all**, and everything
+  // outside them was refused before a single source was consulted. That is the rigidity the
+  // participant named: *"I can't keep telling you the new kind of question problem that exists"*.
+  // A system that has to be told about each failing question, one at a time, is a lookup table,
+  // and the list of questions it cannot answer is infinite.
+  //
+  // ⭐ The regexes are kept and demoted. They were good at one thing — routing straight to the
+  // *right specific source* with no model call — and they stay above, as a fast path. What they
+  // are no longer is a gate on the whole stage.
+  //
+  // ⚠️ The word gate is replaced by a *shape* gate, and the distinction is the point. `reference`
+  // and `search` take the question as given, so the only thing that disqualifies a question is
+  // having no subject for them to look up — not failing to contain one of thirty market words.
   if (!wantsMarket && !wantsChem && !wantsWeather) {
-    return {
-      plan: [],
-      via: "none",
-      note: "The question does not ask for external market, chemical, or weather context.",
-    };
+    // ⚠️ Still a stated absence when there is nothing to search *with*. An empty or one-word
+    // question has no subject, and routing it to Wikipedia returns whatever that word happens to
+    // title — an answer about a different thing, which is worse than saying nothing.
+    if (!fallback.length) {
+      return {
+        plan: [],
+        via: "none",
+        note:
+          "The question is too short to look anything up. Name the crop, place or subject it " +
+          "is about and it will be searched.",
+      };
+    }
+
+    // ⭐ This is the fix. An unmatched question now reaches the open sources instead of a
+    // refusal, and it does so **without a model call** — the 40–80s routing stage is skipped
+    // entirely, because there is nothing to route: the question itself is the query.
+    return { plan: fallback, via: "open", note: null };
   }
 
   const asked = await ask({ query, understanding, base });
 
   if (!asked.length) {
+    // ⭐ The model declined to route, which used to end here with a note listing twelve
+    // commodities — a sentence that answered a question about the world by describing the
+    // limits of a table. The open sources are the answer to that: the model failing to pick a
+    // specific source is not evidence that nothing can be looked up.
+    if (fallback.length) return { plan: fallback, via: "open", note: null };
+
     return {
       plan: [],
       via: "model",
@@ -244,7 +441,10 @@ export async function plan({ query, understanding, base, position }) {
     };
   }
 
-  return { plan: asked, via: "model", note: null };
+  // ⭐ The model's routing is treated exactly as the regexes' is — a specific answer worth
+  // leading with, not a reason to stop looking. A 3b model that picks one source has not
+  // established that the others are irrelevant; it has established that one is relevant.
+  return { plan: [...asked, ...fallback], via: "model", note: null };
 }
 
 /**

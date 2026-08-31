@@ -50,6 +50,7 @@
  * derived travelled with them.
  */
 import { COMMODITY_TABLE as COMMODITIES, countryName, M49 } from "@/lib/commodities";
+import { resolve as resolveHs, MAX_CANDIDATES } from "@/lib/silk/hs";
 
 /** ⚠️ Short. `ground` runs inline in a request that is already slow; a hung source is worse
  *  than an absent one, and a source that misses this window is reported as missed. */
@@ -87,6 +88,46 @@ const TIMEOUT_MS = 6000;
  * same endpoint and records the same measurements.
  */
 const SLOW_TIMEOUT_MS = 25000;
+
+/**
+ * ⭐ One POST, bounded, never throwing — the same contract as `get`, for the sources that
+ * cannot be asked with a URL alone.
+ *
+ * ⚠️ This exists rather than a `method` option on `get` because the failure modes differ in a
+ * way the caller has to see. A POST body can be rejected for its *shape* (400 with a message
+ * naming the field), and folding that into `get`'s `HTTP 400` would discard the one piece of
+ * information that says what to fix. So the response text is read on failure and carried in
+ * the reason, truncated — the `trade` source learned this the hard way, from an API that says
+ * `reporterCode is invalid` when the fix is to omit the parameter entirely.
+ */
+async function post(url, body, { headers, timeout = TIMEOUT_MS } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!r.ok) {
+      // ⚠️ Read the body before giving up on it. A provider that explains its own 400 is
+      // telling you the thing you would otherwise spend an afternoon guessing.
+      let detail = "";
+      try {
+        detail = (await r.text()).slice(0, 200).replace(/\s+/g, " ").trim();
+      } catch {
+        detail = "";
+      }
+      return { ok: false, reason: detail ? `HTTP ${r.status}: ${detail}` : `HTTP ${r.status}`, status: r.status };
+    }
+    return { ok: true, body: await r.json() };
+  } catch (e) {
+    return { ok: false, reason: e?.name === "AbortError" ? "timed out" : "unreachable" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * ⭐ One fetch, bounded, never throwing.
@@ -539,6 +580,342 @@ export const SOURCES = {
       };
     },
   },
+
+  /**
+   * The Harmonized System, opened up.
+   *
+   * # ⭐ Why this exists at all
+   *
+   * `trade` reaches twelve commodities because `COMMODITIES` declares twelve, and the comment
+   * defending that table is right about the hazard and wrong about the remedy:
+   *
+   * > *"Letting the model emit a commodity code would let it invent one — HS codes are six
+   * > digits and a plausible wrong one returns a confident answer about the wrong good."*
+   *
+   * The defence against a *fabricated* code is verification against the authoritative list, and
+   * that list is public and keyless. **8,262 entries, 6,897 of them leaf codes**, measured. No
+   * code this source returns was invented; every one came out of that file. What changed is
+   * that the closed set has 6,897 members instead of twelve.
+   *
+   * # ⚠️⚠️ Why the declared table is still consulted first
+   *
+   * The obvious move is to delete `COMMODITIES` and let the lookup answer everything. **That is
+   * wrong, and the measurement that refutes it is the commodity this exchange was asked about.**
+   * Substring-searched across all 6,897 leaf descriptions:
+   *
+   * ```
+   * chamomile -> 0    hibiscus -> 0    moringa -> 0    pyrethrum -> 0    baobab -> 0
+   * ```
+   *
+   * ⭐ Chamomile does not appear anywhere in the Harmonized System. Its code, `121190`, reads
+   * *"Plants and parts — n.e.c. in heading no. 1211, of a kind used primarily in perfumery, in
+   * pharmacy ..."* — a residual heading naming no crop at all. So `chamomile → 121190` is
+   * human knowledge the classification does not contain, and no scorer over the reference file
+   * can recover it. Five of the smallholder crops this exchange exists for are invisible to the
+   * classification that governs their trade.
+   *
+   * ⚠️ Hence: declared table first, open lookup as the fallback. Two mechanisms, the narrow one
+   * preferred where it applies — the same shape as the terrain fusion, and for the same reason.
+   *
+   * # ⭐ A tie is an answer
+   *
+   * `cotton` scores identically across chapters 52, 58, 61 and 63 — raw fibre, fabric,
+   * garments, sacks. That is not a defect to tune away: the bare word does not say which, and
+   * the classification is right to be asked. The tie is rendered as a question with its
+   * candidates, exactly as `cell.js` declines to rank overlapping bands rather than inventing a
+   * tie-break.
+   */
+  commodity: {
+    label: "UN Comtrade HS reference",
+    about:
+      "The Harmonized System code for any commodity named in words. Use when a question names a crop or good this exchange has no declared code for.",
+    needs: ["commodity"],
+    async fetch({ commodity }) {
+      const name = String(commodity).trim();
+
+      // ⭐ The declared table first, for the reason in the doc above. A hand-verified code
+      // beats a scored one, and five of these cannot be scored at all.
+      const declared = COMMODITIES[name.toLowerCase()];
+      if (declared) {
+        return {
+          ok: true,
+          lines: [
+            `${name} is classified under HS ${declared.hs} — ${declared.label}.`,
+            `⭐ That code was verified by hand for this exchange rather than matched against ` +
+              `the classification text, because several crops traded here — chamomile, ` +
+              `hibiscus, moringa, pyrethrum, baobab — are named nowhere in the Harmonized ` +
+              `System and fall into residual headings that mention no crop at all.`,
+          ],
+        };
+      }
+
+      // ⚠️ 1.9 MB per cold start. Caching is deferred rather than written until a measurement
+      // shows the fetch, and not the model, is the latency — `fetchAll` runs sources
+      // concurrently, so this overlaps whatever else the plan asked for.
+      const r = await get("https://comtradeapi.un.org/files/v1/app/reference/HS.json", {
+        timeout: SLOW_TIMEOUT_MS,
+      });
+      if (!r.ok) return { ok: false, reason: `the HS reference did not answer (${r.reason})` };
+
+      const rows = Array.isArray(r.body?.results) ? r.body.results : [];
+      if (!rows.length) return { ok: false, reason: "the HS reference returned no rows" };
+
+      const hit = resolveHs(name, rows);
+
+      if (hit.ok) {
+        const lines = [`${name} matches HS ${hit.code} — ${hit.label}.`];
+        // ⭐ The runner-up travels with the answer. It is the evidence that the choice was
+        // separated rather than merely first — the same argument the terrain page makes for
+        // showing both DEMs rather than the fused band alone.
+        if (hit.runnerUp) {
+          lines.push(
+            `The next closest code was ${hit.runnerUp.code} — ${hit.runnerUp.label} — which ` +
+              `scored lower, so the match above is a separation and not a coin toss.`
+          );
+        }
+        lines.push(
+          `⚠️ Matched against the classification text, not verified by a person. Confirm the ` +
+            `code before quoting it to a buyer or a customs agent.`
+        );
+        return { ok: true, lines };
+      }
+
+      if (hit.reason === "tie") {
+        // ⭐ A tie is returned as a question, with its candidates, and never resolved by
+        // picking the first. The classification genuinely does not settle what the word means.
+        const listed = hit.candidates
+          .slice(0, MAX_CANDIDATES)
+          .map((c) => `${c.code} — ${c.label}`)
+          .join("; ");
+        return {
+          ok: true,
+          lines: [
+            `"${name}" does not resolve to one HS code. The classification separates it into ` +
+              `${hit.candidates.length} codes that score equally: ${listed}.`,
+            `⚠️ Do not pick one of these. They describe different goods — raw material, ` +
+              `processed product and finished article are separate codes with separate trade ` +
+              `figures. Ask which form is being sold before any lookup is worth running.`,
+          ],
+        };
+      }
+
+      return {
+        ok: false,
+        reason:
+          `"${name}" is named nowhere in the Harmonized System. That is a fact about the ` +
+          `classification rather than a failure to look: chamomile, hibiscus, moringa, ` +
+          `pyrethrum and baobab are all absent from it too, and are traded under residual ` +
+          `headings that name no crop`,
+      };
+    },
+  },
+
+  /**
+   * Wikipedia, keyless, cited.
+   *
+   * ⭐ **This is the source that answers the questions no table anticipated.** Every other
+   * entry in this registry needs the question to be about a commodity, a coordinate or a
+   * country this file already knows. This one takes the words as given.
+   *
+   * ⚠️ It is a **tertiary source and the answer says so**, in the line rather than in a
+   * footnote. `facts.js` records why a conditional caveat does not survive a 3b model: it has
+   * to be in the sentence the model is copying, not in an instruction it is asked to remember.
+   *
+   * ⚠️ The article URL is returned with the prose. A retrieved claim without its citation is
+   * indistinguishable from something the model produced, which is the failure the whole
+   * `asserted`/`observed` distinction exists to prevent.
+   *
+   * ⭐ Two calls, not one: `list=search` finds the article a query means, and `page/summary`
+   * returns the lead paragraph. Searching without the summary returns snippets with the query
+   * terms hacked out of them, which read as prose and are not.
+   */
+  reference: {
+    label: "Wikipedia",
+    about:
+      "Encyclopaedic background on anything named in the question: what a crop is, where it grows, how it is processed, what it is used for. Use when no other source here covers the subject.",
+    needs: ["query"],
+    async fetch({ query }) {
+      const q = String(query).trim().slice(0, 200);
+
+      const found = await get(
+        `https://en.wikipedia.org/w/api.php?action=query&list=search&format=json` +
+          `&srsearch=${encodeURIComponent(q)}&srlimit=3&origin=*`
+      );
+      if (!found.ok) {
+        return { ok: false, reason: `Wikipedia search did not answer (${found.reason})` };
+      }
+
+      const hits = found.body?.query?.search ?? [];
+      if (!hits.length) return { ok: false, reason: `Wikipedia has no article matching "${q}"` };
+
+      const title = hits[0].title;
+      const summary = await get(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`
+      );
+      if (!summary.ok) {
+        return {
+          ok: false,
+          reason: `Wikipedia found "${title}" but its summary did not answer (${summary.reason})`,
+        };
+      }
+
+      const extract = String(summary.body?.extract ?? "").trim();
+      if (!extract) return { ok: false, reason: `the Wikipedia article "${title}" has no summary` };
+
+      const url =
+        summary.body?.content_urls?.desktop?.page ??
+        `https://en.wikipedia.org/wiki/${encodeURIComponent(title)}`;
+
+      const lines = [`Wikipedia, "${title}": ${extract}`, `Article: ${url}`];
+
+      // ⭐ The other hits are named but not fetched. A question about "cotton" finds the fibre,
+      // the plant and the industry, and which one was read is part of the evidence.
+      const others = hits.slice(1).map((h) => h.title);
+      if (others.length) {
+        lines.push(
+          `⚠️ The search also matched ${others.join(" and ")}, which were not read. If the ` +
+            `question meant one of those, the summary above is about a different subject.`
+        );
+      }
+
+      lines.push(
+        `⚠️ Wikipedia is a tertiary source written by volunteers. It is background, not a ` +
+          `market figure and not a price — do not quote a number from it as a trade statistic.`
+      );
+
+      return { ok: true, lines };
+    },
+  },
+
+  /**
+   * Gemini grounded search — written, wired, and off until a valid key exists.
+   *
+   * # ⚠️⚠️ The key on this deployment is not an API key, measured
+   *
+   * `GEMINI_API_KEY` on the server is **53 characters beginning `AQ.A`**, and both auth methods
+   * — the `x-goog-api-key` header and the `?key=` parameter — answer
+   * **401 `ACCESS_TOKEN_TYPE_UNSUPPORTED`**. That string is a Google **OAuth access token**,
+   * not an API key: a real one is 39 characters beginning `AIza` and does not expire, while an
+   * access token lapses in about an hour and would not survive a deployment even if it worked.
+   *
+   * ⭐ So the honest behaviour today is what `envKey` already gives: a stated absence. This
+   * source is shipped switched-off rather than omitted, because the alternative is a system
+   * that reports a 401 as "no results found" — the exact failure this file warns about, where
+   * silence lets the model infer the thing was checked and found empty.
+   *
+   * A working key comes from `https://aistudio.google.com/apikey`.
+   *
+   * # ⚠️ Two response shapes, because the documentation disagrees with itself
+   *
+   * Google currently documents grounded search two ways: the `generateContent` response with
+   * `candidates[].groundingMetadata.groundingChunks[].web`, and a newer shape with
+   * `interactions` and `annotations`. ⚠️ **Which one this endpoint returns could not be
+   * settled**, because the key needed to ask is the one that does not work. So both are read,
+   * and **the answer reports which shape it found** rather than assuming — an assumption here
+   * fails as an empty citation list, which reads as an ungrounded answer.
+   */
+  search: {
+    label: "Gemini grounded search",
+    about:
+      "A web search with citations, for questions about the world that no other source here covers. Requires a key; reports its own absence when none is configured.",
+    needs: ["query"],
+    envKey: "GEMINI_API_KEY",
+    async fetch({ query }) {
+      const q = String(query).trim().slice(0, 400);
+
+      const r = await post(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+        {
+          contents: [{ parts: [{ text: q }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: { temperature: 0 },
+        },
+        // ⚠️ Header, never the query string. The provider documents `?key=`, which works and
+        // also writes the credential into every proxy log, referrer and error message between
+        // here and them. No source in this file puts a secret in a URL.
+        { headers: { "x-goog-api-key": process.env.GEMINI_API_KEY }, timeout: SLOW_TIMEOUT_MS }
+      );
+
+      if (!r.ok) {
+        // ⚠️ A rejected credential is reported as a rejected credential, in those words.
+        // Folding it into a generic failure is how a dead key becomes "we searched and found
+        // nothing" — which is the one outcome this file exists to prevent.
+        if (r.status === 401 || r.status === 403) {
+          return {
+            ok: false,
+            reason:
+              `Google rejected the configured key (HTTP ${r.status}). A Gemini API key is 39 ` +
+              `characters beginning "AIza"; an OAuth access token begins "AQ." and is refused ` +
+              `here. Nothing was searched`,
+          };
+        }
+        return { ok: false, reason: `Gemini did not answer (${r.reason})` };
+      }
+
+      const body = r.body ?? {};
+      let text = "";
+      const cites = [];
+      let shape = null;
+
+      // --- shape A: generateContent + groundingMetadata ---
+      const candidate = body.candidates?.[0];
+      if (candidate) {
+        shape = "generateContent/groundingMetadata";
+        text = (candidate.content?.parts ?? [])
+          .map((p) => p?.text ?? "")
+          .join("")
+          .trim();
+        for (const chunk of candidate.groundingMetadata?.groundingChunks ?? []) {
+          const w = chunk?.web;
+          if (w?.uri) cites.push({ title: w.title ?? w.uri, uri: w.uri });
+        }
+      }
+
+      // --- shape B: interactions + annotations ---
+      if (!text && Array.isArray(body.interactions)) {
+        shape = "interactions/annotations";
+        for (const it of body.interactions) {
+          text += String(it?.text ?? it?.content ?? "");
+          for (const a of it?.annotations ?? []) {
+            const uri = a?.uri ?? a?.url ?? a?.web?.uri;
+            if (uri) cites.push({ title: a?.title ?? uri, uri });
+          }
+        }
+        text = text.trim();
+      }
+
+      if (!text) {
+        return {
+          ok: false,
+          reason:
+            `Gemini answered but in neither documented shape — no text was found under ` +
+            `candidates[].content.parts or under interactions[]. The response was not guessed at`,
+        };
+      }
+
+      const lines = [`Gemini web search: ${text}`];
+
+      if (cites.length) {
+        const seen = new Set();
+        const unique = cites.filter((c) => (seen.has(c.uri) ? false : seen.add(c.uri)));
+        lines.push(
+          `Sources: ${unique.slice(0, 5).map((c) => `${c.title} (${c.uri})`).join("; ")}.`
+        );
+      } else {
+        // ⚠️ Stated, never omitted. A grounded answer and an ungrounded one look identical in
+        // the text; the difference is exactly the citation list, so its absence is the news.
+        lines.push(
+          `⚠️ The answer above carries no citations, which means the search returned nothing ` +
+            `and the model answered from memory. Treat it as unverified.`
+        );
+      }
+
+      lines.push(`⚠️ Retrieved from the web (${shape}), not measured by this exchange.`);
+
+      return { ok: true, lines };
+    },
+  },
+
 };
 
 /**
