@@ -131,6 +131,49 @@ function positionFacts(estimate) {
  */
 const ELEVATION_WORDS = /\b(elevation|altitude|height|above sea level|asl|metres above|meters above)\b/i;
 
+/**
+ * ⭐ Does this question refer to the **participant** at all?
+ *
+ * # ⚠️⚠️ Measured, on the live deployment
+ *
+ * Asked *"who buys dried moringa leaves"* signed out, the engine read was unreachable, and the
+ * composed answer was:
+ *
+ * > *"We can't find any information on potential buyers of dried moringa leaves in our records
+ * > **because we're unable to access the position service at the moment**."*
+ *
+ * Four readings sat underneath it, three declining with accurate reasons and one holding a
+ * retrieved Wikipedia paragraph. None of them mentioned position. The model took the one line
+ * this file injects when `/v1/position` does not answer and used it to explain an absence it had
+ * nothing to do with — turning a fact about *our* infrastructure into a fact about the *moringa
+ * trade*, which is a fabricated causal claim.
+ *
+ * ⚠️ It is the elevation defect exactly, and this file already has the note that predicted it:
+ * *"a true sentence, welded to a question that never mentioned elevation. A fact in the prompt is
+ * a fact the model will find a use for."* The elevation line was gated; this one was not, because
+ * it sits in an early return that never reaches `elevationFact`.
+ *
+ * ⭐ **The module doc is still right and is not weakened.** *"A failed read is a fact too"* holds
+ * — for a question about the participant, silence would let the model infer they have no
+ * position, and that inference is the thing this file exists to stop. The correction is narrower:
+ * a failed read is a fact about **them**, so it belongs in answers about them and nowhere else.
+ *
+ * ⚠️ The gate differs from `ELEVATION_WORDS` in kind, not just in vocabulary. That one asks what
+ * the question is *about*; this asks *whose* it is — first-person and second-person reference,
+ * plus the words for the things only a located participant has. Crude for the same stated reason:
+ * a model call to judge relevance costs a stage to save three lines of prompt.
+ */
+const ABOUT_ME_WORDS = new RegExp(
+  "\\b(i|me|my|mine|myself|we|us|our|ours|you|your|yours|here|nearby|near me|around me|" +
+    "my area|local|closest|nearest|position|location|located|where am|where i|my place|" +
+    "my farm|my field)\\b",
+  "i",
+);
+
+function participantMentioned(query) {
+  return ABOUT_ME_WORDS.test(String(query ?? ""));
+}
+
 function elevationFact(query) {
   if (!ELEVATION_WORDS.test(query ?? "")) return [];
   return [
@@ -160,6 +203,16 @@ export async function gather(req, query = "") {
   const position = await read("/v1/position", req);
 
   if (!position.ok) {
+    // ⭐ The failed read is reported **only when the question is about the participant**, and
+    // the gate is the whole fix. See `participantMentioned` above for the measurement: told
+    // unconditionally, this line became the stated *cause* of an unrelated commodity answer.
+    //
+    // ⚠️ `ok: false` is returned either way. It describes what happened to the read, and the
+    // callers that branch on it must keep seeing the truth; only the *prompt* narrows.
+    if (!participantMentioned(query)) {
+      return { ok: false, estimate: null, lines: [] };
+    }
+
     return {
       ok: false,
       estimate: null,
@@ -167,6 +220,13 @@ export async function gather(req, query = "") {
         "⚠️ The exchange's records could not be read for this question " +
           "(the position service did not respond). Do not conclude from this that the " +
           "participant has no position — it is not known either way right now.",
+        // ⚠️ The prohibition is stated as a limit rather than as a reply to recite, for the
+        // reason set out at length in the `rests_on_observation === false` branch below: a
+        // conditional instruction to a 3b model is a suggestion attached to a command, and only
+        // the command survives. This one exists because "we could not ask" is exactly the state
+        // a model will paper over with a plausible-sounding cause if not told otherwise.
+        "Do not offer this as the reason for anything else. If the question does not need a " +
+          "location, answer it normally and do not mention the records at all.",
       ],
     };
   }
