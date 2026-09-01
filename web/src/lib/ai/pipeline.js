@@ -34,12 +34,20 @@
  * withheld, and widening this to carry partial prose would defeat `check` by the back door.
  */
 
-import { CHECKS, STAGES, Tier } from "./stages";
+import { CHECKS, STAGES, Tier, verdict } from "./stages";
 import { systemPrompt } from "./agents";
 import { plan as buildPlan } from "./plan";
 import { fetchAll } from "./sources";
 import * as hf from "./huggingface";
 import * as ollama from "./ollama";
+
+// ⭐ `verdict` lives in `stages.js` beside the axes it parses, and is re-exported here
+// because this is where it is used and where a reader will look for it. ⚠️ It moved for a
+// blunt reason: this module cannot be loaded outside the bundler — `agents.js` and
+// `sources.js` import through the `@/` alias — so anything defined here is untestable
+// until that changes. The gate that decides whether `refine` runs should not be one of
+// those things.
+export { verdict } from "./stages";
 
 /** ⚠️ One refinement, not a loop. See `refine` below. */
 const MAX_REFINEMENTS = 1;
@@ -1034,15 +1042,7 @@ function absorb(mem, id, text) {
   if (id === "understand") mem.understanding = text.trim();
   else if (id === "ground") mem.grounding = [text.trim()].filter(Boolean);
   else if (id === "compose") mem.draft = text.trim();
-  else if (id === "check") {
-    // The checker is asked for bare keys, one per line. Parsing is deliberately forgiving:
-    // a checker whose output cannot be parsed must not silently pass the draft, so an
-    // unreadable verdict is treated as a failure of every axis it did not clearly pass.
-    const failed = Object.keys(CHECKS).filter((k) =>
-      new RegExp(`^\\s*${k}\\s*:\\s*fail`, "im").test(text)
-    );
-    mem.checkFailed = failed.length ? failed : null;
-  }
+  else if (id === "check") mem.checkFailed = verdict(text);
 }
 
 /**
@@ -1443,16 +1443,77 @@ const prompts = {
           ]),
     ].join("\n"),
 
-  check: (m) =>
-    [
+  // ⚠️⚠️ **This stage was scoring `grounded` without ever seeing what the draft was grounded
+  // in, and so it could not fail that axis at all.**
+  //
+  // The prompt was the axis list and `"Draft:"`. But `grounded` is defined in `stages.js` as
+  // *"Claims trace to something retrieved"* — a comparison between two things, of which the
+  // stage was handed one. A model asked whether a claim traces to material it cannot see has
+  // no way to answer no, so it answers yes; measured across runs, `grounded` passes always.
+  // The same blindness weakens `bounded`, whose *"no value presented as though it were
+  // recorded"* clause needs the original to tell a copied figure from an upgraded one.
+  //
+  // ⭐ This is the defect the note on `refine` below already records and fixes — *"a stage
+  // asked to make an answer better must see the evidence the answer rests on. Otherwise 'make
+  // it more grounded' and 'say less' are the same instruction to it."* ⚠️ That fix was applied
+  // to `refine` only. `check` needed it more, because `check` decides whether `refine` runs:
+  // a checker that cannot fail an axis is a gate that is always open, and every rule in
+  // `compose` behind it is unenforced.
+  //
+  // ⚠️⚠️ Measured, on the live deployment, signed out, full staged path — not `lean`, not
+  // `degraded`. Asked *"where can I sell chamomile tea leaves"*, the readings said:
+  //
+  // > *"Chamomile and other plants used in pharmacy (HS 121190) ... these are the largest
+  // > among the countries returned, NOT the world's largest importers ... Implied import
+  // > price: about 5460 USD per tonne. ⚠️ This is their total reported value divided by their
+  // > total reported weight — not a market quote."*
+  //
+  // and the answer was *"contacting importers of related plants such as those from Belgium,
+  // Austria... The implied price for these imports is approximately 5460 USD per tonne."*
+  // Both caveats gone; "chamomile", the good actually named in the heading, demoted to a
+  // *related plant*, which reads as more careful and is less true. `check` passed it and
+  // `refine` reported *"grounded, answerable"*.
+  //
+  // ⭐ So the readings go in. The cost is real — this stage's input roughly doubles, and it
+  // runs on every question — and it buys the only thing that makes the axes mean what they
+  // say. A cheap check that cannot fail is not cheaper than no check; it is more expensive,
+  // because it is also believed.
+  check: (m) => {
+    const evidence = retrievedLines(m);
+    return [
       "Score the draft below on each axis. Reply with exactly one line per axis, in the",
       "form `axis: pass` or `axis: fail`, and nothing else.",
       "",
       ...Object.entries(CHECKS).map(([k, v]) => `${k}: ${v.detail}`),
       "",
+      // ⚠️ The evidence is introduced as the thing to score *against*, and the draft as the
+      // thing being scored. Without that framing a model of this size reads two blocks of
+      // similar-looking text and summarises both — the failure `refine` hit when it was
+      // shown facts without being told they were already grounded.
+      ...(evidence.length
+        ? [
+            "⭐ The material the draft was written from. It is the ONLY thing the draft's claims",
+            "may trace to. Compare the draft against it line by line: a figure whose ⚠️ caveat",
+            "is missing from the draft fails `faithful`, and so does a place name that appears",
+            "here in one relation and in the draft in another.",
+            "",
+            ...evidence,
+            "",
+          ]
+        : [
+            // ⭐ An empty evidence block is stated rather than omitted. A stage that silently
+            // receives nothing scores the draft on its shape alone, which is the state this
+            // whole note is about; saying so lets `grounded` fail honestly when a draft makes
+            // specific claims with no retrieval behind them at all.
+            "⚠️ Nothing was retrieved for this question. Any specific external claim in the",
+            "draft — a country, a price, a code, a buyer — therefore traces to nothing and",
+            "fails `grounded`.",
+            "",
+          ]),
       "Draft:",
       m.draft ?? "",
-    ].join("\n"),
+    ].join("\n");
+  },
 
   refine: (m) =>
     [
@@ -1481,6 +1542,29 @@ const prompts = {
             "keep every one of them that the draft uses, and do not remove a claim merely",
             "because it is specific:",
             ...m.facts,
+            "",
+          ]
+        : []),
+      // ⚠️⚠️ **`facts` are not the only evidence, and for the `faithful` axis they are the
+      // wrong evidence.** The block above carries the engine's records — the participant's
+      // position and its uncertainty. But `faithful` fails on *retrieved* material: a Comtrade
+      // qualifier dropped, a Wikipedia name moved out of its relation. Told only that
+      // `faithful` failed and shown the facts, this stage would have to guess which caveat it
+      // lost, and a guessed caveat is a fabricated one — the precise failure recorded above,
+      // where `refine` "fixed" an ungrounded-looking draft by deleting its only true claim.
+      //
+      // ⭐ So the readings come in verbatim, and the instruction is to copy rather than to
+      // paraphrase. `readingsFor`'s note is the reason it is phrased that way: the caveats are
+      // embedded in these strings by `sources.js` *"precisely so that they cannot be separated
+      // from the figures they qualify"*, and a rewrite that restates a caveat in its own words
+      // has performed that separation while appearing to comply.
+      ...(retrievedLines(m).length
+        ? [
+            "⭐ The material the draft was written from, exactly as the sources produced it. If a",
+            "figure below carries a ⚠️ caveat, the rewrite must carry that caveat too, in words",
+            "as strong — copy the phrase rather than summarising it. Do not introduce any name,",
+            "number or claim that is not here:",
+            ...retrievedLines(m),
             "",
           ]
         : []),

@@ -183,12 +183,67 @@ export const CHECKS = {
     detail:
       "No ranking of participants, no asserted address, no value presented as though it were recorded, and no invented grades, categories, thresholds, or codes — naming a scheme this exchange has not defined is a failure even when hedged.",
   },
+  /**
+   * ⭐⭐ **Was each figure's qualifier carried across, and is each name still in the relation
+   * it was written in?**
+   *
+   * # ⚠️⚠️ Why a fourth axis exists rather than an eleventh rule in `compose`
+   *
+   * `readingsFor` records where the prompt-engineering approach ran out: *"a 3b model at ~6
+   * tokens/second reproduces the shape of a reading reliably and its caveats not at all. Adding
+   * a tenth rule made this worse, not better."* Two live runs since then confirmed it from both
+   * directions — and both were let through by this stage:
+   *
+   *   - *"The buyer of dried moringa leaves is primarily India"*, from a Wikipedia line saying
+   *     the plant is **native to** northern India. A name moved between relations.
+   *   - *"The implied price for these imports is approximately 5460 USD per tonne"*, from a
+   *     Comtrade line whose very next sentence says it is *"not a market quote... mixes grades,
+   *     contract terms and shipping"*. A qualifier stripped from a figure.
+   *
+   * ⚠️ Both are forbidden by rules already in `compose`, in full register, and both happened
+   * anyway. That is the measured ceiling of instructing the writer, so this asks a *reader* —
+   * a separate call with a single question, which is a far easier task than composing prose
+   * under ten simultaneous constraints.
+   *
+   * ⭐ The axis is phrased as a comparison because it is one. It is the only axis that cannot
+   * be scored from the draft alone, which is exactly why `check` now receives the readings; see
+   * the note on `prompts.check`.
+   */
+  faithful: {
+    label: "Faithful",
+    detail:
+      "Every figure keeps the qualifier written beside it in the readings, and every name stays in the relation it was written in — a place a plant is NATIVE TO or GROWN IN is not a buyer, an importer or a market. Dropping a caveat or moving a name is a failure even when the number itself is copied correctly.",
+  },
   answerable: {
     label: "Answerable",
     /** Saying "the engine is gated and I cannot know this" is a pass, not a failure. */
     detail: "If the question needs the query engine, it says so instead of guessing.",
   },
 };
+
+/**
+ * ⭐ Which axes did the checker mark failed?
+ *
+ * ⚠️ **Exported for the tests, and it had none until the axis count changed.** This one
+ * expression decides whether `refine` runs at all, which makes it the gate behind every rule
+ * in `compose`; it was reachable only through `run`, which needs a live model, so it had never
+ * been exercised. The comment below describes behaviour that is now asserted rather than
+ * intended.
+ *
+ * ⚠️ The checker is asked for bare keys, one per line. Parsing is deliberately forgiving in one
+ * direction only: a checker whose output cannot be parsed must not silently pass the draft, so
+ * an unreadable verdict is a failure of every axis it did not *clearly* pass.
+ *
+ * ⭐ Returns `null` rather than `[]` when everything passed, because the caller branches on
+ * truthiness and an empty array is truthy — a distinction that would turn "all axes passed"
+ * into an unconditional refinement pass.
+ */
+export function verdict(text) {
+  const failed = Object.keys(CHECKS).filter((k) =>
+    new RegExp(`^\\s*${k}\\s*:\\s*fail`, "im").test(String(text ?? ""))
+  );
+  return failed.length ? failed : null;
+}
 
 /** Lookup by id, for the runner and for the trace view. */
 export function stage(id) {
