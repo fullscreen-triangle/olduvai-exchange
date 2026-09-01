@@ -1315,12 +1315,53 @@ const prompts = {
             "  say that in one sentence and say what it would take.",
             "- Invent nothing: no buyers, marketplaces, countries, grades, categories or numbers",
             "  that are not written above, not even as an illustrative example.",
+            "- A name above belongs to the relation it was written in. If a reading says a plant is",
+            "  NATIVE TO or GROWN IN a place, that place is not a buyer, an importer or a market.",
+            "  Do not move a name from one relation into another.",
           ]
         : [
             "Be direct and brief. Where the answer depends on records you do not have, say so",
             "plainly rather than hedging the whole answer.",
           ]),
       "",
+      // ⚠️⚠️ **A name is only as true as the relation it was written in, and that had to be
+      // stated separately from "invent nothing" because the name was not invented.**
+      //
+      // Asked *"who buys dried moringa leaves"* with no market source available — Comtrade
+      // correctly declining that moringa is named nowhere in HS, Gemini declining on a rejected
+      // key — the only substantive reading was one Wikipedia paragraph: *"Moringa oleifera is a
+      // short-lived, fast-growing, drought-resistant tree... **native to northern India**"*. The
+      // answer was:
+      //
+      // > *"The buyer of dried moringa leaves is primarily India."*
+      //
+      // ⚠️ Every existing rule passed. Nothing was fabricated — "India" is written above, so
+      // *"invent nothing... no countries that are not written above"* does not fire. No figure
+      // was misused, so the qualifier rule does not fire either: it is scoped to figures
+      // throughout (*"a figure's qualifier is part of the figure"*), and this run had no figures
+      // at all. The reading even carried its own caveat, *"background, not a market figure and
+      // not a price"*, and the model honoured it literally — it quoted no number — while
+      // breaking it entirely.
+      //
+      // ⭐ The move was **transplantation**, not invention: a name lifted out of one relation
+      // (*native to*) and set down in another (*buys*). That is the same error as turning "the
+      // countries returned" into "major markets" one level up from figures, and it is excluded
+      // for the same reason — who buys is a fact about trade that nothing here computed, and
+      // `README.md` excludes AI from ranking and from asserting trade relations.
+      //
+      // ⚠️ So the rule names the relations rather than the topic. Told merely to "be careful
+      // with Wikipedia" a model of this size hedges the sentence and keeps the claim; told that
+      // *native to* is not *buys*, it has a specific move to not make.
+      ...(lean
+        ? []
+        : [
+            "⚠️ A name is only as true as the relation it was written in. If a reading says a",
+            "plant is native to, grown in, or used in a place, that place is NOT a buyer, an",
+            "importer, or a market — those are different claims and no source above made them.",
+            "Never move a name from one relation into another to fill a gap. If no reading names",
+            "a buyer, say plainly that none of the consulted sources named one.",
+            "",
+          ]),
       // ⚠️ "Units on every quantity" used to stand here alone, and a live run showed how a
       // true rule gets misread. `check` scores `unitful`, so the model started annotating every
       // line — and produced "Units: degrees (latitude) and meters (longitude)". Longitude is not
