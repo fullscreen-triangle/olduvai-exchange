@@ -90,6 +90,19 @@ const TIMEOUT_MS = 6000;
 const SLOW_TIMEOUT_MS = 25000;
 
 /**
+ * ⚠️ The pinned Gemini model, and pinning is a decision rather than an oversight.
+ *
+ * `gemini-flash-latest` exists and would never go stale. It would also never say *which* model
+ * answered, so a change in the answers would have no attributable cause — the same defect as
+ * an uncited claim, which this file refuses everywhere else. A pin goes stale **loudly**: the
+ * 404 branch in `search` reads Google's own message, which names the successor.
+ *
+ * ⚠️ It has already happened once. `gemini-2.0-flash` was hardcoded here and is retired, as is
+ * the whole `2.5` family; this name came from the 404 body that reported it.
+ */
+const GEMINI_MODEL = "gemini-3.6-flash";
+
+/**
  * ⭐ One POST, bounded, never throwing — the same contract as `get`, for the sources that
  * cannot be asked with a URL alone.
  *
@@ -788,22 +801,67 @@ export const SOURCES = {
   },
 
   /**
-   * Gemini grounded search — written, wired, and off until a valid key exists.
+   * Gemini grounded search.
    *
-   * # ⚠️⚠️ The key on this deployment is not an API key, measured
+   * # ⚠️⚠️ This comment used to assert something measurably false, and that is worth keeping
    *
-   * `GEMINI_API_KEY` on the server is **53 characters beginning `AQ.A`**, and both auth methods
-   * — the `x-goog-api-key` header and the `?key=` parameter — answer
-   * **401 `ACCESS_TOKEN_TYPE_UNSUPPORTED`**. That string is a Google **OAuth access token**,
-   * not an API key: a real one is 39 characters beginning `AIza` and does not expire, while an
-   * access token lapses in about an hour and would not survive a deployment even if it worked.
+   * It read: *"`GEMINI_API_KEY` on the server is 53 characters beginning `AQ.A` ... a real one
+   * is 39 characters beginning `AIza`"*, and concluded the credential was an OAuth token that
+   * could never work. The decline text below said the same thing to the participant.
    *
-   * ⭐ So the honest behaviour today is what `envKey` already gives: a stated absence. This
-   * source is shipped switched-off rather than omitted, because the alternative is a system
-   * that reports a 401 as "no results found" — the exact failure this file warns about, where
-   * silence lets the model infer the thing was checked and found empty.
+   * ⭐ **A key of exactly that shape was then tested against Google and it authenticated.** The
+   * refutation is the *status code*: this endpoint returned **404**, with the body
    *
-   * A working key comes from `https://aistudio.google.com/apikey`.
+   * > *"This model models/gemini-2.0-flash is no longer available. Please update your code to
+   * > use models/gemini-3.6-flash for the latest features and improvements."*
+   *
+   * A rejected credential never gets far enough to be told which model to use. ⚠️ The prefix
+   * rule was a guess wearing the clothes of a measurement, and it had been sitting in a doc
+   * comment and in user-visible text for long enough to be believed.
+   *
+   * # ⭐ Three failures, three status codes, and they must not be collapsed
+   *
+   * ```
+   * 401  the credential is genuinely rejected
+   * 404  the credential is fine and the **model** is retired
+   * 429  both are fine and the **feature** is out of quota
+   * ```
+   *
+   * All three were observed with real keys against this endpoint. Reporting any of them as
+   * "search found nothing" is the failure this whole file exists to prevent, so each returns
+   * its own reason below.
+   *
+   * # ⚠️⚠️ Grounding is a billed feature, and the free tier has none of it
+   *
+   * The decisive test was an isolation: same key, same model, same minute.
+   *
+   * ```
+   * with    tools:[{google_search:{}}]  →  429 RESOURCE_EXHAUSTED
+   * without tools                       →  200, and the model answers
+   * ```
+   *
+   * ⚠️ The 429 carried **no** `QuotaFailure` violations and **no** `RetryInfo.retryDelay` —
+   * only the bare status. That absence is the signature of an account with no billing, as
+   * distinct from a per-minute burst limit, which names its metric and its retry delay. Probed
+   * across six models it was identical, so it is account-wide rather than per-model.
+   *
+   * ⭐ **The ungrounded 200 is deliberately not used as a fallback**, and this is the one real
+   * design decision in this file today. An ungrounded Gemini answer is the model's recollection,
+   * not a retrieval — and the whole stance here, stated in `README.md` and in every caveat
+   * below, is that asserted and retrieved are different kinds of thing. Silently degrading from
+   * a search to a recollection would put a fluent paragraph with no citations where the
+   * participant expects a source, which is worse than declining, because it is *invisible*.
+   * So the 429 declines and says quota is the reason, in those words.
+   *
+   * Quota comes from enabling billing on the Google account at `https://aistudio.google.com`.
+   *
+   * # ⚠️ The model is pinned, and pinning is the lesser of two bad options
+   *
+   * `gemini-flash-latest` would never go stale, and would also never tell anyone *which* model
+   * answered — so a change in the answers has no attributable cause, which is the same defect
+   * as an uncited claim. A pinned name goes stale loudly, with a 404 that names its successor.
+   * ⚠️ It **will** go stale: `gemini-2.0-flash` and the whole `2.5` family are already retired.
+   * The 404 branch below exists to make that legible rather than mysterious.
    *
    * # ⚠️ Two response shapes, because the documentation disagrees with itself
    *
@@ -824,7 +882,7 @@ export const SOURCES = {
       const q = String(query).trim().slice(0, 400);
 
       const r = await post(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
         {
           contents: [{ parts: [{ text: q }] }],
           tools: [{ google_search: {} }],
@@ -837,18 +895,47 @@ export const SOURCES = {
       );
 
       if (!r.ok) {
-        // ⚠️ A rejected credential is reported as a rejected credential, in those words.
-        // Folding it into a generic failure is how a dead key becomes "we searched and found
-        // nothing" — which is the one outcome this file exists to prevent.
+        // ⚠️ Three distinct failures, three distinct reasons, because they call for three
+        // different actions from whoever reads them. Folding them into one generic message is
+        // how a billing problem becomes "we searched and found nothing" — the one outcome this
+        // file exists to prevent. Each string below names what to do about it.
         if (r.status === 401 || r.status === 403) {
           return {
             ok: false,
             reason:
-              `Google rejected the configured key (HTTP ${r.status}). A Gemini API key is 39 ` +
-              `characters beginning "AIza"; an OAuth access token begins "AQ." and is refused ` +
-              `here. Nothing was searched`,
+              `Google rejected the configured key (HTTP ${r.status}), so nothing was searched. ` +
+              `A new key comes from aistudio.google.com/apikey`,
           };
         }
+
+        // ⭐ The 404 that refuted the prefix rule. Google names the successor model in the body,
+        // and passing that through is the difference between "update the pin to X" and a
+        // mystery — so the provider's own sentence is quoted rather than summarised.
+        if (r.status === 404) {
+          const said = String(r.body?.error?.message ?? "").trim();
+          return {
+            ok: false,
+            reason:
+              `The pinned model ${GEMINI_MODEL} is no longer served (HTTP 404). The key is ` +
+              `valid — a rejected one never reaches this error. Google said: ` +
+              `${said || "no detail given"}`,
+          };
+        }
+
+        // ⚠️⚠️ Quota, which on this account means grounding specifically. Measured: the same
+        // key and model answer 200 when `google_search` is omitted. That ungrounded answer is
+        // deliberately **not** substituted here — see the note above the source.
+        if (r.status === 429) {
+          return {
+            ok: false,
+            reason:
+              `Google Search grounding is out of quota on this account (HTTP 429). The key and ` +
+              `the model both work; grounding is a billed feature and the free tier has ` +
+              `essentially none. Nothing was searched, and no ungrounded answer was substituted ` +
+              `for one`,
+          };
+        }
+
         return { ok: false, reason: `Gemini did not answer (${r.reason})` };
       }
 

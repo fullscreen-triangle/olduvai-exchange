@@ -96,7 +96,13 @@ set exists. It is the wrong move when the open set is one HTTP request away.
 
 ---
 
-## 2. The keys do not work — measured, not assumed
+## 2. The keys — what was measured, and what was wrongly inferred from it
+
+⚠️⚠️ **This section asserted something false and is kept with the correction visible**, because
+the mistake is more instructive than the fact. What follows is the original measurement, then
+the inference drawn from it, then the later measurement that refuted the inference.
+
+### 2.1 The original probe, which was correct as far as it went
 
 Both engines named in the request were probed on the server, values never leaving a remote
 shell variable:
@@ -106,23 +112,86 @@ shell variable:
 | `GEMINI_API_KEY` | 53 | `AQ.A` | **401 `ACCESS_TOKEN_TYPE_UNSUPPORTED`** |
 | `OPENAI_API_KEY` | 164 | `sk-proj-` | **401 `Incorrect API key provided`** |
 
-⚠️ A real Gemini API key is 39 characters beginning `AIza`. A 53-character `AQ.A…` string is
-an **OAuth access token**, not an API key — Google's error says so explicitly, and it is the
-same for both auth methods (`x-goog-api-key` header and `?key=` query parameter). Access
-tokens also expire in about an hour, so even a fresh one would not survive a deployment.
+Those two 401s are real and were not in doubt. The server's Gemini credential is rejected.
 
-⭐ **So the answer to "why isn't it using Gemini" is: it never could have.** Wiring Gemini in
-and shipping it would have produced a system that reports `no GEMINI_API_KEY configured` — or
-worse, reports a 401 as "no results found" — which is precisely the failure `sources.js`
-warns about: *"silence lets the model infer the thing was checked and found empty."*
+### 2.2 ⚠️ The inference, which was a guess dressed as a measurement
 
-**What is needed from you** (either, not both):
-- a Gemini API key from https://aistudio.google.com/apikey — begins `AIza`, does not expire; or
-- a working OpenAI key.
+This note then said: *"A real Gemini API key is 39 characters beginning `AIza`. A 53-character
+`AQ.A…` string is an OAuth access token, not an API key"*, and concluded **"it never could
+have"** worked. That sentence went into `sources.js` as a doc comment and into the participant-
+visible decline text.
 
-⭐ **The implementation does not wait for this.** `envKey` already gates a source and reports
-its absence honestly, so a keyed search source can be written now and switched on by pasting a
-key. But the *default* path must not depend on one — see §3.
+⚠️ It was generalised from **one** rejected key to **every** key of that shape. Nothing in the
+401 supports that step: `ACCESS_TOKEN_TYPE_UNSUPPORTED` says this credential was refused, not
+that all 53-character credentials are.
+
+### 2.3 ⭐ The refutation, from a second key of the identical shape
+
+The participant later added a Gemini key to `web/.env.local`. It measured **53 characters
+beginning `AQ.A`** — indistinguishable from the rejected one by the rule above — so the first
+reading given was *"that's the same key as before, and it won't work."*
+
+⭐ **Testing it anyway is what found the error.** Against the same endpoint:
+
+```
+404 - "This model models/gemini-2.0-flash is no longer available. Please update your
+       code to use models/gemini-3.6-flash for the latest features and improvements."
+```
+
+⭐ **404, not 401 — the credential authenticated.** A rejected key never gets far enough to be
+told which model to use. The prefix rule was wrong, and two keys of the same shape had genuinely
+different fates: one rejected, one accepted. Shape was never the discriminator.
+
+### 2.4 ⭐ What is actually true: three failures, three status codes
+
+| code | meaning | what to do |
+|---|---|---|
+| **401** | the credential is genuinely rejected | replace the key |
+| **404** | credential fine, the **model** is retired | update the pinned model |
+| **429** | credential and model fine, the **feature** has no quota | enable billing |
+
+All three were observed against this endpoint with real keys. `sources.js` now returns a
+distinct reason for each, because they call for three different actions.
+
+### 2.5 ⚠️⚠️ The live blocker is grounding quota, and it is a billing fact
+
+With a valid key and a current model, the isolation test was decisive — same key, same model,
+same minute:
+
+```
+with    tools:[{google_search:{}}]  →  429 RESOURCE_EXHAUSTED
+without tools                       →  200, and the model answers "ok"
+```
+
+Probed across six models: `3.6-flash`, `3.5-flash`, `3.5-flash-lite`, `flash-latest` all 429;
+`2.5-flash` and `2.5-flash-lite` 404 (that family is retired too). ⚠️ **Account-wide, not
+per-model.** The 429 carried **no** `QuotaFailure` violations and **no** `RetryInfo.retryDelay`,
+only the bare status — the signature of an account without billing, as distinct from a
+per-minute burst limit, which names its metric and its retry delay.
+
+⭐ **Google Search grounding is a billed feature and this account has essentially none of it.**
+That is one setting on the participant's Google account (`aistudio.google.com`), not a code
+defect and not something this exchange can route around.
+
+### 2.6 ⭐ The ungrounded 200 is deliberately not used
+
+Gemini answers fine without `google_search`. Substituting that would be the easy fix and it is
+refused: **an ungrounded answer is the model's recollection, not a retrieval.** §6 states the
+rule this file lives by — *nothing retrieved becomes an observation* — and the inverse matters
+just as much: nothing *recollected* may be presented where a retrieval was promised. A fluent
+paragraph with no citations, sitting where a source belongs, is worse than a decline because it
+is **invisible**. So the 429 declines and names quota as the reason.
+
+### 2.7 ⭐ The lesson, which outlives the Gemini question
+
+Two rules came out of this and both are now written into `sources.js`:
+
+  - ⚠️ **A prefix is not a credential test.** The only thing that establishes whether a key
+    works is sending it. The rule here was plausible, was stated with the confidence of a
+    measurement, and was wrong for four windows.
+  - ⭐ **Report the status code, not a story about it.** A 401 folded into "search found
+    nothing" is the failure this whole note is about; a 401 folded into "keys of this shape
+    never work" is the same failure aimed at the maintainer instead of the participant.
 
 ---
 
