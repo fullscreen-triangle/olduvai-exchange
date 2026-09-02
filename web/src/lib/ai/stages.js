@@ -239,10 +239,55 @@ export const CHECKS = {
  * into an unconditional refinement pass.
  */
 export function verdict(text) {
-  const failed = Object.keys(CHECKS).filter((k) =>
-    new RegExp(`^\\s*${k}\\s*:\\s*fail`, "im").test(String(text ?? ""))
-  );
-  return failed.length ? failed : null;
+  const s = String(text ?? "");
+
+  // ⭐ Nothing to read is not the same as something unreadable, and only the second is a
+  // failure. An empty reply means the stage did not run or its output was lost; there is no
+  // verdict to misparse, and failing every axis on a transport error would send an untouched
+  // draft through `refine`, which is measured capable of destroying a correct answer.
+  if (!s.trim()) return null;
+
+  // ⭐ A line counts as a verdict when it names an axis and settles it. The axis name may
+  // be preceded by a bullet, a number, or — as this model does — the literal word "axis",
+  // and the outcome may be `fail`, `fails` or `failed`. What is not accepted is the name
+  // appearing in running prose, because the match is anchored to a line the model wrote as
+  // a verdict line: nothing before the name but punctuation and labels, and the outcome
+  // separated from it by punctuation alone.
+  const lines = s.split(/\r?\n/);
+  const verdictLine = (k, outcome) =>
+    new RegExp(`^[^a-z]*(?:axis\\s*[:\\-—]\\s*)?${k}\\s*[:\\-—]+\\s*(?:${outcome})\\b`, "i");
+
+  const decided = new Set();
+  const failed = [];
+  for (const k of Object.keys(CHECKS)) {
+    for (const line of lines) {
+      if (verdictLine(k, "fails?|failed").test(line)) {
+        decided.add(k);
+        failed.push(k);
+        break;
+      }
+      if (verdictLine(k, "pass(?:e[ds])?|ok").test(line)) {
+        decided.add(k);
+        break;
+      }
+    }
+  }
+
+  // ⚠️⚠️ **Fail closed.** The comment above this function has always promised that an
+  // unreadable verdict is a failure of every axis it did not clearly pass. The code did the
+  // opposite: when no line matched, it returned `null` — the same value that means every
+  // axis passed — so a checker whose reply could not be parsed silently approved the draft.
+  //
+  // ⚠️ That is not hypothetical. It ran for four consecutive live questions while the
+  // checker was, in fact, marking the draft unfaithful; the answers reached the reader
+  // unrefined and the trace showed a pass. An axis nobody could read a verdict for is an
+  // axis nobody checked, and the draft has not earned the benefit of that doubt.
+  // Built by walking CHECKS rather than concatenating the two sets, so the result stays in
+  // declaration order: it reaches the participant through `detail: "Refined once: …"`, and a
+  // stable order is what makes two traces comparable.
+  const bad = new Set(failed);
+  const out = Object.keys(CHECKS).filter((k) => bad.has(k) || !decided.has(k));
+  return out.length ? out : null;
 }
 
 /** Lookup by id, for the runner and for the trace view. */

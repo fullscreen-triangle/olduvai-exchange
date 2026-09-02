@@ -941,6 +941,44 @@ async function retrieve(mem, base) {
  * attributes a Comtrade tonnage to PubChem, which is a fabricated citation wearing a real
  * number.
  */
+/**
+ * ⭐⭐ The restrictions the sources attached to their own figures, pulled out as a list.
+ *
+ * # ⚠️⚠️ Why this is code and not a sentence in a prompt
+ *
+ * The prompt asked the checker to *"find every line that begins with ⚠️"*. No line does.
+ * `sources.js` writes the marker mid-sentence — *"...from UN Comtrade's public preview. ⚠️
+ * That preview returns a partial set..."* — and `retrievedLines` then indents every line by
+ * two spaces. Told to enumerate a set that is empty under the literal reading, the model fell
+ * back to judging for itself, which is the behaviour the instruction existed to replace.
+ *
+ * ⚠️ It showed up as a difference between the two caveats on one reading, across three runs.
+ * The price caveat sits near the end of a short line, so most of that line is restriction, and
+ * it eventually survived into the answer. The countries caveat is buried behind ~120 characters
+ * of preamble inside the *heading* line, and was inverted every time: *"among the largest
+ * importers"* against a source that says *"NOT the world's largest importers. Do not present
+ * them as a global ranking."*
+ *
+ * ⭐ Splitting on the marker is exact, costs nothing, and turns an open-ended search into a
+ * short numbered list. The model is no longer asked to locate anything — only to check
+ * whether each of a handful of stated restrictions appears in the draft.
+ */
+function restrictions(m) {
+  const out = [];
+  for (const r of m.retrieved ?? []) {
+    if (!r.ok) continue;
+    for (const l of r.lines) {
+      // A line may carry more than one, so every segment after the first is a restriction.
+      const parts = String(l).split("⚠️");
+      for (const p of parts.slice(1)) {
+        const t = p.trim();
+        if (t) out.push(`${out.length + 1}. ${t} (from ${r.label})`);
+      }
+    }
+  }
+  return out;
+}
+
 function retrievedLines(m) {
   const out = [];
   for (const r of m.retrieved ?? []) {
@@ -1492,10 +1530,32 @@ const prompts = {
       // shown facts without being told they were already grounded.
       ...(evidence.length
         ? [
+            // ⚠️⚠️ **Enumerate the marked lines; do not ask for a general comparison.**
+            // The first version of this block said "compare the draft against it line by
+            // line", and the stage did read the evidence — the transplantation it had let
+            // through before was gone. But it passed a draft that had *inverted* a caveat:
+            // the reading says *"NOT the world's largest importers. Do not present them as a
+            // global ranking"* and the draft said *"among the largest importers"*, which is
+            // nearer the reading's words and further from its meaning.
+            //
+            // ⭐ An open-ended read of ~25 lines is the wrong size of task for this model.
+            // The restrictions are not scattered — `sources.js` marks every one of them with
+            // ⚠️, so the check is a short enumeration over a handful of marked lines, and the
+            // question about each is closed: is this restriction stated in the draft, or not.
             "⭐ The material the draft was written from. It is the ONLY thing the draft's claims",
-            "may trace to. Compare the draft against it line by line: a figure whose ⚠️ caveat",
-            "is missing from the draft fails `faithful`, and so does a place name that appears",
-            "here in one relation and in the draft in another.",
+            "may trace to.",
+            "",
+            "⚠️ The sources attached these restrictions to the material. Take them one at a",
+            "time and ask a single question about each: does the draft state this restriction?",
+            "If any one of them is missing, `faithful` fails.",
+            "",
+            ...restrictions(m),
+            "",
+            "⚠️ A restriction stated backwards is worse than a missing one, and also fails. If a",
+            "line says these are NOT the largest importers, a draft calling them the largest",
+            "importers has failed — being close to the wording is not being close to the",
+            "meaning. The same holds for a name: a place a plant is native to or grown in is not",
+            "a buyer, an importer or a market.",
             "",
             ...evidence,
             "",
@@ -1560,11 +1620,22 @@ const prompts = {
       // has performed that separation while appearing to comply.
       ...(retrievedLines(m).length
         ? [
-            "⭐ The material the draft was written from, exactly as the sources produced it. If a",
-            "figure below carries a ⚠️ caveat, the rewrite must carry that caveat too, in words",
-            "as strong — copy the phrase rather than summarising it. Do not introduce any name,",
-            "number or claim that is not here:",
+            "⭐ The material the draft was written from, exactly as the sources produced it:",
+            "",
             ...retrievedLines(m),
+            "",
+            // ⚠️ Same change as in `check`, and for the same measurement. "Carry the caveat"
+            // leaves the stage to decide which words are the caveat; pointing at the marker
+            // does not. ⭐ Copy rather than paraphrase, because `readingsFor` records that
+            // these caveats are embedded in the strings *"precisely so that they cannot be
+            // separated from the figures they qualify"* — a restatement in the stage's own
+            // words has performed that separation while appearing to comply.
+            "⚠️ The sources attached these restrictions to that material. The rewrite must state",
+            "every one of them, in words as strong — copy the phrase rather than summarising it,",
+            "and never state one backwards. Do not introduce any name, number or claim that is",
+            "not in the material above.",
+            "",
+            ...restrictions(m),
             "",
           ]
         : []),
