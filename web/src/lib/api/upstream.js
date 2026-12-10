@@ -89,9 +89,12 @@ export function methodNotAllowed(req, res, ...allowed) {
  * Never throws: every failure mode is folded into the return value, because a route that
  * can throw is a route whose failure shape depends on where it threw.
  */
-export async function forward(path, { method = "GET", body, headers } = {}) {
+export async function forward(path, { method = "GET", body, headers, timeoutMs = TIMEOUT_MS } = {}) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  // ⚠️ `timeoutMs` exists for one caller: `pages/api/finance`, whose upstream runs an external
+  // tool that takes seconds to start. Every other route keeps the short default, because for
+  // them a slow answer is a fault worth reporting quickly.
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const upstream = await fetch(`${UPSTREAM}${path}`, {

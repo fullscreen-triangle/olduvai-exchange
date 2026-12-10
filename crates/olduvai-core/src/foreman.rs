@@ -32,11 +32,16 @@
 //! alphabet. A farmer's SMS, a satellite raster and a weighbridge ticket are disjoint;
 //! three SMSes from the same farmer are not. [`Cycle::disjoint_source_count`] counts
 //! distinct sources rather than steps, so re-inspecting the same way twice earns nothing.
+//!
+//! ⭐ Distinct kinds are not yet distinct witnesses. A leg may name the sensors behind it,
+//! and an [`Ancestry`] may say what each sensor depends on (a handset, an account, a clock);
+//! [`check_cycle_with`] then counts legs whose ancestries meet as one source. The count can
+//! only fall, never rise.
 
 use crate::provenance::{Confidence, Field, Source};
 use crate::units::Unit;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// What a participant did, or what was observed of them.
 ///
@@ -260,6 +265,15 @@ pub struct Leg {
     pub name: String,
     /// The value this leg implies for the cycle's common quantity, in the cycle's unit.
     pub implied: Field,
+    /// The sensors that produced this leg's value, by name: a handset, a tractor's receiver, a
+    /// weighbridge's load cell, a telematics account.
+    ///
+    /// ⭐ Optional, and empty means "not stated" rather than "none". A leg with no sensors
+    /// is still one source under its [`Source`] variant, exactly as before; naming sensors can
+    /// only *merge* it with other legs (see [`Cycle::independent_source_count`]), never split
+    /// it from them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sensors: Vec<String>,
 }
 
 impl Leg {
@@ -267,7 +281,68 @@ impl Leg {
         Leg {
             name: name.into(),
             implied,
+            sensors: Vec::new(),
         }
+    }
+
+    /// The same leg, naming the sensors behind it.
+    pub fn with_sensors<I, S>(mut self, sensors: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.sensors = sensors.into_iter().map(Into::into).collect();
+        self
+    }
+}
+
+/// What each sensor depends on: its clock, its device, its account.
+///
+/// ⭐ Note 18's accomplice and note 36's open item 7 are the same gap. Two readings from
+/// different [`Source`] variants look independent, and are not when one device, one account
+/// or one satellite constellation stands behind both: a phone's GPS fix and the tower fix
+/// looked up from the same phone's cell ID share the phone. Declaring that dependency here
+/// makes them one source.
+///
+/// ⚠️ A declaration can only make the count *smaller*. There is no way to state that two
+/// sensors are independent, because independence is what is left when no dependency is
+/// known — and an exchange that let a participant assert independence would be counting
+/// that participant's word as a second witness.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ancestry {
+    /// Sensor → the things it depends on directly. Transitive closure is taken on read.
+    #[serde(default)]
+    pub depends_on: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl Ancestry {
+    pub fn new() -> Self {
+        Ancestry::default()
+    }
+
+    /// Record that `sensor` depends on `parent`.
+    pub fn declare(mut self, sensor: impl Into<String>, parent: impl Into<String>) -> Self {
+        self.depends_on
+            .entry(sensor.into())
+            .or_default()
+            .insert(parent.into());
+        self
+    }
+
+    /// The sensor and everything it depends on, directly or not.
+    ///
+    /// A cycle in the declarations is harmless: every member is visited once.
+    pub fn ancestors(&self, sensor: &str) -> BTreeSet<String> {
+        let mut seen = BTreeSet::from([sensor.to_string()]);
+        let mut stack = vec![sensor.to_string()];
+        while let Some(s) = stack.pop() {
+            for parent in self.depends_on.get(&s).into_iter().flatten() {
+                if seen.insert(parent.clone()) {
+                    stack.push(parent.clone());
+                }
+            }
+        }
+        seen
     }
 }
 
@@ -297,6 +372,69 @@ impl Cycle {
             .map(|l| l.implied.source)
             .collect::<BTreeSet<_>>()
             .len()
+    }
+
+    /// The legs grouped into independent sources, by name, under a declared [`Ancestry`].
+    ///
+    /// Two legs are one source when they share a [`Source`] variant (decoder-disjointness,
+    /// as [`Cycle::disjoint_source_count`]), **or** when the ancestries of their sensors meet.
+    /// The groups are the connected components of that relation, so dependence is transitive:
+    /// if the phone and the tractor share an account and the tractor and the depot share a
+    /// clock, all three are one source.
+    ///
+    /// ⭐ With no sensors named and an empty ancestry this is exactly the old count, so every
+    /// cycle checked before sensors existed closes the same way.
+    pub fn independent_sources(&self, ancestry: &Ancestry) -> Vec<Vec<String>> {
+        let n = self.legs.len();
+        let mut parent: Vec<usize> = (0..n).collect();
+        fn find(parent: &mut [usize], i: usize) -> usize {
+            let mut r = i;
+            while parent[r] != r {
+                r = parent[r];
+            }
+            let mut j = i;
+            while parent[j] != r {
+                let next = parent[j];
+                parent[j] = r;
+                j = next;
+            }
+            r
+        }
+        let reach: Vec<BTreeSet<String>> = self
+            .legs
+            .iter()
+            .map(|l| {
+                l.sensors
+                    .iter()
+                    .flat_map(|s| ancestry.ancestors(s))
+                    .collect()
+            })
+            .collect();
+        for i in 0..n {
+            for j in (i + 1)..n {
+                let same_kind = self.legs[i].implied.source == self.legs[j].implied.source;
+                let shared = !reach[i].is_disjoint(&reach[j]);
+                if same_kind || shared {
+                    let (a, b) = (find(&mut parent, i), find(&mut parent, j));
+                    parent[a.max(b)] = a.min(b);
+                }
+            }
+        }
+        let mut groups: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+        for i in 0..n {
+            let root = find(&mut parent, i);
+            groups
+                .entry(root)
+                .or_default()
+                .push(self.legs[i].name.clone());
+        }
+        groups.into_values().collect()
+    }
+
+    /// Number of independent sources under a declared [`Ancestry`]; never more than
+    /// [`Cycle::disjoint_source_count`].
+    pub fn independent_source_count(&self, ancestry: &Ancestry) -> usize {
+        self.independent_sources(ancestry).len()
     }
 
     /// Confidence over the legs — the floor, and which legs are unbacked.
@@ -347,8 +485,12 @@ pub struct Coherence {
     /// The accumulated measurement floor β around the loop — the band inside which the
     /// discrepancy carries no information.
     pub beta: f64,
-    /// Distinct sources among the legs.
+    /// Independent sources among the legs: distinct [`Source`] variants, merged further
+    /// wherever the sensors behind two legs share an ancestor ([`check_cycle_with`]).
     pub disjoint_sources: usize,
+    /// ⭐ Which legs formed each of those sources, so a reader can see *why* a cycle is
+    /// contested rather than only that it is.
+    pub sources: Vec<Vec<String>>,
     /// Confidence over the legs. Reported alongside the closure so a reader can tell an
     /// alert on weighbridge data from an alert on three guesses.
     pub confidence: Confidence,
@@ -427,8 +569,19 @@ pub fn beta_declaration() -> Field {
 /// §2.2). That is the difference between a threshold someone can be accused of tuning and
 /// one that falls out of the measurements.
 pub fn check_cycle(cycle: &Cycle) -> Coherence {
+    check_cycle_with(cycle, &Ancestry::default())
+}
+
+/// [`check_cycle`], counting sources under a declared [`Ancestry`].
+///
+/// ⭐ The only thing the ancestry changes is how many independent sources the legs form, and
+/// so whether a loop that fails to close is `Incoherent` or only `Contested`. β, the band and
+/// the confidence do not move: a shared ancestor makes two readings one witness, it does not
+/// make either reading less precise.
+pub fn check_cycle_with(cycle: &Cycle, ancestry: &Ancestry) -> Coherence {
     let confidence = cycle.confidence();
-    let disjoint_sources = cycle.disjoint_source_count();
+    let sources = cycle.independent_sources(ancestry);
+    let disjoint_sources = sources.len();
 
     if cycle.legs.len() < 2 {
         let v = cycle.legs.first().map_or(0.0, |l| l.implied.value);
@@ -438,6 +591,7 @@ pub fn check_cycle(cycle: &Cycle) -> Coherence {
             discrepancy: 0.0,
             beta: 0.0,
             disjoint_sources,
+            sources,
             confidence,
             band: (v, v),
         };
@@ -471,6 +625,7 @@ pub fn check_cycle(cycle: &Cycle) -> Coherence {
         discrepancy,
         beta,
         disjoint_sources,
+        sources,
         confidence,
         band: (centre - half, centre + half),
     }
@@ -489,6 +644,87 @@ mod tests {
             source,
             precision: tolerance.map_or(Precision::unknown(), Precision::relative),
         }
+    }
+
+    // --- independence under a declared ancestry ---
+
+    #[test]
+    fn readings_whose_sensors_share_an_ancestor_are_one_source() {
+        // ⭐ The phone's GPS fix and the tower fix looked up from the same phone's cell ID are
+        // different Source variants, and the same witness.
+        let c = Cycle::new(
+            "holding",
+            vec![
+                Leg::new("gps", t(40.0, Source::Instrument, Some(0.02))).with_sensors(["gps"]),
+                Leg::new("tower", t(18.0, Source::ThirdParty, Some(0.02))).with_sensors(["cell"]),
+            ],
+        );
+        assert_eq!(check_cycle(&c).closure, Closure::Incoherent);
+        let handset = Ancestry::new()
+            .declare("gps", "participant-handset")
+            .declare("cell", "participant-handset");
+        let r = check_cycle_with(&c, &handset);
+        assert_eq!(r.closure, Closure::Contested);
+        assert_eq!(r.disjoint_sources, 1);
+        assert_eq!(
+            r.sources,
+            vec![vec!["gps".to_string(), "tower".to_string()]]
+        );
+    }
+
+    #[test]
+    fn dependence_is_transitive_through_ancestors_and_through_legs() {
+        let c = Cycle::new(
+            "harvest",
+            vec![
+                Leg::new("phone", t(20.0, Source::Asserted, Some(0.02))).with_sensors(["phone"]),
+                Leg::new("tractor", t(20.0, Source::Instrument, Some(0.02)))
+                    .with_sensors(["tractor-gnss"]),
+                Leg::new("depot", t(20.0, Source::CommercialRecord, Some(0.02)))
+                    .with_sensors(["depot-terminal"]),
+            ],
+        );
+        let a = Ancestry::new()
+            .declare("phone", "farm-account")
+            .declare("tractor-gnss", "telematics")
+            .declare("telematics", "farm-account")
+            .declare("depot-terminal", "depot-clock");
+        assert_eq!(c.independent_source_count(&a), 2);
+        let b = a.declare("depot-clock", "telematics");
+        assert_eq!(c.independent_source_count(&b), 1);
+    }
+
+    #[test]
+    fn naming_sensors_never_raises_the_count() {
+        // Two Asserted legs from different sensors remain one source: decoder-disjointness
+        // still applies, and a declaration cannot assert independence.
+        let c = Cycle::new(
+            "harvest",
+            vec![
+                Leg::new("a", t(40.0, Source::Asserted, Some(0.02))).with_sensors(["x"]),
+                Leg::new("b", t(18.0, Source::Asserted, Some(0.02))).with_sensors(["y"]),
+            ],
+        );
+        assert_eq!(c.independent_source_count(&Ancestry::new()), 1);
+        assert_eq!(c.disjoint_source_count(), 1);
+    }
+
+    #[test]
+    fn a_cyclic_declaration_terminates() {
+        let a = Ancestry::new().declare("x", "y").declare("y", "x");
+        assert_eq!(
+            a.ancestors("x"),
+            BTreeSet::from(["x".to_string(), "y".to_string()])
+        );
+    }
+
+    #[test]
+    fn a_leg_without_sensors_keeps_its_old_wire_shape() {
+        let l = Leg::new("declared", t(1.0, Source::Asserted, None));
+        let v = serde_json::to_value(&l).unwrap();
+        assert!(v.get("sensors").is_none());
+        let back: Leg = serde_json::from_value(v).unwrap();
+        assert!(back.sensors.is_empty());
     }
 
     // --- the record ---

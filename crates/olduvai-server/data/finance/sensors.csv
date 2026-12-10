@@ -1,0 +1,3 @@
+sensor,depends_on
+gps,participant-handset
+cell,participant-handset

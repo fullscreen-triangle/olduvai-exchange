@@ -1,0 +1,5 @@
+class,dimension,lower,upper,unit,per_unit,basis,source,region
+urn:x-olduvai:activity/dispatched,urn:x-olduvai:dimension/levy,1.00,,http://qudt.org/vocab/currency/USD,http://qudt.org/vocab/unit/TONNE,stated,illustrative placeholder,urn:x-olduvai:region/illustrative-west
+urn:x-olduvai:activity/dispatched,urn:x-olduvai:dimension/levy,1.25,,http://qudt.org/vocab/currency/USD,http://qudt.org/vocab/unit/TONNE,stated,illustrative placeholder,urn:x-olduvai:region/illustrative-east
+urn:x-olduvai:activity/delivered,urn:x-olduvai:dimension/levy,1.50,,http://qudt.org/vocab/currency/USD,http://qudt.org/vocab/unit/TONNE,stated,illustrative placeholder,urn:x-olduvai:region/illustrative-west
+urn:x-olduvai:activity/delivered,urn:x-olduvai:dimension/levy,2.00,,http://qudt.org/vocab/currency/USD,http://qudt.org/vocab/unit/TONNE,stated,illustrative placeholder,urn:x-olduvai:region/illustrative-east

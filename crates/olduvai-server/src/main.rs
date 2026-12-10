@@ -27,6 +27,10 @@ use axum::{
 };
 use serde_json::json;
 
+/// ⭐ Costs, levies and places, computed by `dcat-ap-plus-finance` over what a participant
+/// enters, with a receipt for every answer. Transport only: the tool is the computation, and
+/// none of it maps a position to an address.
+mod finance;
 mod participant;
 /// ⭐ The running position filter. Storage and ordering only — every arithmetic step is a
 /// call into `olduvai_core::fusion`. See the module doc for why that is not a breach of the
@@ -60,6 +64,7 @@ pub fn app(state: routes::AppState) -> Router {
         )
         .route("/v1/foreman", get(routes::foreman))
         .with_state(state)
+        .merge(finance::router(finance::FinanceState::from_env()))
 }
 
 #[tokio::main]
@@ -68,10 +73,13 @@ async fn main() {
 
     let app = app(routes::AppState::new());
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080")
+    // ⚠️ Loopback by default; `OLDUVAI_SERVER_BIND` moves the port (a second instance beside a
+    // running one), and binding beyond loopback is a deployment decision, not a default.
+    let bind = std::env::var("OLDUVAI_SERVER_BIND").unwrap_or_else(|_| "127.0.0.1:8080".into());
+    let listener = tokio::net::TcpListener::bind(&bind)
         .await
-        .expect("bind 127.0.0.1:8080");
+        .unwrap_or_else(|e| panic!("bind {bind}: {e}"));
 
-    tracing::info!("olduvai-server listening on http://127.0.0.1:8080");
+    tracing::info!("olduvai-server listening on http://{bind}");
     axum::serve(listener, app).await.expect("serve");
 }

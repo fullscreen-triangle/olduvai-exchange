@@ -1,5 +1,6 @@
 import RailPage from "@/components/RailPage";
 import ForemanRecord from "@/components/ForemanRecord";
+import CycleCheck from "@/components/finance/CycleCheck";
 
 /**
  * A participant's own record of their own activity.
@@ -13,5 +14,15 @@ import ForemanRecord from "@/components/ForemanRecord";
  * `ReadingsList` documents, of which this was the last un-fixed instance.
  */
 export default function Page() {
-  return <RailPage>{(data) => <ForemanRecord data={data} />}</RailPage>;
+  return (
+    <RailPage>
+      {(data) => (
+        <>
+          <ForemanRecord data={data} />
+          {/* ⭐ Sources counted under declared sensor dependencies; see `CycleCheck`. */}
+          <CycleCheck />
+        </>
+      )}
+    </RailPage>
+  );
 }

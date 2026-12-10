@@ -152,6 +152,15 @@ pub fn check_cycle(cycle_json: &str) -> Result<String, JsError> {
     to_json(&foreman::check_cycle(&c))
 }
 
+/// [`check_cycle`] with sources counted under a declared ancestry (`{"depends_on": {...}}`),
+/// so legs whose sensors share a device, an account or a clock are one source.
+#[wasm_bindgen]
+pub fn check_cycle_with_ancestry(cycle_json: &str, ancestry_json: &str) -> Result<String, JsError> {
+    let c: Cycle = from_json(cycle_json)?;
+    let a: foreman::Ancestry = from_json(ancestry_json)?;
+    to_json(&foreman::check_cycle_with(&c, &a))
+}
+
 // ---------------------------------------------------------------------------------------
 // Proposals — the AI boundary
 // ---------------------------------------------------------------------------------------

@@ -67,6 +67,10 @@ const DOMAINS = {
   // is that no forecast method has been chosen.
   "/dashboard/predictions": "general",
   "/dashboard/ledger": "general",
+  "/dashboard/costs": "economics",
+  "/dashboard/places": "scientific",
+  "/dashboard/receipts": "general",
+  "/dashboard/conventions": "general",
 };
 
 /**

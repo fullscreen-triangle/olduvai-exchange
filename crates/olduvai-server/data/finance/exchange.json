@@ -1,0 +1,6 @@
+{
+  "currency": "http://qudt.org/vocab/currency/USD",
+  "currency_code": "USD",
+  "levy_label": "produce levy (illustrative)",
+  "illustrative": ["regions.csv", "tax_rates.csv"]
+}

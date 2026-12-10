@@ -159,6 +159,14 @@ fn check_cycle(cycle_json: &str) -> PyResult<String> {
     to_json(&foreman::check_cycle(&c))
 }
 
+/// [`check_cycle`] with sources counted under a declared ancestry (`{"depends_on": {...}}`).
+#[pyfunction]
+fn check_cycle_with_ancestry(cycle_json: &str, ancestry_json: &str) -> PyResult<String> {
+    let c: Cycle = from_json(cycle_json)?;
+    let a: foreman::Ancestry = from_json(ancestry_json)?;
+    to_json(&foreman::check_cycle_with(&c, &a))
+}
+
 /// The no-alert band the core currently uses. Read it; do not assume it is justified.
 #[pyfunction]
 fn unknown_precision_beta() -> f64 {
@@ -193,6 +201,7 @@ fn olduvai(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(all_partition_costs, m)?)?;
     m.add_function(wrap_pyfunction!(water_fill, m)?)?;
     m.add_function(wrap_pyfunction!(check_cycle, m)?)?;
+    m.add_function(wrap_pyfunction!(check_cycle_with_ancestry, m)?)?;
     m.add_function(wrap_pyfunction!(unknown_precision_beta, m)?)?;
     m.add_function(wrap_pyfunction!(drift_report, m)?)?;
     Ok(())

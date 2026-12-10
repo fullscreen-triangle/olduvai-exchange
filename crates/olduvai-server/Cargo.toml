@@ -9,12 +9,15 @@ description = "HTTP surface over olduvai-core. Transport only — no business lo
 [dependencies]
 olduvai-core.workspace = true
 axum.workspace = true
-tokio.workspace = true
+# `process` and `io-util` run dcat-ap-plus-finance (src/finance.rs); `time` bounds each run.
+tokio = { workspace = true, features = ["process", "io-util", "time"] }
 tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# The digests a finance request lists for each file, and a receipt keeps for its answer.
+sha2 = "0.10"
 
 [dev-dependencies]
 # ⚠️ Test-only. `ServiceExt::oneshot` drives the router as a plain function of a request,

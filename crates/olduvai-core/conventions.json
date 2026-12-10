@@ -1,0 +1,142 @@
+[
+  {
+    "name": "provenance.weight.placeholder",
+    "value": 0.0,
+    "unit": "unit:UNITLESS",
+    "basis": "authored",
+    "rationale": "A number a person chose so the system would run is not evidence of anything, so no weight would be correct for it."
+  },
+  {
+    "name": "provenance.weight.asserted",
+    "value": 0.0,
+    "unit": "unit:UNITLESS",
+    "basis": "authored",
+    "rationale": "An unbacked claim contributes no evidence, and no negative evidence either: a participant with no records is unobserved, not dishonest."
+  },
+  {
+    "name": "provenance.weight.third-party",
+    "value": 0.5,
+    "unit": "unit:UNITLESS",
+    "basis": "authored",
+    "rationale": "An attestation by someone other than the participant, such as a crowd-sourced database of where a mast stands."
+  },
+  {
+    "name": "provenance.weight.instrument",
+    "value": 0.75,
+    "unit": "unit:UNITLESS",
+    "basis": "authored",
+    "rationale": "A device reading, or a computation from published inputs that anyone can repeat and get the same bytes."
+  },
+  {
+    "name": "provenance.weight.commercial-record",
+    "value": 0.9,
+    "unit": "unit:UNITLESS",
+    "basis": "authored",
+    "rationale": "A record kept by a counterparty in the ordinary course of business, such as an invoice or a delivery note."
+  },
+  {
+    "name": "provenance.weight.weighbridge",
+    "value": 1.0,
+    "unit": "unit:UNITLESS",
+    "basis": "authored",
+    "rationale": "A calibrated weighbridge ticket, the strongest record of a quantity the exchange accepts."
+  },
+  {
+    "name": "foreman.unknown-precision-beta",
+    "value": 0.2,
+    "unit": "unit:UNITLESS",
+    "basis": "authored",
+    "rationale": "Relative tolerance assumed for a leg whose precision is not stated; wider than any stated tolerance, so unknown precision is never the tightest leg. Authored, not measured."
+  },
+  {
+    "name": "footprint.extent.point-of-delivery",
+    "value": 0.1,
+    "unit": "unit:KiloM",
+    "basis": "authored",
+    "rationale": "A specific place: a gate, a store, a weighbridge."
+  },
+  {
+    "name": "footprint.extent.smallholding",
+    "value": 0.5,
+    "unit": "unit:KiloM",
+    "basis": "authored",
+    "rationale": "A typical smallholding; 2 ha is about 140 m across, and this is deliberately generous."
+  },
+  {
+    "name": "footprint.extent.field",
+    "value": 2.0,
+    "unit": "unit:KiloM",
+    "basis": "authored",
+    "rationale": "A commercial field or block."
+  },
+  {
+    "name": "footprint.extent.district",
+    "value": 40.0,
+    "unit": "unit:KiloM",
+    "basis": "authored",
+    "rationale": "A ward or a catchment."
+  },
+  {
+    "name": "footprint.marginal-factor",
+    "value": 3.0,
+    "unit": "unit:UNITLESS",
+    "basis": "authored",
+    "rationale": "The width at which a reading about a field becomes a reading about an area: at three times the target it covers about ten times the area."
+  },
+  {
+    "name": "footprint.marginal-discount",
+    "value": 0.5,
+    "unit": "unit:UNITLESS",
+    "basis": "authored",
+    "rationale": "The factor on the confidence of a reading that does not resolve its target; not zero, because a marginal reading is real information about a real area."
+  },
+  {
+    "name": "fusion.uninformed-sigma",
+    "value": 200000.0,
+    "unit": "unit:M",
+    "basis": "authored",
+    "rationale": "Uncertainty of an estimate with no observations; most of a province, so the prior never competes with a real observation."
+  },
+  {
+    "name": "fusion.min-sigma",
+    "value": 1.0,
+    "unit": "unit:M",
+    "basis": "authored",
+    "rationale": "Floor on any observation's stated uncertainty; a source claiming better over a farm is more likely misconfigured than exceptional."
+  },
+  {
+    "name": "cell.headway",
+    "value": 90000.0,
+    "unit": "unit:MilliSEC",
+    "basis": "authored",
+    "rationale": "Reference interval for staleness: a quote, a weather reading and a fix mean something different a few minutes later and nothing a few hours later."
+  },
+  {
+    "name": "cell.default-clock-floor",
+    "value": 30000.0,
+    "unit": "unit:MilliSEC",
+    "basis": "authored",
+    "rationale": "Uncertainty attributed to a timestamp with no quality signal at all."
+  },
+  {
+    "name": "orbit.max-useful-tle-age",
+    "value": 14.0,
+    "unit": "unit:DAY",
+    "basis": "authored",
+    "rationale": "Beyond about two weeks an element set's error has grown past the point where an overpass window means anything."
+  },
+  {
+    "name": "agent.max-parts",
+    "value": 12,
+    "unit": "unit:NUM",
+    "basis": "authored",
+    "rationale": "Largest self the exact algorithms accept: Bell(12) partitions take a fraction of a second, Bell(15) do not."
+  },
+  {
+    "name": "address.full-depth",
+    "value": 12,
+    "unit": "unit:NUM",
+    "basis": "authored",
+    "rationale": "Trits in an address at full resolution: four refinements per axis."
+  }
+]

@@ -150,3 +150,65 @@ pub use proposal::{Confirmation, DriftReport, Proposal, Proposer, ResolvedPropos
 pub use provenance::{Confidence, Field, Precision, Source};
 pub use trie::{Fallback, Trie};
 pub use units::{Bags, Days, Km, Ratio, TonneDay, TonneKm, Tonnes, Unit};
+
+/// ⭐ The authored constants of this crate, as published (`conventions.json` beside
+/// `Cargo.toml`).
+///
+/// Note 20: *"Whoever controls `Φ_R` controls the exchange rates"* — so the numbers a person
+/// chose are versioned and published rather than read out of the source by whoever cares to.
+/// Each entry carries its value, unit and reason. ⚠️ The file is a statement about this code,
+/// and [`tests::conventions_match_the_code`] fails the build the moment one of them drifts
+/// from the constant it describes.
+pub const CONVENTIONS_JSON: &str = include_str!("../conventions.json");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::footprint::{Extent, Reading, Resolution};
+    use crate::provenance::Source;
+
+    fn published() -> std::collections::BTreeMap<String, f64> {
+        let entries: Vec<serde_json::Value> =
+            serde_json::from_str(CONVENTIONS_JSON).expect("conventions.json is JSON");
+        entries
+            .iter()
+            .map(|e| {
+                (
+                    e["name"].as_str().expect("name").to_string(),
+                    e["value"].as_f64().expect("value"),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn conventions_match_the_code() {
+        let p = published();
+        let expect: &[(&str, f64)] = &[
+            ("provenance.weight.placeholder", Source::Placeholder.weight()),
+            ("provenance.weight.asserted", Source::Asserted.weight()),
+            ("provenance.weight.third-party", Source::ThirdParty.weight()),
+            ("provenance.weight.instrument", Source::Instrument.weight()),
+            ("provenance.weight.commercial-record", Source::CommercialRecord.weight()),
+            ("provenance.weight.weighbridge", Source::Weighbridge.weight()),
+            ("foreman.unknown-precision-beta", foreman::UNKNOWN_PRECISION_BETA),
+            ("footprint.extent.point-of-delivery", Extent::POINT_OF_DELIVERY.across_km),
+            ("footprint.extent.smallholding", Extent::SMALLHOLDING.across_km),
+            ("footprint.extent.field", Extent::FIELD.across_km),
+            ("footprint.extent.district", Extent::DISTRICT.across_km),
+            ("footprint.marginal-factor", Resolution::MARGINAL_FACTOR),
+            ("footprint.marginal-discount", Reading::MARGINAL_DISCOUNT),
+            ("fusion.uninformed-sigma", fusion::UNINFORMED_SIGMA_M),
+            ("fusion.min-sigma", fusion::MIN_SIGMA_M),
+            ("cell.headway", cell::HEADWAY_MS),
+            ("cell.default-clock-floor", cell::DEFAULT_CLOCK_FLOOR_MS),
+            ("orbit.max-useful-tle-age", orbit::Tle::MAX_USEFUL_AGE_DAYS),
+            ("agent.max-parts", agent::MAX_PARTS as f64),
+            ("address.full-depth", address::FULL_DEPTH as f64),
+        ];
+        assert_eq!(p.len(), expect.len(), "every published entry is checked, and only those");
+        for (name, value) in expect {
+            assert_eq!(p.get(*name), Some(value), "{name} drifted from the code");
+        }
+    }
+}

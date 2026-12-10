@@ -95,6 +95,12 @@ The agent, foreman and proposal modules do **not** jump that gate. None of them 
 coordinate or an address: χ is computed over a declared self, coherence over a cycle's legs,
 and a proposal over a single field. They are step-1 work that happened to be reached late.
 
+Costs, levies and places do not jump it either. `crates/olduvai-server/src/finance.rs` runs
+`dcat-ap-plus-finance` over what a participant enters: embodied outlay along a lot's steps,
+cost statements, a levy, and the declared region of a step by a margin of independent
+sources. Each answer comes with a receipt that can be recomputed. None of it reads a
+coordinate function; see [`notes/46-finance-bundle.md`](notes/46-finance-bundle.md).
+
 ## Where AI is, and is not
 
 Nothing in `olduvai-core` calls a model, and nothing in it should. A model's output enters

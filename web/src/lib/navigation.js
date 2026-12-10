@@ -238,6 +238,44 @@ export const RIGHT_RAIL = [
     kind: "process",
     blockedBy: "no-forecast-method",
   },
+  /**
+   * ⭐ The four finance entries, computed by `dcat-ap-plus-finance` through
+   * `olduvai-server/src/finance.rs`. ⚠️ `kind: "process"` because they are views of the
+   * participant's own lots and claims, and every figure on them is a computation over what the
+   * participant entered — the pages say so before they show a number.
+   */
+  {
+    href: "/dashboard/costs",
+    label: "Costs",
+    blurb: "What a lot embodies along its record, what each party bears, and the levy — every figure a band with what it rests on",
+    api: "/api/finance/setup",
+    kind: "process",
+    blockedBy: "no-finance-tool",
+  },
+  {
+    href: "/dashboard/places",
+    label: "Places",
+    blurb: "Which declared region a step took place in, by a margin of independent sources, and whether shadows refute its window",
+    api: "/api/finance/setup",
+    kind: "process",
+    blockedBy: "no-finance-tool",
+  },
+  {
+    href: "/dashboard/receipts",
+    label: "Receipts",
+    blurb: "Every finance answer you were given, with the bytes to compute it again",
+    api: "/api/finance/receipts",
+    kind: "process",
+    blockedBy: "no-finance-tool",
+  },
+  {
+    href: "/dashboard/conventions",
+    label: "Conventions",
+    blurb: "Every constant a person chose for the exchange, with its value and its reason",
+    api: "/api/finance/conventions",
+    kind: "process",
+    blockedBy: "upstream-unreachable",
+  },
   {
     href: "/dashboard/ledger",
     label: "Ledger",
@@ -415,6 +453,16 @@ export const GATES = {
     detail:
       "The foreman is your own append-only record of your own activity, checked for coherence against itself. It is advisory to you and carries no weight on the exchange — platform guarantees attach at sale. Nothing has been recorded yet.",
     reference: "notes/33-position-fusion.md §3, olduvai-core::foreman",
+  },
+  /**
+   * ⭐ A gate the operator clears, not the participant. The computation exists and is tested;
+   * what is missing is the program on the server's machine.
+   */
+  "no-finance-tool": {
+    title: "The finance tool is not installed",
+    detail:
+      "Costs, levies and place decisions are computed by dcat-ap-plus-finance, which olduvai-server runs for each request. The server could not start it. Installing it, or pointing OLDUVAI_FINANCE_CMD at it, is all this page waits on; nothing about your entries is being judged.",
+    reference: "crates/olduvai-server/src/finance.rs",
   },
   /**
    * ⚠️ The one gate in this table that may never lift, and the wording says so.
