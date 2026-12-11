@@ -330,8 +330,12 @@ impl Estimate {
         if !self.is_informed() {
             return crate::cell::Cell::unknown(crate::cell::CellUnit::Metres);
         }
-        crate::cell::Cell::from_floor(0.0, self.sigma_m.max(MIN_SIGMA_M), crate::cell::CellUnit::Metres)
-            .unwrap_or_else(|_| crate::cell::Cell::unknown(crate::cell::CellUnit::Metres))
+        crate::cell::Cell::from_floor(
+            0.0,
+            self.sigma_m.max(MIN_SIGMA_M),
+            crate::cell::CellUnit::Metres,
+        )
+        .unwrap_or_else(|_| crate::cell::Cell::unknown(crate::cell::CellUnit::Metres))
     }
 
     /// Fold an observation log into an estimate.
@@ -339,10 +343,7 @@ impl Estimate {
     /// ⭐ **This is the definition of the estimate; the server's running filter is a cache of
     /// it.** Written here, in the pure crate, so that the thing being cached and the cache
     /// cannot drift into two different algorithms.
-    pub fn fold<'a>(
-        near: Geodetic,
-        log: impl IntoIterator<Item = &'a Observation>,
-    ) -> Estimate {
+    pub fn fold<'a>(near: Geodetic, log: impl IntoIterator<Item = &'a Observation>) -> Estimate {
         log.into_iter()
             .fold(Estimate::uninformed(near), |est, obs| est.update(obs))
     }
@@ -357,9 +358,10 @@ impl Estimate {
         log: impl IntoIterator<Item = &'a Observation>,
         as_of: Utc,
     ) -> Estimate {
-        log.into_iter().fold(Estimate::uninformed(near), |est, obs| {
-            est.update_as_of(obs, as_of)
-        })
+        log.into_iter()
+            .fold(Estimate::uninformed(near), |est, obs| {
+                est.update_as_of(obs, as_of)
+            })
     }
 
     /// The estimate as an [`Extent`], for handing to
@@ -400,7 +402,11 @@ impl Estimate {
             return "No position observations. This location has not been measured.".to_string();
         }
         let n = self.observation_count;
-        let plural = if n == 1 { "observation" } else { "observations" };
+        let plural = if n == 1 {
+            "observation"
+        } else {
+            "observations"
+        };
         let basis = if self.rests_on_observation() {
             "measured"
         } else {
@@ -618,9 +624,8 @@ fn is_finite(g: Geodetic) -> bool {
 /// under 1%, and at the scales that matter after one real observation it is negligible.
 fn offset_m(origin: Geodetic, point: Geodetic) -> (f64, f64) {
     let dn = (point.latitude - origin.latitude) * METRES_PER_DEG_LAT;
-    let de = (point.longitude - origin.longitude)
-        * METRES_PER_DEG_LAT
-        * (origin.latitude * DEG).cos();
+    let de =
+        (point.longitude - origin.longitude) * METRES_PER_DEG_LAT * (origin.latitude * DEG).cos();
     (de, dn)
 }
 
@@ -672,7 +677,12 @@ mod tests {
         // ⭐ The property UNINFORMED_SIGMA_M exists for: the first observation should own the
         // result, not be averaged against a guess.
         let e = Estimate::uninformed(at(-17.0, 31.0));
-        let obs = Observation::fix(at(-17.8292, 31.0522), 50.0, Source::Instrument, t(2_460_000.5));
+        let obs = Observation::fix(
+            at(-17.8292, 31.0522),
+            50.0,
+            Source::Instrument,
+            t(2_460_000.5),
+        );
         let after = e.update(&obs);
         let drift_km = great_circle_km(after.at, at(-17.8292, 31.0522));
         assert!(drift_km < 0.1, "prior pulled the fix {drift_km} km off");
@@ -683,8 +693,18 @@ mod tests {
     fn combining_two_equal_observations_beats_either_alone() {
         // ⭐ The whole premise: noisy plus noisy is less noisy.
         let e = Estimate::uninformed(HARARE);
-        let a = Observation::fix(at(-17.8300, 31.0520), 100.0, Source::Instrument, t(2_460_000.5));
-        let b = Observation::fix(at(-17.8284, 31.0524), 100.0, Source::Instrument, t(2_460_000.6));
+        let a = Observation::fix(
+            at(-17.8300, 31.0520),
+            100.0,
+            Source::Instrument,
+            t(2_460_000.5),
+        );
+        let b = Observation::fix(
+            at(-17.8284, 31.0524),
+            100.0,
+            Source::Instrument,
+            t(2_460_000.6),
+        );
         let once = e.update(&a);
         let twice = once.update(&b);
         assert!(twice.sigma_m < once.sigma_m);
@@ -694,7 +714,12 @@ mod tests {
     #[test]
     fn a_tight_observation_outweighs_a_loose_one() {
         let e = Estimate::uninformed(HARARE);
-        let loose = Observation::fix(at(-17.90, 31.05), 5000.0, Source::Instrument, t(2_460_000.5));
+        let loose = Observation::fix(
+            at(-17.90, 31.05),
+            5000.0,
+            Source::Instrument,
+            t(2_460_000.5),
+        );
         let tight = Observation::fix(at(-17.83, 31.05), 20.0, Source::Instrument, t(2_460_000.6));
         let fused = e.update(&loose).update(&tight);
         assert!(great_circle_km(fused.at, at(-17.83, 31.05)) < 0.05);
@@ -797,7 +822,11 @@ mod tests {
         );
         let after = e.update(&obs);
         // 2 km across → about 1000 m of sigma, not 2 m and not 200 km.
-        assert!(after.sigma_m > 500.0 && after.sigma_m < 1200.0, "{}", after.sigma_m);
+        assert!(
+            after.sigma_m > 500.0 && after.sigma_m < 1200.0,
+            "{}",
+            after.sigma_m
+        );
     }
 
     #[test]
@@ -813,7 +842,10 @@ mod tests {
                 t(2_460_000.5 + i as f64 * 0.01),
             ));
         }
-        assert!(e.sigma_m < 20.0, "expected a tight sigma to set up the test");
+        assert!(
+            e.sigma_m < 20.0,
+            "expected a tight sigma to set up the test"
+        );
         assert!(e.is_informed());
         assert!(!e.rests_on_observation());
         assert!(e.declaration().contains("stated rather than measured"));
@@ -823,8 +855,18 @@ mod tests {
     fn the_strongest_source_survives_a_weaker_one_arriving_later() {
         // ⚠️ Order must not let a late assertion downgrade a measured position.
         let e = Estimate::uninformed(HARARE)
-            .update(&Observation::fix(HARARE, 30.0, Source::Instrument, t(2_460_000.5)))
-            .update(&Observation::fix(HARARE, 30.0, Source::Asserted, t(2_460_000.6)));
+            .update(&Observation::fix(
+                HARARE,
+                30.0,
+                Source::Instrument,
+                t(2_460_000.5),
+            ))
+            .update(&Observation::fix(
+                HARARE,
+                30.0,
+                Source::Asserted,
+                t(2_460_000.6),
+            ));
         assert_eq!(e.strongest_source, Some(Source::Instrument));
         assert!(e.rests_on_observation());
     }
@@ -843,16 +885,15 @@ mod tests {
 
     #[test]
     fn an_incoherent_observation_is_inert_rather_than_fatal() {
-        let e = Estimate::uninformed(HARARE)
-            .update(&Observation::fix(HARARE, 50.0, Source::Instrument, t(2_460_000.5)));
-        // A corridor whose endpoints coincide defines no direction.
-        let degenerate = Observation::corridor(
+        let e = Estimate::uninformed(HARARE).update(&Observation::fix(
             HARARE,
-            HARARE,
-            1000.0,
+            50.0,
             Source::Instrument,
-            t(2_460_000.6),
-        );
+            t(2_460_000.5),
+        ));
+        // A corridor whose endpoints coincide defines no direction.
+        let degenerate =
+            Observation::corridor(HARARE, HARARE, 1000.0, Source::Instrument, t(2_460_000.6));
         assert!(!degenerate.is_valid());
         let after = e.update(&degenerate);
         assert_eq!(after, e, "an invalid observation changed the estimate");
@@ -875,16 +916,24 @@ mod tests {
     fn no_source_can_claim_to_be_perfect() {
         // ⚠️ MIN_SIGMA_M as a guard: a zero-sigma source would take the gain to 1.0 and erase
         // every other observation.
-        let e = Estimate::uninformed(HARARE)
-            .update(&Observation::fix(at(-17.83, 31.05), 0.0, Source::Instrument, t(2_460_000.5)));
+        let e = Estimate::uninformed(HARARE).update(&Observation::fix(
+            at(-17.83, 31.05),
+            0.0,
+            Source::Instrument,
+            t(2_460_000.5),
+        ));
         assert!(e.sigma_m >= MIN_SIGMA_M);
         assert!(e.sigma_m.is_finite());
     }
 
     #[test]
     fn precision_requires_a_scale_and_reports_honestly_at_each() {
-        let e = Estimate::uninformed(HARARE)
-            .update(&Observation::fix(HARARE, 300.0, Source::Instrument, t(2_460_000.5)));
+        let e = Estimate::uninformed(HARARE).update(&Observation::fix(
+            HARARE,
+            300.0,
+            Source::Instrument,
+            t(2_460_000.5),
+        ));
         // 300 m against a 40 km district is a tight relative tolerance.
         let district = e.precision_at(Extent::DISTRICT);
         assert!(district.is_known());
@@ -911,8 +960,12 @@ mod tests {
             Source::Asserted,
             t(2_460_000.5),
         ));
-        let sharp = Estimate::uninformed(HARARE)
-            .update(&Observation::fix(HARARE, 40.0, Source::Instrument, t(2_460_000.5)));
+        let sharp = Estimate::uninformed(HARARE).update(&Observation::fix(
+            HARARE,
+            40.0,
+            Source::Instrument,
+            t(2_460_000.5),
+        ));
         assert!(vague.extent().across_km > sharp.extent().across_km);
         assert!(sharp.extent().across_km < Extent::SMALLHOLDING.across_km);
     }

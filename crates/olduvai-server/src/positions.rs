@@ -80,11 +80,14 @@ impl Positions {
         near: Geodetic,
         observation: Observation,
     ) -> Estimate {
-        let entry = self.entries.entry(participant.to_string()).or_insert_with(|| Entry {
-            log: Vec::new(),
-            origin: near,
-            estimate: Estimate::uninformed(near),
-        });
+        let entry = self
+            .entries
+            .entry(participant.to_string())
+            .or_insert_with(|| Entry {
+                log: Vec::new(),
+                origin: near,
+                estimate: Estimate::uninformed(near),
+            });
 
         // ⭐ The only place the estimate advances, and it advances by calling core.
         entry.estimate = entry.estimate.update(&observation);
@@ -243,9 +246,7 @@ mod tests {
         }
         let ledger = p.refold("farm-1").expect("folded");
         // The log ends at JD 2_460_000.8; a day later every observation has a real age.
-        let aged = p
-            .refold_as_of("farm-1", t(2_460_001.8))
-            .expect("folded");
+        let aged = p.refold_as_of("farm-1", t(2_460_001.8)).expect("folded");
         assert!(
             aged.sigma_m > ledger.sigma_m,
             "aged sigma {} did not exceed ledger sigma {}",
@@ -284,13 +285,22 @@ mod tests {
         // An inert observation still enters the log, so both paths must skip it identically.
         let mut p = Positions::new();
         p.observe("farm-1", harare(), mixed_log()[0].clone());
-        let degenerate =
-            Observation::corridor(harare(), harare(), 1000.0, Source::Instrument, t(2_460_001.0));
+        let degenerate = Observation::corridor(
+            harare(),
+            harare(),
+            1000.0,
+            Source::Instrument,
+            t(2_460_001.0),
+        );
         let before = p.estimate("farm-1").unwrap();
         let after = p.observe("farm-1", harare(), degenerate);
         assert_eq!(before, after, "an invalid observation moved the estimate");
         assert!(p.verify("farm-1"));
-        assert_eq!(p.log("farm-1").unwrap().len(), 2, "the log must still record it");
+        assert_eq!(
+            p.log("farm-1").unwrap().len(),
+            2,
+            "the log must still record it"
+        );
     }
 
     #[test]

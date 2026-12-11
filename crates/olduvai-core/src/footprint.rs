@@ -270,7 +270,14 @@ impl Reading {
     /// not carry over: a participant does not assert a *footprint*. A spatial reading with no
     /// instrument behind it is a reading someone made up, and the API should not have a
     /// convenient shape for it. Build the `Field` yourself if you really mean it.
-    pub fn new(value: f64, unit: Unit, source: Source, precision: Precision, at: Geodetic, footprint: Footprint) -> Reading {
+    pub fn new(
+        value: f64,
+        unit: Unit,
+        source: Source,
+        precision: Precision,
+        at: Geodetic,
+        footprint: Footprint,
+    ) -> Reading {
         Reading {
             field: Field {
                 value,
@@ -427,8 +434,9 @@ mod tests {
         // ⚠️ The structural claim of the module: a reading that takes the same value for
         // everyone inside it cannot separate any two of them, so it must not reach an
         // address. Note 32 §7.
-        assert!(!Resolution::admits(known::SMAP_RADIOMETER, Extent::SMALLHOLDING)
-            .is_distinguishing());
+        assert!(
+            !Resolution::admits(known::SMAP_RADIOMETER, Extent::SMALLHOLDING).is_distinguishing()
+        );
         assert!(!Resolution::admits(known::CYGNSS, Extent::SMALLHOLDING).is_distinguishing());
         assert!(!Resolution::Marginal.is_distinguishing());
         assert!(Resolution::Resolves.is_distinguishing());
@@ -534,7 +542,10 @@ mod tests {
         let marginal = field(harare(), Footprint::Cell { side_km: 25.0 });
         let coarse = field(harare(), Footprint::Cell { side_km: 200.0 });
 
-        assert_eq!(fine.confidence_for(harare(), target), fine.field.confidence());
+        assert_eq!(
+            fine.confidence_for(harare(), target),
+            fine.field.confidence()
+        );
         assert!(marginal.confidence_for(harare(), target) < fine.confidence_for(harare(), target));
         assert!(marginal.confidence_for(harare(), target) > 0.0);
         assert_eq!(coarse.confidence_for(harare(), target), 0.0);
@@ -588,10 +599,7 @@ mod tests {
         // ⚠️ These strings appear in API responses; changing one is a breaking change. Same
         // guarantee `units::unit_symbols_are_stable_on_the_wire` makes.
         let cases = [
-            (
-                known::ERA5_CELL,
-                r#"{"kind":"cell","side_km":31.0}"#,
-            ),
+            (known::ERA5_CELL, r#"{"kind":"cell","side_km":31.0}"#),
             (
                 known::CYGNSS,
                 r#"{"kind":"specular","major_axis_km":25.0,"minor_axis_km":5.0}"#,
@@ -613,7 +621,11 @@ mod tests {
 
     #[test]
     fn every_declaration_says_something_a_participant_can_act_on() {
-        for r in [Resolution::Resolves, Resolution::Marginal, Resolution::TooCoarse] {
+        for r in [
+            Resolution::Resolves,
+            Resolution::Marginal,
+            Resolution::TooCoarse,
+        ] {
             assert!(!r.declaration().is_empty());
         }
         // The two non-resolving cases must both say plainly that this is not about you.

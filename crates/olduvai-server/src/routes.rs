@@ -85,10 +85,7 @@ impl std::fmt::Debug for AppState {
 
 /// The failure shape. Matches what the BFF's `forward` already expects to parse.
 fn error(status: StatusCode, reason: &str, detail: &str) -> (StatusCode, Json<Value>) {
-    (
-        status,
-        Json(json!({ "reason": reason, "detail": detail })),
-    )
+    (status, Json(json!({ "reason": reason, "detail": detail })))
 }
 
 /// ⚠️ Where a participant's fold starts when they have no observations yet.
@@ -133,7 +130,10 @@ pub async fn position(
     // over. The estimate is still returned: refusing to answer would hide the discrepancy
     // from the only person positioned to notice it.
     let consistent = positions.verify(participant.key());
-    let count = positions.log(participant.key()).map(<[_]>::len).unwrap_or(0);
+    let count = positions
+        .log(participant.key())
+        .map(<[_]>::len)
+        .unwrap_or(0);
 
     Ok(Json(json!({
         "estimate": estimate_body(&estimate),
@@ -177,7 +177,11 @@ pub async fn observe(
             "unknown_source",
             &format!(
                 "No observation source named \"{source}\". Known sources: {}.",
-                SOURCES.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ")
+                SOURCES
+                    .iter()
+                    .map(|(n, _)| *n)
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
         )
     })?;
@@ -212,7 +216,10 @@ pub async fn observe(
     let mut positions = state.positions.write().expect("positions lock");
     // ⭐ The one call that advances an estimate, and it is a call into core.
     let estimate = positions.observe(participant.key(), SEED, observation);
-    let count = positions.log(participant.key()).map(<[_]>::len).unwrap_or(0);
+    let count = positions
+        .log(participant.key())
+        .map(<[_]>::len)
+        .unwrap_or(0);
     let consistent = positions.verify(participant.key());
 
     Ok(Json(json!({
@@ -352,11 +359,11 @@ fn seed_source(state: &AppState, participant: &Participant, source: &str) -> Opt
             let catalogue = seed::catalogue();
             if !already {
                 if let Some(obs) = seed::satellite_observation(centre, at, passes) {
-                    state
-                        .positions
-                        .write()
-                        .expect("positions lock")
-                        .observe(participant.key(), SEED, obs);
+                    state.positions.write().expect("positions lock").observe(
+                        participant.key(),
+                        SEED,
+                        obs,
+                    );
                 }
             }
             // ⭐ Reported whether or not anything was folded this call. The pass list is a fact
@@ -388,11 +395,11 @@ fn seed_source(state: &AppState, participant: &Participant, source: &str) -> Opt
         "flights" => {
             let (obs, near) = seed::flight_corridor(centre, at)?;
             if !already {
-                state
-                    .positions
-                    .write()
-                    .expect("positions lock")
-                    .observe(participant.key(), SEED, obs);
+                state.positions.write().expect("positions lock").observe(
+                    participant.key(),
+                    SEED,
+                    obs,
+                );
             }
             Some(json!({
                 "kind": "aerodromes",
@@ -736,9 +743,18 @@ mod tests {
 
     #[tokio::test]
     async fn every_route_requires_a_participant() {
-        for path in ["/v1/position", "/v1/observe/gps", "/v1/foreman", "/v1/aerodromes"] {
+        for path in [
+            "/v1/position",
+            "/v1/observe/gps",
+            "/v1/foreman",
+            "/v1/aerodromes",
+        ] {
             let (status, body) = call(get(path, None)).await;
-            assert_eq!(status, StatusCode::UNAUTHORIZED, "{path} answered anonymously");
+            assert_eq!(
+                status,
+                StatusCode::UNAUTHORIZED,
+                "{path} answered anonymously"
+            );
             assert_eq!(body["reason"], "unauthenticated");
         }
     }
@@ -755,7 +771,10 @@ mod tests {
         // ⚠️ Not null. A null here would be indistinguishable from an omitted field, and the
         // honest 200 km would be the first thing lost.
         assert!(body["estimate"]["at"]["latitude"].is_number());
-        assert_eq!(body["estimate"]["at"]["latitude"], body["estimate"]["seed"]["latitude"]);
+        assert_eq!(
+            body["estimate"]["at"]["latitude"],
+            body["estimate"]["seed"]["latitude"]
+        );
         assert!(body["declaration"]["sigma"]
             .as_str()
             .unwrap()
@@ -765,7 +784,11 @@ mod tests {
     #[tokio::test]
     async fn a_fix_moves_the_estimate_and_the_log_records_it() {
         let app = crate::app(AppState::new());
-        let (status, body) = send(app.clone(), post("/v1/observe/gps", Some("farm-1"), a_fix())).await;
+        let (status, body) = send(
+            app.clone(),
+            post("/v1/observe/gps", Some("farm-1"), a_fix()),
+        )
+        .await;
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!(body["accepted"], true);
         assert_eq!(body["constrains"], "fix");
@@ -866,7 +889,11 @@ mod tests {
     async fn participants_do_not_see_each_others_positions() {
         // ⚠️ The reason the participant is read from the header and never from the body.
         let app = crate::app(AppState::new());
-        let (status, _) = send(app.clone(), post("/v1/observe/gps", Some("farm-1"), a_fix())).await;
+        let (status, _) = send(
+            app.clone(),
+            post("/v1/observe/gps", Some("farm-1"), a_fix()),
+        )
+        .await;
         assert_eq!(status, StatusCode::OK);
 
         let (_, body) = send(app, get("/v1/position", Some("farm-2"))).await;
@@ -926,7 +953,11 @@ mod tests {
     #[tokio::test]
     async fn readings_are_filtered_to_the_source_that_could_have_produced_them() {
         let app = crate::app(AppState::new());
-        send(app.clone(), post("/v1/observe/gps", Some("farm-1"), a_fix())).await;
+        send(
+            app.clone(),
+            post("/v1/observe/gps", Some("farm-1"), a_fix()),
+        )
+        .await;
 
         let (status, body) = send(app.clone(), get("/v1/observe/gps", Some("farm-1"))).await;
         assert_eq!(status, StatusCode::OK);
@@ -953,7 +984,11 @@ mod tests {
     async fn a_seeded_source_folds_once_and_reports_every_time() {
         let app = crate::app(AppState::new());
         // A position first — `seed_source` refuses to centre anything on the `SEED` constant.
-        send(app.clone(), post("/v1/observe/gps", Some("farm-1"), a_fix())).await;
+        send(
+            app.clone(),
+            post("/v1/observe/gps", Some("farm-1"), a_fix()),
+        )
+        .await;
 
         let (status, first) = send(app.clone(), get("/v1/observe/flights", Some("farm-1"))).await;
         assert_eq!(status, StatusCode::OK);
@@ -986,7 +1021,11 @@ mod tests {
     #[tokio::test]
     async fn the_satellites_rail_reports_sky_geometry_without_claiming_a_fix() {
         let app = crate::app(AppState::new());
-        send(app.clone(), post("/v1/observe/gps", Some("farm-1"), a_fix())).await;
+        send(
+            app.clone(),
+            post("/v1/observe/gps", Some("farm-1"), a_fix()),
+        )
+        .await;
 
         let (status, body) = send(app, get("/v1/observe/satellites", Some("farm-1"))).await;
         assert_eq!(status, StatusCode::OK);
@@ -1068,7 +1107,11 @@ mod tests {
     #[tokio::test]
     async fn the_aerodrome_list_is_nearest_first_and_carries_what_a_reader_needs() {
         let app = crate::app(AppState::new());
-        let (status, _) = send(app.clone(), post("/v1/observe/gps", Some("farm-1"), a_fix())).await;
+        let (status, _) = send(
+            app.clone(),
+            post("/v1/observe/gps", Some("farm-1"), a_fix()),
+        )
+        .await;
         assert_eq!(status, StatusCode::OK);
 
         let (status, body) = send(app, get("/v1/aerodromes", Some("farm-1"))).await;
@@ -1082,7 +1125,10 @@ mod tests {
             .iter()
             .map(|a| a["distance_km"].as_f64().unwrap())
             .collect();
-        assert!(km.windows(2).all(|w| w[0] <= w[1]), "not nearest-first: {km:?}");
+        assert!(
+            km.windows(2).all(|w| w[0] <= w[1]),
+            "not nearest-first: {km:?}"
+        );
         for a in airports {
             assert!(a["name"].as_str().is_some_and(|n| !n.is_empty()));
             assert!(a["latitude"].is_number() && a["longitude"].is_number());
@@ -1097,7 +1143,11 @@ mod tests {
         // corridor on its first GET. Reading the list any number of times must leave the log
         // and the estimate exactly as they were.
         let app = crate::app(AppState::new());
-        send(app.clone(), post("/v1/observe/gps", Some("farm-1"), a_fix())).await;
+        send(
+            app.clone(),
+            post("/v1/observe/gps", Some("farm-1"), a_fix()),
+        )
+        .await;
         let (_, before) = send(app.clone(), get("/v1/position", Some("farm-1"))).await;
 
         for _ in 0..3 {

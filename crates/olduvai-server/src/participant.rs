@@ -35,8 +35,13 @@ impl Participant {
     /// trusts an unverified claim is worse than one that trusts an unverified opaque string,
     /// because the claim looks like it was checked.
     pub fn from_headers(headers: &HeaderMap) -> Option<Participant> {
-        let raw = headers.get(axum::http::header::AUTHORIZATION)?.to_str().ok()?;
-        let token = raw.strip_prefix("Bearer ").or_else(|| raw.strip_prefix("bearer "))?;
+        let raw = headers
+            .get(axum::http::header::AUTHORIZATION)?
+            .to_str()
+            .ok()?;
+        let token = raw
+            .strip_prefix("Bearer ")
+            .or_else(|| raw.strip_prefix("bearer "))?;
         let token = token.trim();
         if token.is_empty() {
             return None;
@@ -69,7 +74,9 @@ mod tests {
     #[test]
     fn the_scheme_is_case_insensitive_but_the_token_is_not() {
         assert_eq!(
-            Participant::from_headers(&headers("bearer Farm-1")).unwrap().key(),
+            Participant::from_headers(&headers("bearer Farm-1"))
+                .unwrap()
+                .key(),
             "Farm-1"
         );
     }

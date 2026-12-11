@@ -128,9 +128,8 @@ pub use agent::{
 // two are unrelated (one tags an interval, one forbids cross-dimension addition) and a
 // shared name would suggest they compose.
 pub use cell::{
-    clock_floor_from_sources, compose, compose_worst, is_stale, rank, staleness_widening,
-    Cell, CellError, CellUnit, Ranking, Stamp, DEFAULT_CLOCK_FLOOR_MS, HEADWAY_MS,
-    MIN_HALF_WIDTH,
+    clock_floor_from_sources, compose, compose_worst, is_stale, rank, staleness_widening, Cell,
+    CellError, CellUnit, Ranking, Stamp, DEFAULT_CLOCK_FLOOR_MS, HEADWAY_MS, MIN_HALF_WIDTH,
 };
 pub use coords::{Axis, CoordinateFn, Coordinates, Normalisers, OutOfRange};
 pub use footprint::{great_circle_km, Extent, Footprint, Reading, Resolution};
@@ -185,15 +184,33 @@ mod tests {
     fn conventions_match_the_code() {
         let p = published();
         let expect: &[(&str, f64)] = &[
-            ("provenance.weight.placeholder", Source::Placeholder.weight()),
+            (
+                "provenance.weight.placeholder",
+                Source::Placeholder.weight(),
+            ),
             ("provenance.weight.asserted", Source::Asserted.weight()),
             ("provenance.weight.third-party", Source::ThirdParty.weight()),
             ("provenance.weight.instrument", Source::Instrument.weight()),
-            ("provenance.weight.commercial-record", Source::CommercialRecord.weight()),
-            ("provenance.weight.weighbridge", Source::Weighbridge.weight()),
-            ("foreman.unknown-precision-beta", foreman::UNKNOWN_PRECISION_BETA),
-            ("footprint.extent.point-of-delivery", Extent::POINT_OF_DELIVERY.across_km),
-            ("footprint.extent.smallholding", Extent::SMALLHOLDING.across_km),
+            (
+                "provenance.weight.commercial-record",
+                Source::CommercialRecord.weight(),
+            ),
+            (
+                "provenance.weight.weighbridge",
+                Source::Weighbridge.weight(),
+            ),
+            (
+                "foreman.unknown-precision-beta",
+                foreman::UNKNOWN_PRECISION_BETA,
+            ),
+            (
+                "footprint.extent.point-of-delivery",
+                Extent::POINT_OF_DELIVERY.across_km,
+            ),
+            (
+                "footprint.extent.smallholding",
+                Extent::SMALLHOLDING.across_km,
+            ),
             ("footprint.extent.field", Extent::FIELD.across_km),
             ("footprint.extent.district", Extent::DISTRICT.across_km),
             ("footprint.marginal-factor", Resolution::MARGINAL_FACTOR),
@@ -206,7 +223,11 @@ mod tests {
             ("agent.max-parts", agent::MAX_PARTS as f64),
             ("address.full-depth", address::FULL_DEPTH as f64),
         ];
-        assert_eq!(p.len(), expect.len(), "every published entry is checked, and only those");
+        assert_eq!(
+            p.len(),
+            expect.len(),
+            "every published entry is checked, and only those"
+        );
         for (name, value) in expect {
             assert_eq!(p.get(*name), Some(value), "{name} drifted from the code");
         }

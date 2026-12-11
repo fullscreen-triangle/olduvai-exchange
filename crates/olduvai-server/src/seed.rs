@@ -462,20 +462,25 @@ mod tests {
             .iter()
             .map(|&(la, lo)| overhead_now(Geodetic::surface(la, lo), at, 10.0).len())
             .sum();
-        assert!(total > 0, "no satellite above 10 deg from any of eight points");
+        assert!(
+            total > 0,
+            "no satellite above 10 deg from any of eight points"
+        );
     }
 
     #[test]
     fn a_swath_does_not_pretend_to_a_fixs_precision() {
         // ⭐ The assertion `routes.rs` makes on the accepted-`within` path, made here too so the
         // footprint constant cannot be tightened without this failing first.
-        assert!(Footprint::Swath {
-            across_track_km: 120.0,
-            along_track_km: 900.0,
-        }
-        .characteristic_km()
-            * 500.0
-            > 1000.0);
+        assert!(
+            Footprint::Swath {
+                across_track_km: 120.0,
+                along_track_km: 900.0,
+            }
+            .characteristic_km()
+                * 500.0
+                > 1000.0
+        );
     }
 
     #[test]
@@ -574,4 +579,3 @@ mod tests {
         assert!(satellite_observation(harare, at, &[]).is_none());
     }
 }
-

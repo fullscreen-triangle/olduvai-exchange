@@ -82,7 +82,11 @@ pub enum OrbitError {
     #[error("TLE line {line} is {len} characters; the format requires 69")]
     LineLength { line: u8, len: usize },
     #[error("TLE line {line} should start with '{expected}', found '{found}'")]
-    LineNumber { line: u8, expected: char, found: char },
+    LineNumber {
+        line: u8,
+        expected: char,
+        found: char,
+    },
     #[error("could not parse {field} from the TLE: {raw:?}")]
     Field { field: &'static str, raw: String },
     #[error("the two lines are for different satellites: {first} and {second}")]
@@ -1006,8 +1010,7 @@ fn sgp4(tle: &Tle, tsince: f64) -> Result<([f64; 3], [f64; 3]), OrbitError> {
         * (eta * (2.0 + 0.5 * etasq) + eo * (0.5 + 2.0 * etasq)
             - 2.0 * CK2 * tsi / (aodp * psisq)
                 * (-3.0 * x3thm1 * (1.0 - 2.0 * eeta + etasq * (1.5 - 0.5 * eeta))
-                    + 0.75 * x1mth2 * (2.0 * etasq - eeta * (1.0 + etasq))
-                        * (2.0 * omegao).cos()));
+                    + 0.75 * x1mth2 * (2.0 * etasq - eeta * (1.0 + etasq)) * (2.0 * omegao).cos()));
     let c5 = 2.0 * coef1 * aodp * betao2 * (1.0 + 2.75 * (etasq + eeta) + eeta * etasq);
 
     let theta4 = theta2 * theta2;
@@ -1023,8 +1026,8 @@ fn sgp4(tle: &Tle, tsince: f64) -> Result<([f64; 3], [f64; 3]), OrbitError> {
         + 0.0625 * temp2 * (7.0 - 114.0 * theta2 + 395.0 * theta4)
         + temp3 * (3.0 - 36.0 * theta2 + 49.0 * theta4);
     let xhdot1 = -temp1 * cosio;
-    let xnodot = xhdot1
-        + (0.5 * temp2 * (4.0 - 19.0 * theta2) + 2.0 * temp3 * (3.0 - 7.0 * theta2)) * cosio;
+    let xnodot =
+        xhdot1 + (0.5 * temp2 * (4.0 - 19.0 * theta2) + 2.0 * temp3 * (3.0 - 7.0 * theta2)) * cosio;
 
     let omgcof = bstar * c3(eo, eta, aodp, sinio, xnodp, s4, qoms24, psisq, tsi) * omegao.cos();
     let xmcof = if eo > 1.0e-4 {
@@ -1222,10 +1225,9 @@ fn c3(
 fn gmst(at: Utc) -> f64 {
     // IAU 1982, the expression SGP4 is conventionally paired with.
     let ut1 = (at.julian() - 2451545.0) / 36525.0;
-    let mut theta = 67_310.548_41
-        + (876600.0 * 3600.0 + 8640184.812_866) * ut1
-        + 0.093_104 * ut1 * ut1
-        - 6.2e-6 * ut1 * ut1 * ut1;
+    let mut theta =
+        67_310.548_41 + (876600.0 * 3600.0 + 8640184.812_866) * ut1 + 0.093_104 * ut1 * ut1
+            - 6.2e-6 * ut1 * ut1 * ut1;
     theta = (theta * DEG / 240.0).rem_euclid(TWO_PI);
     theta
 }
@@ -1285,12 +1287,10 @@ fn check_line(line: &str, number: u8, expected: char) -> Result<(), OrbitError> 
         })
         .sum::<u32>()
         % 10;
-    let found_sum = line[68..69]
-        .parse::<u32>()
-        .map_err(|_| OrbitError::Field {
-            field: "checksum",
-            raw: line[68..69].to_string(),
-        })?;
+    let found_sum = line[68..69].parse::<u32>().map_err(|_| OrbitError::Field {
+        field: "checksum",
+        raw: line[68..69].to_string(),
+    })?;
     if found_sum != expected_sum {
         return Err(OrbitError::Checksum {
             line: number,
@@ -1301,7 +1301,11 @@ fn check_line(line: &str, number: u8, expected: char) -> Result<(), OrbitError> 
     Ok(())
 }
 
-fn field_f64(line: &str, range: std::ops::Range<usize>, field: &'static str) -> Result<f64, OrbitError> {
+fn field_f64(
+    line: &str,
+    range: std::ops::Range<usize>,
+    field: &'static str,
+) -> Result<f64, OrbitError> {
     let raw = line.get(range).unwrap_or("").trim();
     raw.parse::<f64>().map_err(|_| OrbitError::Field {
         field,
@@ -1309,7 +1313,11 @@ fn field_f64(line: &str, range: std::ops::Range<usize>, field: &'static str) -> 
     })
 }
 
-fn field_u32(line: &str, range: std::ops::Range<usize>, field: &'static str) -> Result<u32, OrbitError> {
+fn field_u32(
+    line: &str,
+    range: std::ops::Range<usize>,
+    field: &'static str,
+) -> Result<u32, OrbitError> {
     let raw = line.get(range).unwrap_or("").trim();
     raw.parse::<u32>().map_err(|_| OrbitError::Field {
         field,
@@ -1334,12 +1342,10 @@ fn decimal_exponent(
     };
 
     // The exponent sign is the last '+' or '-' in the remainder.
-    let split = rest
-        .rfind(['+', '-'])
-        .ok_or_else(|| OrbitError::Field {
-            field,
-            raw: raw.to_string(),
-        })?;
+    let split = rest.rfind(['+', '-']).ok_or_else(|| OrbitError::Field {
+        field,
+        raw: raw.to_string(),
+    })?;
     let (mantissa, exponent) = rest.split_at(split);
 
     let m: f64 = format!("0.{}", mantissa.trim())
@@ -1496,10 +1502,9 @@ mod tests {
     fn speed_is_orbital_rather_than_arbitrary() {
         let t = s2a();
         let p = propagate(&t, Utc::from_julian(t.epoch_julian())).unwrap();
-        let v = (p.velocity_km_s[0].powi(2)
-            + p.velocity_km_s[1].powi(2)
-            + p.velocity_km_s[2].powi(2))
-        .sqrt();
+        let v =
+            (p.velocity_km_s[0].powi(2) + p.velocity_km_s[1].powi(2) + p.velocity_km_s[2].powi(2))
+                .sqrt();
         assert!((7.0..8.0).contains(&v), "orbital speed {v} km/s is wrong");
     }
 
@@ -1518,7 +1523,10 @@ mod tests {
             "a polar orbiter must pass over a mid-latitude site within three days"
         );
         for p in &passes {
-            assert!(p.rise.julian() < p.set.julian(), "a pass must have duration");
+            assert!(
+                p.rise.julian() < p.set.julian(),
+                "a pass must have duration"
+            );
             assert!(
                 (0.5..25.0).contains(&p.duration_minutes),
                 "pass of {} minutes is not a LEO pass",
