@@ -19,6 +19,13 @@ import useAccount from "@/lib/useAccount";
  * the other end. Naming an email on the invitation narrows it: the server then refuses any
  * other address.
  *
+ * # A forgotten password
+ *
+ * Nothing sends mail, so there is no "email me a link". An operator makes a link for the
+ * account ("New password link") and hands it over, as with an invitation; the person opens it
+ * and chooses a new password. ⚠️ The operator never sees or sets a password. The link is shown
+ * once, works once, stands for a day, and a second one for the same account replaces the first.
+ *
  * ⚠️ An operator sees accounts, not records. Nothing here reads what a participant entered.
  */
 
@@ -50,6 +57,7 @@ export default function Page() {
   const [refused, setRefused] = useState(null);
   const [form, setForm] = useState({ email: "", note: "", role: "participant", days: "7" });
   const [made, setMade] = useState(null);
+  const [resetFor, setResetFor] = useState(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -220,24 +228,77 @@ export default function Page() {
                       {a.disabled && " · disabled: cannot sign in"}
                     </p>
                   </div>
-                  {a.id !== account.id && (
-                    <button
-                      type="button"
-                      className={button}
-                      onClick={async () => {
-                        await api(`accounts/${a.id}/disabled`, { disabled: !a.disabled });
-                        reload();
-                      }}
-                    >
-                      {a.disabled ? "Restore" : "Disable"}
-                    </button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {!a.disabled && (
+                      <button
+                        type="button"
+                        className={button}
+                        onClick={async () => {
+                          setCopied(false);
+                          const r = await api(`accounts/${a.id}/reset`, {});
+                          setResetFor(
+                            r.ok
+                              ? { id: a.id, name: a.name, link: `${window.location.origin}/join#${r.data.token}`, expires_at: r.data.expires_at }
+                              : { id: a.id, name: a.name, error: r.detail }
+                          );
+                        }}
+                      >
+                        New password link
+                      </button>
+                    )}
+                    {a.id !== account.id && (
+                      <button
+                        type="button"
+                        className={button}
+                        onClick={async () => {
+                          await api(`accounts/${a.id}/disabled`, { disabled: !a.disabled });
+                          if (resetFor?.id === a.id) setResetFor(null);
+                          reload();
+                        }}
+                      >
+                        {a.disabled ? "Restore" : "Disable"}
+                      </button>
+                    )}
+                  </div>
+                  {resetFor?.id === a.id && (
+                    <div className="w-full rounded-lg border border-primary/40 bg-dark p-4" aria-live="polite">
+                      {resetFor.error ? (
+                        <p className="text-[13px] text-[#e58a82]">{resetFor.error}</p>
+                      ) : (
+                        <>
+                          <p className="text-[13px] text-light">A link for {resetFor.name} to choose a new password. Send it to them yourself.</p>
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <input readOnly value={resetFor.link} onFocus={(e) => e.target.select()} aria-label="New password link" className={`${input} flex-1 font-mono text-[12px]`} />
+                            <button
+                              type="button"
+                              className={button}
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(resetFor.link);
+                                  setCopied(true);
+                                } catch {
+                                  setCopied(false);
+                                }
+                              }}
+                            >
+                              {copied ? "Copied" : "Copy link"}
+                            </button>
+                          </div>
+                          <p className="mt-3 text-[12px] leading-relaxed text-muted">
+                            It works once and expires {when(resetFor.expires_at)}. ⚠️ Shown this once only. Their current
+                            password keeps working until the link is used.
+                          </p>
+                        </>
+                      )}
+                    </div>
                   )}
                 </li>
               ))}
             </ul>
             <p className="mt-3 text-[12px] leading-relaxed text-muted/70">
               Disabling an account signs it out everywhere and refuses its password. Its records are kept and are
-              there again if it is restored. An operator cannot disable their own account.
+              there again if it is restored. An operator cannot disable their own account. A forgotten password is
+              recovered with a new password link, which you hand over as you would an invitation.
             </p>
           </section>
         </>

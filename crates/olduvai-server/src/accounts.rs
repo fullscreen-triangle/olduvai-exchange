@@ -207,7 +207,31 @@ enum Event {
         digest: String,
         at: u64,
     },
+    /// A link that lets its holder choose a new password for one account.
+    Reset {
+        digest: String,
+        account: String,
+        by: String,
+        at: u64,
+        expires: u64,
+    },
+    ResetUsed {
+        digest: String,
+        at: u64,
+    },
 }
+
+/// A password-reset link, by the digest of its token.
+#[derive(Clone, Debug)]
+struct Reset {
+    account: String,
+    expires_at: u64,
+    used: bool,
+}
+
+/// How long a reset link stands. ⚠️ Authored: a day is long enough to reach someone and
+/// short enough that a link left in a message thread stops working.
+pub const RESET_TTL_S: u64 = 24 * 3600;
 
 #[derive(Default)]
 struct Book {
@@ -216,6 +240,7 @@ struct Book {
     invites: BTreeMap<String, Invite>,
     invite_by_digest: HashMap<String, String>,
     sessions: HashMap<String, Session>,
+    resets: HashMap<String, Reset>,
 }
 
 impl Book {
@@ -311,6 +336,29 @@ impl Book {
             }
             Event::SessionEnded { digest, .. } => {
                 self.sessions.remove(digest);
+            }
+            Event::Reset {
+                digest,
+                account,
+                expires,
+                ..
+            } => {
+                // ⭐ A new link for an account replaces any earlier one: the operator who
+                // sends a second link means the first to stop working.
+                self.resets.retain(|_, r| &r.account != account);
+                self.resets.insert(
+                    digest.clone(),
+                    Reset {
+                        account: account.clone(),
+                        expires_at: *expires,
+                        used: false,
+                    },
+                );
+            }
+            Event::ResetUsed { digest, .. } => {
+                if let Some(r) = self.resets.get_mut(digest) {
+                    r.used = true;
+                }
             }
         }
     }
@@ -706,11 +754,117 @@ impl AccountsState {
         }
     }
 
-    /// What an invitation offers, for the page that accepts it.
+    /// What a link offers, for the page that opens it: an invitation to make an account, or
+    /// a new password for one that exists.
     pub fn inspect(&self, token: &str, now: u64) -> Result<Value, Refusal> {
         let book = self.book();
+        // ⚠️ A token that is a reset link is answered as one, whatever its state: an expired
+        // or used reset link falling through to the invitations would be called "not a link
+        // this exchange issued", which is untrue and sends the person looking for a typo.
+        if book.resets.contains_key(&digest(token)) {
+            let (reset, account) = Self::standing_reset(&book, token, now)?;
+            return Ok(json!({
+                "kind": "reset",
+                "email": account.email,
+                "name": account.name,
+                "expires_at": reset.expires_at,
+            }));
+        }
         let i = Self::pending(&book, token, now)?;
-        Ok(json!({ "role": i.role, "email": i.email, "expires_at": i.expires_at }))
+        Ok(
+            json!({ "kind": "invitation", "role": i.role, "email": i.email, "expires_at": i.expires_at }),
+        )
+    }
+
+    fn standing_reset(book: &Book, token: &str, now: u64) -> Result<(Reset, Account), Refusal> {
+        let reset = book
+            .resets
+            .get(&digest(token))
+            .ok_or(Refusal::InviteNot("unknown"))?;
+        if reset.used {
+            return Err(Refusal::InviteNot("used"));
+        }
+        if now >= reset.expires_at {
+            return Err(Refusal::InviteNot("expired"));
+        }
+        let account = book
+            .accounts
+            .get(&reset.account)
+            .filter(|a| !a.disabled)
+            .ok_or(Refusal::InviteNot("revoked"))?;
+        Ok((reset.clone(), account.clone()))
+    }
+
+    /// Make a link that lets its holder choose a new password for `id`. Returns the token
+    /// **once**, as an invitation's is.
+    ///
+    /// ⭐ This is how a forgotten password is recovered: nothing sends mail, so there is no
+    /// "email me a link". An operator makes the link and hands it to the person, over a
+    /// channel that says who is on the other end. ⚠️ The operator never learns or sets the
+    /// password; the link's holder chooses it.
+    pub fn reset_link(&self, by: &Account, id: &str, now: u64) -> Result<(String, u64), Refusal> {
+        Self::operator(by)?;
+        let mut book = self.book();
+        let account = book.accounts.get(id).ok_or(Refusal::NotFound)?;
+        if account.disabled {
+            return Err(Refusal::Forbidden(
+                "This account is disabled. Restore it before sending a new password link.".into(),
+            ));
+        }
+        let token = secret();
+        let expires = now + RESET_TTL_S;
+        self.commit(
+            &mut book,
+            Event::Reset {
+                digest: digest(&token),
+                account: id.to_string(),
+                by: by.id.clone(),
+                at: now,
+                expires,
+            },
+        )?;
+        Ok((token, expires))
+    }
+
+    /// Use a reset link: the account has the new password, every session of it ends, and a
+    /// new one opens for whoever held the link.
+    pub fn reset_password(
+        &self,
+        token: &str,
+        password: &str,
+        now: u64,
+    ) -> Result<(Account, String), Refusal> {
+        let account = {
+            let book = self.book();
+            Self::standing_reset(&book, token, now)?.1
+        };
+        check_password(password, &account.email)?;
+        let hash = hash_password(password)?;
+        let mut book = self.book();
+        // Checked again under the lock that spends it.
+        Self::standing_reset(&book, token, now)?;
+        self.commit(
+            &mut book,
+            Event::ResetUsed {
+                digest: digest(token),
+                at: now,
+            },
+        )?;
+        self.commit(
+            &mut book,
+            Event::Password {
+                id: account.id.clone(),
+                hash,
+                at: now,
+            },
+        )?;
+        self.inner
+            .failures
+            .lock()
+            .expect("failures lock")
+            .remove(&account.email);
+        let session = self.open_session(&mut book, &account.id, now)?;
+        Ok((book.accounts[&account.id].clone(), session))
     }
 
     /// Accept an invitation: the account exists, the invitation is spent, a session is open.
@@ -987,6 +1141,12 @@ fn public(path: &str) -> bool {
         || path == "/v1/finance/payments/result"
         // These read the bearer themselves, or need none.
         || path.starts_with("/v1/auth/")
+        // What the BFF serves to a signed-out visitor (`pages/api/search/[...op].js`): which
+        // scopes exist, the exchange's own published notes, and one probe of one public index.
+        // None reads a participant. A literature *run* is not here, and needs a session.
+        || path == "/v1/search/scopes"
+        || path == "/v1/search/exchange"
+        || path == "/v1/search/literature/probe"
 }
 
 /// Resolve the session on every request, and hand the routes an account id.
@@ -1036,6 +1196,8 @@ pub fn router(state: AccountsState) -> Router {
         .route("/v1/auth/invites/:id/revoke", post(revoke_invite))
         .route("/v1/auth/accounts", get(list_accounts))
         .route("/v1/auth/accounts/:id/disabled", post(disable_account))
+        .route("/v1/auth/accounts/:id/reset", post(reset_account))
+        .route("/v1/auth/reset", post(reset))
         .with_state(state)
 }
 
@@ -1243,6 +1405,35 @@ async fn disable_account(
         .set_disabled(&by, &id, body.disabled, now())
         .map_err(|r| r.response())?;
     Ok(Json(json!({ "account": account })))
+}
+
+async fn reset_account(
+    State(state): State<AccountsState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, Failure> {
+    let (by, _) = signed_in(&state, &headers)?;
+    let (token, expires_at) = state
+        .reset_link(&by, &id, now())
+        .map_err(|r| r.response())?;
+    // ⭐ As with an invitation, the token is in this answer and nowhere else.
+    Ok(Json(json!({ "token": token, "expires_at": expires_at })))
+}
+
+#[derive(Deserialize)]
+struct ResetBody {
+    token: String,
+    password: String,
+}
+
+async fn reset(
+    State(state): State<AccountsState>,
+    Json(body): Json<ResetBody>,
+) -> Result<Json<Value>, Failure> {
+    let s = state.clone();
+    let (account, token) =
+        blocking(move || s.reset_password(body.token.trim(), &body.password, now())).await?;
+    Ok(Json(session_view(&account, &token, &state)))
 }
 
 #[cfg(test)]
@@ -1561,6 +1752,90 @@ mod tests {
     }
 
     #[test]
+    fn a_forgotten_password_is_recovered_by_an_operators_link_used_once() {
+        let (state, op) = with_operator();
+        let (token, _) = state
+            .invite(&op, Role::Participant, None, "", None, T0)
+            .unwrap();
+        let (p, old_session) = state
+            .accept(&token, "p@example.org", "P", PASSWORD, T0)
+            .unwrap();
+
+        // Only an operator makes one, and only for an account that exists and is enabled.
+        assert!(matches!(
+            state.reset_link(&p, &op.id, T0),
+            Err(Refusal::Forbidden(_))
+        ));
+        assert_eq!(
+            state.reset_link(&op, "acct_nobody", T0).unwrap_err(),
+            Refusal::NotFound
+        );
+
+        let (first, _) = state.reset_link(&op, &p.id, T0).unwrap();
+        let (link, expires) = state.reset_link(&op, &p.id, T0).unwrap();
+        assert_eq!(expires, T0 + RESET_TTL_S);
+        // ⭐ A second link replaces the first.
+        assert_eq!(
+            state.inspect(&first, T0).unwrap_err(),
+            Refusal::InviteNot("unknown")
+        );
+        let offer = state.inspect(&link, T0).unwrap();
+        assert_eq!(
+            (offer["kind"].as_str(), offer["email"].as_str()),
+            (Some("reset"), Some("p@example.org"))
+        );
+        // An invitation says what it is too.
+        let (inv, _) = state
+            .invite(&op, Role::Participant, None, "", None, T0)
+            .unwrap();
+        assert_eq!(state.inspect(&inv, T0).unwrap()["kind"], "invitation");
+
+        // A password that is too short does not spend the link.
+        assert!(matches!(
+            state.reset_password(&link, "short", T0),
+            Err(Refusal::Invalid(_))
+        ));
+        let (again, session) = state
+            .reset_password(&link, "a brand new password", T0 + 5)
+            .unwrap();
+        assert_eq!(again.id, p.id);
+        assert!(state.resolve(&session, T0 + 5).is_some());
+        assert!(
+            state.resolve(&old_session, T0 + 5).is_none(),
+            "every earlier session of the account ended"
+        );
+        assert!(state.sign_in("p@example.org", PASSWORD, T0 + 5).is_err());
+        assert!(state
+            .sign_in("p@example.org", "a brand new password", T0 + 5)
+            .is_ok());
+        // Once.
+        assert_eq!(
+            state
+                .reset_password(&link, "yet another password", T0 + 6)
+                .unwrap_err(),
+            Refusal::InviteNot("used")
+        );
+        // And it expires, and does not work for a disabled account.
+        let (late, _) = state.reset_link(&op, &p.id, T0).unwrap();
+        assert_eq!(
+            state.inspect(&late, T0 + RESET_TTL_S).unwrap_err(),
+            Refusal::InviteNot("expired")
+        );
+        let (dead, _) = state.reset_link(&op, &p.id, T0).unwrap();
+        state.set_disabled(&op, &p.id, true, T0).unwrap();
+        assert_eq!(
+            state
+                .reset_password(&dead, "a password for nobody", T0)
+                .unwrap_err(),
+            Refusal::InviteNot("revoked")
+        );
+        assert!(matches!(
+            state.reset_link(&op, &p.id, T0),
+            Err(Refusal::Forbidden(_))
+        ));
+    }
+
+    #[test]
     fn a_restart_replays_accounts_sessions_and_invitations_and_the_file_holds_no_secret() {
         let file = scratch("replay");
         let (op_id, session, pending, used_token) = {
@@ -1840,6 +2115,8 @@ mod tests {
             "/v1/auth/signin",
             "/v1/auth/accept",
             "/v1/finance/payments/result",
+            "/v1/search/exchange",
+            "/v1/search/literature/probe",
         ] {
             assert!(public(p), "{p}");
         }
@@ -1848,6 +2125,8 @@ mod tests {
             "/v1/finance/payments",
             "/v1/foreman",
             "/v1/search",
+            "/v1/search/literature",
+            "/v1/search/literature/abc/branch",
             "/v1/authx",
             "/",
         ] {

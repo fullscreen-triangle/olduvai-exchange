@@ -14,6 +14,8 @@ import { fail, forward, methodNotAllowed } from "@/lib/api/upstream";
  * | `GET invites`, `POST invites` | operator | list; make one — its token is in that answer only |
  * | `POST invites/:id/revoke` | operator | withdraw a pending invitation |
  * | `GET accounts`, `POST accounts/:id/disabled` | operator | list; disable or restore |
+ * | `POST accounts/:id/reset` | operator | a link for a new password — its token is in that answer only |
+ * | `POST reset { token, password }` | anyone holding that link | sets the password, signs in |
  *
  * ⚠️ An invitation's token travels in a request **body**, never a path or a query: a URL is
  * written to access logs. For the same reason the link a person opens carries it after `#`,
@@ -31,6 +33,7 @@ function route(method, op) {
   if (method === "POST" && op.length === 1) {
     if (a === "invitation") return ["/v1/auth/invitation", false, false];
     if (a === "accept") return ["/v1/auth/accept", false, true];
+    if (a === "reset") return ["/v1/auth/reset", false, true];
     if (a === "password") return ["/v1/auth/password", true, true];
     if (a === "invites") return ["/v1/auth/invites", true, false];
   }
@@ -40,6 +43,7 @@ function route(method, op) {
   if (method === "POST" && op.length === 3 && ID.test(b)) {
     if (a === "invites" && c === "revoke") return [`/v1/auth/invites/${b}/revoke`, true, false];
     if (a === "accounts" && c === "disabled") return [`/v1/auth/accounts/${b}/disabled`, true, false];
+    if (a === "accounts" && c === "reset") return [`/v1/auth/accounts/${b}/reset`, true, false];
   }
   return null;
 }

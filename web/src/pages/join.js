@@ -25,6 +25,13 @@ import { useEffect, useState } from "react";
  * be changed: the server would refuse another.
  *
  * ⚠️ The email is a sign-in name. Nothing sends mail to it and nothing checks it is yours.
+ *
+ * # The same page sets a new password
+ *
+ * A forgotten password is recovered by a link too: an operator makes one for the account and
+ * hands it over (`dashboard/people.js`). It arrives here in the same shape, the server says
+ * which kind it is, and the page then asks for a new password and nothing else. The account's
+ * name and email are shown, not asked for: the link is for that account and no other.
  */
 
 const PASSWORD_MIN = 10;
@@ -61,6 +68,7 @@ export default function Join() {
   }, []);
 
   const mismatch = again.length > 0 && again !== password;
+  const reset = offer?.kind === "reset";
 
   const submit = async (e) => {
     e.preventDefault();
@@ -69,25 +77,24 @@ export default function Join() {
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch("/api/auth/accept", {
+      const r = await fetch(reset ? "/api/auth/reset" : "/api/auth/accept", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          token,
-          name: form.get("name"),
-          email: offer.email ?? form.get("email"),
-          password,
-        }),
+        body: JSON.stringify(
+          reset
+            ? { token, password }
+            : { token, name: form.get("name"), email: offer.email ?? form.get("email"), password }
+        ),
       });
       const body = await r.json().catch(() => null);
       if (!r.ok) {
-        setError(body?.detail ?? "The exchange did not answer. No account was made.");
+        setError(body?.detail ?? `The exchange did not answer. ${reset ? "The password was not changed." : "No account was made."}`);
         return;
       }
       await refreshAccount();
       router.replace("/dashboard");
     } catch {
-      setError("The request did not reach the exchange. No account was made.");
+      setError(`The request did not reach the exchange. ${reset ? "The password was not changed." : "No account was made."}`);
     } finally {
       setBusy(false);
     }
@@ -107,12 +114,14 @@ export default function Join() {
       <TransitionEffect />
 
       <AuthLayout
-        title={operator ? "Set up the operator account" : "Accept your invitation"}
+        title={reset ? "Choose a new password" : operator ? "Set up the operator account" : "Accept your invitation"}
         subtitle={
           offer
-            ? operator
-              ? "You will be able to invite people and manage accounts."
-              : "Choose a name and a password. Your account exists from then on."
+            ? reset
+              ? `For ${offer.name}'s account, ${offer.email}.`
+              : operator
+                ? "You will be able to invite people and manage accounts."
+                : "Choose a name and a password. Your account exists from then on."
             : null
         }
         footer={
@@ -129,8 +138,13 @@ export default function Join() {
 
         {offer && (
           <form onSubmit={submit}>
-            <Field id="name" label="Your name" autoComplete="name" placeholder="Amai Chikafu" maxLength={80} autoFocus hint="Shown to you, and to the operators of this exchange." />
-            {offer.email ? (
+            {reset ? (
+              // Present for a password manager, which files a new password under a sign-in name.
+              <input type="hidden" name="email" autoComplete="username" value={offer.email} readOnly />
+            ) : (
+              <Field id="name" label="Your name" autoComplete="name" placeholder="Amai Chikafu" maxLength={80} autoFocus hint="Shown to you, and to the operators of this exchange." />
+            )}
+            {reset ? null : offer.email ? (
               <Field id="email" label="Email" type="email" value={offer.email} readOnly autoComplete="username" hint="This invitation was made for this address. It is your sign-in name." />
             ) : (
               <Field id="email" label="Email" type="email" autoComplete="username" placeholder="you@example.org" hint="Your sign-in name. Nothing is sent to it." />
@@ -156,10 +170,23 @@ export default function Join() {
             />
             {error && <Notice tone="bad">{error}</Notice>}
             <SubmitButton disabled={busy || mismatch || password.length < PASSWORD_MIN}>
-              {busy ? "Making your account…" : operator ? "Create the operator account" : "Create my account"}
+              {busy
+                ? reset
+                  ? "Setting the password…"
+                  : "Making your account…"
+                : reset
+                  ? "Set the new password"
+                  : operator
+                    ? "Create the operator account"
+                    : "Create my account"}
             </SubmitButton>
+            {reset && (
+              <p className="mt-4 text-center text-[11px] leading-relaxed text-muted/70">
+                Every browser signed in to this account will be signed out.
+              </p>
+            )}
             <p className="mt-4 text-center text-[11px] leading-relaxed text-muted/70">
-              This invitation expires {new Date(offer.expires_at * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} and works once.
+              This {reset ? "link" : "invitation"} expires {new Date(offer.expires_at * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} and works once.
             </p>
           </form>
         )}
