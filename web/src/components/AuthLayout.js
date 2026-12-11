@@ -77,6 +77,21 @@ export function Field({
   );
 }
 
+/** A sentence the form has to say: a refusal (`bad`), a success (`ok`), or a plain note. */
+export function Notice({ tone, children }) {
+  const colour =
+    tone === "bad"
+      ? "border-[#d5564c]/40 text-[#e58a82]"
+      : tone === "ok"
+        ? "border-[#2fa866]/40 text-[#6cc497]"
+        : "border-border text-muted";
+  return (
+    <p role={tone === "bad" ? "alert" : "status"} className={`mb-4 rounded-lg border bg-surface/60 px-3 py-2.5 text-[13px] leading-relaxed ${colour}`}>
+      {children}
+    </p>
+  );
+}
+
 export function SubmitButton({ children, disabled }) {
   return (
     <button

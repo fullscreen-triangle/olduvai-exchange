@@ -1,10 +1,14 @@
+import AccountMenu from "@/components/account/AccountMenu";
 import EdgeSidebar from "@/components/EdgeSidebar";
 import PositionBootstrap from "@/components/PositionBootstrap";
 import SearchPalette from "@/components/search/SearchPalette";
 import TransitionEffect from "@/components/TransitionEffect";
 import { LEFT_RAIL, RIGHT_RAIL } from "@/lib/navigation";
+import useAccount from "@/lib/useAccount";
 import Head from "next/head";
 import Link from "next/link";
+import { useRouter } from "next/router";
+import { useEffect } from "react";
 
 /**
  * The frame every signed-in page sits in: both rails and the search box, and nothing else
@@ -16,6 +20,20 @@ import Link from "next/link";
  * in `_app` would have put two edge triggers on all of them.
  */
 export default function DashboardLayout({ title, children }) {
+  // ⭐ The dashboard is for people with an account. A visitor without one is sent to sign in
+  // and brought back to the page they asked for. ⚠️ This is a courtesy, not the protection:
+  // every request a dashboard page makes is refused by `olduvai-server` without a session,
+  // whether or not this redirect ran.
+  const { loading, account } = useAccount();
+  const router = useRouter();
+  useEffect(() => {
+    // ⚠️ Only while the address is still a dashboard page. During the navigation this starts,
+    // `router.asPath` is already `/signin?next=…` while this layout is still mounted, and
+    // redirecting again from there nested one `next` inside another.
+    if (loading || account || !router.pathname.startsWith("/dashboard")) return;
+    router.replace(`/signin?next=${encodeURIComponent(router.asPath)}`);
+  }, [loading, account, router]);
+
   return (
     <>
       <Head>
@@ -54,10 +72,11 @@ export default function DashboardLayout({ title, children }) {
           not once per page. Every left-rail view is centred on a folded position, so acquiring
           one is a property of being in the dashboard at all — not of having navigated to the one
           page that happened to carry the button. */}
-      <PositionBootstrap />
+      {account && <PositionBootstrap />}
 
       {/* Ctrl+K or `/` on every dashboard page: pages at once, notes and literature on Enter. */}
       <SearchPalette />
+      <AccountMenu />
 
       {children}
     </>

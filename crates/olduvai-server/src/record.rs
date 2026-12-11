@@ -11,9 +11,9 @@
 //! token never reaches the disk. Without the variable the record lives as long as the process,
 //! and every answer says so (`durable: false`).
 //!
-//! ⚠️ A participant is a session token (`participant.rs`), and a session lasts eight hours. A
-//! durable record outlives a restart; it does not follow a person to their next session,
-//! because nothing yet says that two sessions are one person.
+//! ⭐ A participant is an account (`accounts.rs`), so the record follows a person from one
+//! session to the next as well as across a restart. Before accounts a participant was a
+//! session token, and a new sign-in was a new, empty record.
 //!
 //! # ⭐ Every step entered here is `asserted`
 //!

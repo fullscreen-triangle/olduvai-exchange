@@ -19,6 +19,10 @@ serde.workspace = true
 serde_json.workspace = true
 # The digests a finance request lists for each file, and a receipt keeps for its answer.
 sha2 = "0.10"
+# Accounts (src/accounts.rs): a password is kept as an Argon2id verifier, and session and
+# invitation tokens are 32 bytes from the operating system.
+argon2 = { version = "0.5", features = ["std"] }
+getrandom = "0.3"
 # The exchange's own corpus is searched by spraypaint's library, compiled in, so the server
 # needs no separate binary (src/search.rs). Pinned to a commit: a search engine whose ranking
 # changes under a moving branch gives the same question different answers.

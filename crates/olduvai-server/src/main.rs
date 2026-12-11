@@ -30,6 +30,9 @@ use serde_json::json;
 /// ⭐ Costs, levies and places, computed by `dcat-ap-plus-finance` over what a participant
 /// enters, with a receipt for every answer. Transport only: the tool is the computation, and
 /// none of it maps a position to an address.
+/// ⭐ Who a bearer token is, checked: accounts by invitation, sessions, and the gate that
+/// hands every route a verified account id in place of whatever string the caller sent.
+mod accounts;
 mod finance;
 mod participant;
 /// ⭐ The running position filter. Storage and ordering only — every arithmetic step is a
@@ -79,11 +82,44 @@ pub fn app(state: routes::AppState) -> Router {
         .merge(search::router(search::SearchState::from_env()))
 }
 
+/// The router the server runs: every route of [`app`] behind the accounts gate, and the
+/// accounts' own routes beside them.
+///
+/// ⚠️ [`app`] alone takes any bearer string as a participant. It is what the route tests
+/// drive, and it must never be what listens: `main` serves this one.
+pub fn served(state: routes::AppState, accounts: accounts::AccountsState) -> Router {
+    app(state).merge(accounts::router(accounts.clone())).layer(
+        axum::middleware::from_fn_with_state(accounts, accounts::gate),
+    )
+}
+
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt::init();
 
-    let app = app(routes::AppState::new());
+    let accounts = accounts::AccountsState::from_env();
+    // ⚠️ `eprintln!`, not `tracing`, for the two lines below. `tracing_subscriber::fmt::init`
+    // with the `env-filter` feature prints nothing below ERROR unless `RUST_LOG` is set
+    // (measured: a start with it unset logged no line at all), and a first-run link that is
+    // only printed at the right log level is a server nobody can get into.
+    if !accounts.durable() {
+        eprintln!(
+            "olduvai-server: OLDUVAI_STATE_DIR is not set, so accounts are kept in memory and a restart forgets them"
+        );
+    }
+    // ⭐ While no operator exists, the way to make one is a link in this output, valid until
+    // it is used or the server restarts. `accounts::AccountsState::first_run` says why.
+    if let Some(token) = accounts.first_run(accounts::now()) {
+        let origin = std::env::var("OLDUVAI_PUBLIC_ORIGIN")
+            .unwrap_or_else(|_| "http://localhost:3000".into());
+        eprintln!(
+            "olduvai-server: no operator account exists. Open this link once to make one: {}/join#{}",
+            origin.trim_end_matches('/'),
+            token
+        );
+    }
+
+    let app = served(routes::AppState::new(), accounts);
 
     // ⚠️ Loopback by default; `OLDUVAI_SERVER_BIND` moves the port (a second instance beside a
     // running one), and binding beyond loopback is a deployment decision, not a default.

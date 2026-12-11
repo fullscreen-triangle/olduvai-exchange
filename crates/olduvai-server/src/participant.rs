@@ -8,15 +8,17 @@
 //! participant's position — the fold would be perfectly correct arithmetic over a log that
 //! someone else had written.
 //!
-//! ⚠️ **This is not authentication and does not claim to be.** `web/src/lib/api/session.js`
-//! says the same thing from the other end: identity on the exchange is a *ledger participant*,
-//! and that service does not exist. The token here is treated as an opaque participant key,
-//! which is exactly as strong as the cookie that carries it — which is to say, not at all.
+//! ⚠️ **This file verifies nothing, and since `accounts.rs` it does not have to.** The server
+//! runs every route behind `accounts::gate`, which resolves the caller's session and replaces
+//! the header with the id of the account it belongs to, or answers 401. So the key read here
+//! is a verified account id, stable from one session to the next.
 //!
-//! What this file *does* buy, before that service exists, is that the shape is already right:
-//! the day tokens are verified, [`Participant::from_headers`] changes and no route does. A
-//! design that read the name from the body would have to change every route instead, and the
-//! ones that were missed would be the vulnerability.
+//! That is the change this file was shaped for: tokens are verified, and no route changed. A
+//! design that read the name from the body would have had to change every route instead, and
+//! the ones that were missed would have been the vulnerability.
+//!
+//! ⚠️ `crate::app` without the gate still takes any bearer string as a participant. The route
+//! tests drive it that way; `main` serves `crate::served`, which has the gate.
 
 use axum::http::HeaderMap;
 

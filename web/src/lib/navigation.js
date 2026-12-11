@@ -380,7 +380,7 @@ export const GATES = {
   "participant-identity": {
     title: "No participant service",
     detail:
-      "A participant is a ledger identity rather than a user row — every field they confirm is attributed and appended. Registration is not built.",
+      "Your account says who is asking; it is under Account, in the corner of every page. A participant's entry — an address in the trie, with every confirmed field attributed and appended — is not built, and it waits on the cohesion test.",
     reference: "notes/30-programming-structure.md §5.1",
   },
   "sealed-sensors": {
