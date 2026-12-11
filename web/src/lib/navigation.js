@@ -289,14 +289,6 @@ export const RIGHT_RAIL = [
     blockedBy: null,
   },
   {
-    href: "/dashboard/payments",
-    label: "Payments",
-    blurb: "Settlement against the append-only ledger",
-    api: "/api/process/payments",
-    kind: "process",
-    blockedBy: "gate-and-ledger",
-  },
-  {
     href: "/dashboard/monitoring",
     label: "Monitoring",
     blurb: "Growing and handling, as recorded at source",
@@ -340,42 +332,19 @@ export const RIGHT_RAIL = [
     blockedBy: null,
   },
   /**
-   * ⭐ The four finance entries, computed by `dcat-ap-plus-finance` through
-   * `olduvai-server/src/finance.rs`. ⚠️ `kind: "process"` because they are views of the
-   * participant's own lots and claims, and every figure on them is a computation over what the
-   * participant entered — the pages say so before they show a number.
+   * ⭐ Every financial aspect of the exchange, in one workbench: what a lot embodies and the
+   * levy, where its steps took place, the invoice of a sale and its payment, the foreman record
+   * a lot is built from, the receipts and the published constants. Computed by
+   * `dcat-ap-plus-finance` through `olduvai-server/src/finance.rs`. ⚠️ `kind: "process"`
+   * because every figure on it is a computation over what the participant entered.
    */
   {
-    href: "/dashboard/costs",
-    label: "Costs",
-    blurb: "What a lot embodies along its record, what each party bears, and the levy — every figure a band with what it rests on",
+    href: "/dashboard/finance",
+    label: "Finance",
+    blurb: "Costs, levies, places, invoices and payments: every figure a band with what it rests on, every answer with its receipt",
     api: "/api/finance/setup",
     kind: "process",
     blockedBy: "no-finance-tool",
-  },
-  {
-    href: "/dashboard/places",
-    label: "Places",
-    blurb: "Which declared region a step took place in, by a margin of independent sources, and whether shadows refute its window",
-    api: "/api/finance/setup",
-    kind: "process",
-    blockedBy: "no-finance-tool",
-  },
-  {
-    href: "/dashboard/receipts",
-    label: "Receipts",
-    blurb: "Every finance answer you were given, with the bytes to compute it again",
-    api: "/api/finance/receipts",
-    kind: "process",
-    blockedBy: "no-finance-tool",
-  },
-  {
-    href: "/dashboard/conventions",
-    label: "Conventions",
-    blurb: "Every constant a person chose for the exchange, with its value and its reason",
-    api: "/api/finance/conventions",
-    kind: "process",
-    blockedBy: "upstream-unreachable",
   },
   {
     href: "/dashboard/ledger",
@@ -559,6 +528,22 @@ export const GATES = {
    * ⭐ A gate the operator clears, not the participant. The computation exists and is tested;
    * what is missing is the program on the server's machine.
    */
+  /**
+   * ⚠️ Payments need two things the tool does not supply itself: somewhere durable to record
+   * them, and a payment gateway. Each has its own gate, because the remedy differs.
+   */
+  "no-payment-gateway": {
+    title: "No payment gateway is configured",
+    detail:
+      "Invoices can be settled, but not collected: the server was started without the PAYNOW_* settings of a Paynow integration. Whoever runs the server adds them; nothing about the invoice is wrong.",
+    reference: "dcat-ap-plus-finance README, Settlement and payments",
+  },
+  "no-durable-ledger": {
+    title: "No durable payment ledger",
+    detail:
+      "A payment is recorded in an append-only ledger on the server's disk, and this server was started without OLDUVAI_STATE_DIR, so there is nowhere to record one. No payment is taken until there is.",
+    reference: "crates/olduvai-server/src/finance.rs",
+  },
   "no-finance-tool": {
     title: "The finance tool is not installed",
     detail:

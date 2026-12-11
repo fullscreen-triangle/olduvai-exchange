@@ -10,7 +10,8 @@ import { fail, forward, notImplemented, Reason } from "@/lib/api/upstream";
  * sent them, and the answer comes back exactly as the tool wrote it.
  *
  * One file for every operation because they are one upstream module; `op` is the path after
- * `/api/finance/`.
+ * `/api/finance/`. The one exception is `payments/result`, which the payment gateway posts to:
+ * it has no session and must reach upstream byte for byte, so it has its own file.
  */
 
 /** A run starts an interpreter and may solve a small economy: seconds, not milliseconds. */
@@ -28,6 +29,13 @@ const ROUTES = [
   ["GET", /^receipts\/(\d+)$/, (m) => `/v1/finance/receipts/${m[1]}`, true],
   ["POST", /^receipts\/(\d+)\/verify$/, (m) => `/v1/finance/receipts/${m[1]}/verify`, true],
   ["POST", /^check$/, () => "/v1/foreman/check", true],
+  ["POST", /^settle$/, () => "/v1/finance/settle", true],
+  ["GET", /^payments$/, () => "/v1/finance/payments", true],
+  ["POST", /^payments$/, () => "/v1/finance/payments", true],
+  ["POST", /^payments\/([a-z0-9_-]{1,140})\/poll$/, (m) => `/v1/finance/payments/${m[1]}/poll`, true],
+  // ⭐ The foreman record: read it, and append a step. The server marks every step asserted.
+  ["GET", /^foreman$/, () => "/v1/foreman", true],
+  ["POST", /^foreman\/steps$/, () => "/v1/foreman/steps", true],
 ];
 
 export const config = { api: { bodyParser: { sizeLimit: "1mb" } } };
@@ -64,9 +72,15 @@ export default async function handler(req, res) {
   if (result.data?.blockedBy) {
     return notImplemented(res, { blockedBy: result.data.blockedBy, note: result.data.detail });
   }
+  // A request the server could not read (a unit it does not know, a missing field) comes back as
+  // plain text rather than JSON; it is still the server's answer about the entries, so show it.
+  const raw = result.data?.raw;
   return res.status(result.status).json({
     ok: false,
-    reason: result.data?.error ?? result.reason,
-    detail: result.data?.detail ?? "The finance tool did not answer.",
+    reason:
+      result.data?.error ??
+      result.data?.reason ??
+      (raw && result.status < 500 ? "invalid_request" : result.reason),
+    detail: result.data?.detail ?? raw ?? "The finance tool did not answer.",
   });
 }

@@ -74,7 +74,6 @@ const DOMAINS = {
   // What is asked here is why two reports count as one source, or why an overlap is not support:
   // questions about measurement and independence, as on Tracks.
   "/dashboard/witness": "scientific",
-  "/dashboard/payments": "economics",
   "/dashboard/monitoring": "scientific",
   "/dashboard/graph": "scientific",
   // ⚠️ `general`, not `agronomy`, and that is the point of the page. A yield specialist here
@@ -82,10 +81,7 @@ const DOMAINS = {
   // is that no forecast method has been chosen.
   "/dashboard/predictions": "general",
   "/dashboard/ledger": "general",
-  "/dashboard/costs": "economics",
-  "/dashboard/places": "scientific",
-  "/dashboard/receipts": "general",
-  "/dashboard/conventions": "general",
+  "/dashboard/finance": "economics",
 };
 
 /**

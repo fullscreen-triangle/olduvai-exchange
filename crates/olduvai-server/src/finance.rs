@@ -18,6 +18,21 @@
 //! | `POST /v1/finance/receipts/:n/verify` | the same | runs the receipt again and compares the answer's digest |
 //! | `GET /v1/finance/setup`, `/conventions` | — | the declared tables and the published constants |
 //! | `POST /v1/foreman/check` | — | `foreman::check_cycle_with`, counting sources under a declared ancestry |
+//! | `POST /v1/finance/settle` | `settle` | the invoice of a sale of a lot: the total the buyer owes, the seller's levy withheld, the remittances |
+//! | `POST /v1/finance/payments` | `pay` | initiates the collection of that invoice through the payment gateway, recorded in the payment ledger |
+//! | `GET /v1/finance/payments` | `payments` | this participant's payments, folded from the ledger, and whether its chain is intact |
+//! | `POST /v1/finance/payments/:reference/poll` | `poll` | the gateway's current status, verified and recorded |
+//! | `POST /v1/finance/payments/result` | `payment-result` | a status the gateway posted; no participant, the gateway's hash is the authentication |
+//!
+//! # ⚠️ Payments are acts, and the ledger is a file
+//!
+//! A settlement is computed and receipted like any other answer. A payment is not an answer: it
+//! asks a gateway to move money, so it is not repeatable and gets no receipt. The tool records
+//! it in an append-only ledger chained by SHA-256, at `OLDUVAI_STATE_DIR/finance/payments.jsonl`;
+//! without that variable there is nowhere durable to record a payment, and the payment routes
+//! refuse (`blockedBy: no-durable-ledger`). The gateway's credentials are read by the tool from
+//! the environment this server was started with (`PAYNOW_*`); this server never reads them.
+//! Payers are named in the ledger by a digest of their session, never by the token.
 //!
 //! # ⭐ Why a receipt carries the input bytes and not only their digests
 //!
@@ -93,6 +108,10 @@ struct Inner {
     command: Vec<String>,
     data: PathBuf,
     receipts: Mutex<BTreeMap<String, Vec<Receipt>>>,
+    /// The payment ledger, when there is somewhere durable to keep it.
+    ledger: Option<PathBuf>,
+    /// One act on the ledger at a time: each is a separate process appending to one file.
+    ledger_lock: tokio::sync::Mutex<()>,
 }
 
 impl FinanceState {
@@ -110,15 +129,24 @@ impl FinanceState {
             .unwrap_or_else(|_| {
                 PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/data/finance"))
             });
-        FinanceState::with(command, data)
+        let ledger = std::env::var_os("OLDUVAI_STATE_DIR")
+            .map(|d| PathBuf::from(d).join("finance").join("payments.jsonl"));
+        FinanceState::with_ledger(command, data, ledger)
     }
 
+    #[cfg(test)]
     pub fn with(command: Vec<String>, data: PathBuf) -> Self {
+        FinanceState::with_ledger(command, data, None)
+    }
+
+    pub fn with_ledger(command: Vec<String>, data: PathBuf, ledger: Option<PathBuf>) -> Self {
         FinanceState {
             inner: Arc::new(Inner {
                 command,
                 data,
                 receipts: Mutex::new(BTreeMap::new()),
+                ledger,
+                ledger_lock: tokio::sync::Mutex::new(()),
             }),
         }
     }
@@ -135,6 +163,10 @@ pub fn router(state: FinanceState) -> Router {
         .route("/v1/finance/receipts/:index", get(receipt))
         .route("/v1/finance/receipts/:index/verify", post(verify))
         .route("/v1/foreman/check", post(foreman_check))
+        .route("/v1/finance/settle", post(settle))
+        .route("/v1/finance/payments", get(payments).post(pay))
+        .route("/v1/finance/payments/result", post(payment_result))
+        .route("/v1/finance/payments/:reference/poll", post(poll))
         .with_state(state)
 }
 
@@ -204,7 +236,7 @@ enum ToolError {
     /// The command could not be started at all.
     Missing(String),
     /// It ran and refused: exit status and what it said on standard error.
-    Refused(String),
+    Refused(Option<i32>, String),
     Timeout,
     Io(String),
 }
@@ -213,7 +245,20 @@ impl ToolError {
     fn into_failure(self, command: &[String]) -> Failure {
         match self {
             ToolError::Missing(e) => tool_missing(command, &e),
-            ToolError::Refused(stderr) => {
+            // The tool's exit statuses: 3, no payment gateway is configured; 4, the gateway
+            // refused or answered something that did not verify.
+            ToolError::Refused(Some(3), stderr) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({
+                    "error": "no_payment_gateway",
+                    "blockedBy": "no-payment-gateway",
+                    "detail": stderr,
+                })),
+            ),
+            ToolError::Refused(Some(4), stderr) => {
+                error(StatusCode::BAD_GATEWAY, "gateway_refused", &stderr)
+            }
+            ToolError::Refused(_, stderr) => {
                 error(StatusCode::UNPROCESSABLE_ENTITY, "finance_refused", &stderr)
             }
             ToolError::Timeout => error(
@@ -296,14 +341,17 @@ impl FinanceState {
                 .rev()
                 .find(|l| !l.trim().is_empty())
                 .unwrap_or("");
-            return Err(ToolError::Refused(format!(
-                "dcat-ap-plus-finance exited with {}: {}",
-                output
-                    .status
-                    .code()
-                    .map_or("a signal".into(), |c| c.to_string()),
-                message.trim()
-            )));
+            return Err(ToolError::Refused(
+                output.status.code(),
+                format!(
+                    "dcat-ap-plus-finance exited with {}: {}",
+                    output
+                        .status
+                        .code()
+                        .map_or("a signal".into(), |c| c.to_string()),
+                    message.trim()
+                ),
+            ));
         }
         Ok(output.stdout)
     }
@@ -454,6 +502,7 @@ pub async fn setup(
         "sensors": sensors,
         "activities": ACTIVITIES.iter().map(activity_name).collect::<Vec<_>>(),
         "outside": "https://w3id.org/nfdi-de/dcat-ap-plus/finance/OutsideDeclaredRegions",
+        "payments": payments_available(&state),
         "declaration": declaration(&illustrative),
     })))
 }
@@ -1127,6 +1176,309 @@ pub async fn foreman_check(
 }
 
 // ---------------------------------------------------------------------------------------
+// POST /v1/finance/settle, the payments
+// ---------------------------------------------------------------------------------------
+
+/// A sale of a lot: who sells (a party of the lot), who buys, and the lines at agreed prices.
+///
+/// Quantities and prices are passed to the tool as they were sent, so the tool's own decimal
+/// arithmetic decides every amount and its message names any field it cannot read.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sale {
+    pub sale: String,
+    /// The id of the selling party in the lot.
+    pub seller: String,
+    pub buyer: String,
+    pub lines: Vec<SaleLine>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaleLine {
+    pub item: String,
+    pub quantity: Value,
+    pub unit: String,
+    pub unit_price: Value,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SettleRequest {
+    pub lot: Lot,
+    pub sale: Sale,
+}
+
+/// The sale in the tool's shape: the seller named by the IRI the lot's tables give it.
+pub fn sale_json(lot: &Lot, sale: &Sale) -> Result<Value, Failure> {
+    check_name(&sale.sale, "sale")?;
+    if !lot.parties.iter().any(|p| p.id == sale.seller) {
+        return Err(bad_lot(&format!(
+            "no party with the id {:?} sells",
+            sale.seller
+        )));
+    }
+    Ok(json!({
+        "sale": format!("{}-{}", lot.lot, sale.sale),
+        "seller": format!("{BASE}lot/{}/party/{}", lot.lot, sale.seller),
+        "buyer": sale.buyer,
+        "lines": sale.lines,
+    }))
+}
+
+impl FinanceState {
+    fn lot_files(&self, lot: &Lot) -> Result<Vec<InputFile>, Failure> {
+        let ex = self.exchange()?;
+        let declared = self.declared(&lot.sensors)?;
+        let rates = self.read_data("tax_rates.csv")?;
+        lot_tables(lot, &ex, &declared, &rates)
+    }
+
+    fn ledger(&self) -> Result<String, Failure> {
+        self.inner
+            .ledger
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned())
+            .ok_or_else(|| {
+                (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    Json(json!({
+                        "error": "no_durable_ledger",
+                        "blockedBy": "no-durable-ledger",
+                        "detail": "OLDUVAI_STATE_DIR is not set, so there is nowhere durable to record a payment, and none is taken.",
+                    })),
+                )
+            })
+    }
+
+    /// Run an act on the ledger: one at a time, no receipt, the answer parsed.
+    async fn act(
+        &self,
+        args: Vec<String>,
+        files: Vec<InputFile>,
+        stdin: Option<String>,
+    ) -> Result<Value, Failure> {
+        let command = &self.inner.command;
+        let _one = self.inner.ledger_lock.lock().await;
+        let ws = Workspace::with(&files).map_err(|e| e.into_failure(command))?;
+        let out = self
+            .spawn(&args, stdin.as_deref(), &ws.dir)
+            .await
+            .map_err(|e| e.into_failure(command))?;
+        serde_json::from_slice(&out).map_err(|e| {
+            error(
+                StatusCode::BAD_GATEWAY,
+                "finance_unreadable",
+                &format!("dcat-ap-plus-finance wrote something that is not JSON: {e}"),
+            )
+        })
+    }
+}
+
+/// Who is paying, as the ledger names them: a digest of the session, never the token.
+fn payer(who: &Participant) -> String {
+    sha256(who.key().as_bytes())[..16].to_string()
+}
+
+/// Whether payments can be taken, and what is missing if not. Reads which variables are set,
+/// never their values.
+fn payments_available(state: &FinanceState) -> Value {
+    let gateway = [
+        "PAYNOW_INTEGRATION_ID",
+        "PAYNOW_INTEGRATION_KEY",
+        "PAYNOW_RESULT_URL",
+        "PAYNOW_RETURN_URL",
+        "PAYNOW_CURRENCY",
+    ]
+    .iter()
+    .filter(|n| std::env::var_os(n).map_or(true, |v| v.is_empty()))
+    .map(|n| n.to_string())
+    .collect::<Vec<_>>();
+    json!({
+        "ledger": state.inner.ledger.is_some(),
+        "gateway": gateway.is_empty(),
+        "missing": gateway,
+        "currency": std::env::var("PAYNOW_CURRENCY").ok(),
+        "methods": ["web", "ecocash", "onemoney", "innbucks", "omari"],
+    })
+}
+
+/// The invoice of a sale of a lot. Deterministic, so it is receipted.
+pub async fn settle(
+    State(state): State<FinanceState>,
+    headers: HeaderMap,
+    Json(req): Json<SettleRequest>,
+) -> Result<Json<Value>, Failure> {
+    let participant = require_participant(&headers)?;
+    let sale = sale_json(&req.lot, &req.sale)?;
+    let files = state.lot_files(&req.lot)?;
+    let (answer, receipt) = state
+        .execute(
+            &participant,
+            "settle",
+            vec!["settle".into(), "config.toml".into()],
+            files,
+            Some(sale.to_string()),
+            format!("sale {}", sale["sale"].as_str().unwrap_or_default()),
+        )
+        .await?;
+    let ex = state.exchange()?;
+    Ok(Json(json!({
+        "invoice": answer,
+        "receipt": receipt.summary(),
+        "payments": payments_available(&state),
+        "declaration": declaration(&ex.illustrative),
+    })))
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PayRequest {
+    pub lot: Lot,
+    pub sale: Sale,
+    /// `web`, or a wallet: `ecocash`, `onemoney`, `innbucks`, `omari`.
+    pub method: String,
+    #[serde(default)]
+    pub phone: Option<String>,
+    #[serde(default)]
+    pub email: Option<String>,
+}
+
+/// Initiate the collection of a sale's invoice. The tool settles the sale again itself, so the
+/// amount asked of the gateway is never one a client sent.
+pub async fn pay(
+    State(state): State<FinanceState>,
+    headers: HeaderMap,
+    Json(req): Json<PayRequest>,
+) -> Result<Json<Value>, Failure> {
+    let participant = require_participant(&headers)?;
+    let ledger = state.ledger()?;
+    let sale = sale_json(&req.lot, &req.sale)?;
+    let files = state.lot_files(&req.lot)?;
+    let stdin = json!({
+        "sale": sale,
+        "method": req.method,
+        "payer": payer(&participant),
+        "phone": req.phone,
+        "email": req.email,
+    });
+    let answer = state
+        .act(
+            vec![
+                "pay".into(),
+                "config.toml".into(),
+                "--ledger".into(),
+                ledger,
+            ],
+            files,
+            Some(stdin.to_string()),
+        )
+        .await?;
+    Ok(Json(answer))
+}
+
+/// This participant's payments.
+pub async fn payments(
+    State(state): State<FinanceState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, Failure> {
+    let participant = require_participant(&headers)?;
+    let ledger = state.ledger()?;
+    let answer = state
+        .act(
+            vec![
+                "payments".into(),
+                "--ledger".into(),
+                ledger,
+                "--payer".into(),
+                payer(&participant),
+            ],
+            vec![],
+            None,
+        )
+        .await?;
+    Ok(Json(json!({
+        "chain": answer["chain"],
+        "payments": answer["payments"],
+        "available": payments_available(&state),
+    })))
+}
+
+/// Ask the gateway for the status of one of this participant's payments.
+pub async fn poll(
+    State(state): State<FinanceState>,
+    headers: HeaderMap,
+    UrlPath(reference): UrlPath<String>,
+) -> Result<Json<Value>, Failure> {
+    let participant = require_participant(&headers)?;
+    let ledger = state.ledger()?;
+    let mine = state
+        .act(
+            vec![
+                "payments".into(),
+                "--ledger".into(),
+                ledger.clone(),
+                "--payer".into(),
+                payer(&participant),
+            ],
+            vec![],
+            None,
+        )
+        .await?;
+    let owned = mine["payments"]
+        .as_array()
+        .is_some_and(|ps| ps.iter().any(|p| p["reference"] == reference.as_str()));
+    if !owned {
+        return Err(error(
+            StatusCode::NOT_FOUND,
+            "no_such_payment",
+            "You initiated no payment with that reference.",
+        ));
+    }
+    let answer = state
+        .act(
+            vec!["poll".into(), reference, "--ledger".into(), ledger],
+            vec![],
+            None,
+        )
+        .await?;
+    Ok(Json(answer))
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResultPost {
+    /// The gateway's form body, exactly as it was posted.
+    pub body: String,
+}
+
+/// A status the gateway posted to the result URL. ⚠️ No participant: the gateway signs its
+/// messages, and the tool reads none whose hash does not verify, then confirms by polling.
+pub async fn payment_result(
+    State(state): State<FinanceState>,
+    Json(post): Json<ResultPost>,
+) -> Result<Json<Value>, Failure> {
+    let ledger = state.ledger()?;
+    if post.body.len() > 16 * 1024 {
+        return Err(error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "too_large",
+            "not a gateway status",
+        ));
+    }
+    let answer = state
+        .act(
+            vec!["payment-result".into(), "--ledger".into(), ledger],
+            vec![],
+            Some(post.body),
+        )
+        .await?;
+    Ok(Json(
+        json!({ "reference": answer["reference"], "state": answer["state"] }),
+    ))
+}
+
+// ---------------------------------------------------------------------------------------
 // Shaping
 // ---------------------------------------------------------------------------------------
 
@@ -1157,7 +1509,7 @@ fn activity_name(a: &Activity) -> String {
         .expect("an activity serialises to its name")
 }
 
-fn sha256(bytes: &[u8]) -> String {
+pub(crate) fn sha256(bytes: &[u8]) -> String {
     use std::fmt::Write;
     Sha256::digest(bytes)
         .iter()
@@ -1395,6 +1747,135 @@ mod tests {
         assert_eq!(status, StatusCode::OK, "{out}");
         assert_eq!(out["coherence"]["closure"], "contested");
         assert_eq!(out["without_ancestry"]["closure"], "incoherent");
+    }
+
+    fn sale(seller: &str) -> Sale {
+        serde_json::from_value(json!({
+            "sale": "s-1", "seller": seller, "buyer": "Gweru Mills",
+            "lines": [{"item": "maize", "quantity": "10", "unit": "t", "unit_price": "250"}]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_sale_names_its_seller_by_the_lot_s_iri() {
+        let s = sale_json(&lot(), &sale("haulier")).unwrap();
+        assert_eq!(s["sale"], "maize-a-s-1");
+        assert_eq!(s["seller"], "urn:x-olduvai:lot/maize-a/party/haulier");
+        assert_eq!(s["lines"][0]["unit_price"], "250");
+        assert_eq!(
+            sale_json(&lot(), &sale("nobody")).unwrap_err().0,
+            StatusCode::BAD_REQUEST
+        );
+        let mut bad = sale("farm");
+        bad.sale = "S 1".into();
+        assert_eq!(
+            sale_json(&lot(), &bad).unwrap_err().0,
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn a_payer_is_a_digest_and_never_the_token() {
+        let who = Participant::from_headers(&{
+            let mut h = HeaderMap::new();
+            h.insert("authorization", "Bearer farm-1".parse().unwrap());
+            h
+        })
+        .unwrap();
+        let p = payer(&who);
+        assert_eq!(p.len(), 16);
+        assert!(!p.contains("farm"));
+        assert_eq!(p, payer(&who));
+    }
+
+    #[tokio::test]
+    async fn without_a_durable_ledger_no_payment_is_taken_or_listed() {
+        let app = router(FinanceState::with(
+            vec!["no-such-finance-tool-xyz".into()],
+            data(),
+        ));
+        let (status, body) = send(&app, req("GET", "/v1/finance/payments", None)).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["blockedBy"], "no-durable-ledger");
+        let body = json!({"lot": serde_json::to_value(lot_value()).unwrap(),
+                          "sale": {"sale": "s-1", "seller": "farm", "buyer": "b", "lines": []},
+                          "method": "web"});
+        let (status, out) = send(&app, req("POST", "/v1/finance/payments", Some(body))).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{out}");
+        assert_eq!(out["blockedBy"], "no-durable-ledger");
+        // The gateway's post needs no participant, and is refused for the same reason.
+        let r = Request::builder()
+            .method("POST")
+            .uri("/v1/finance/payments/result")
+            .header("content-type", "application/json")
+            .body(Body::from(
+                json!({"body": "reference=x&status=Paid&hash=AA"}).to_string(),
+            ))
+            .unwrap();
+        let (status, out) = send(&app, r).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(out["blockedBy"], "no-durable-ledger");
+    }
+
+    fn lot_value() -> Value {
+        json!({
+            "lot": "maize-a", "period": "2026-12",
+            "parties": [{"id": "farm", "label": "Own holding", "kind": "person"},
+                        {"id": "haulier", "label": "Haulier", "kind": "firm"}],
+            "steps": [
+                {"id": "harvest", "party": "farm", "activity": "harvested",
+                 "quantity": {"lower": 10, "upper": 12}, "unit": "tonnes",
+                 "outlay": {"lower": 500, "upper": 700}, "basis": "assumed"},
+                {"id": "deliver", "party": "haulier", "activity": "delivered",
+                 "quantity": {"lower": 10, "upper": 12}, "unit": "tonnes", "outlay": {"lower": 180}}
+            ],
+            "uses": [{"step": "deliver", "uses": "harvest", "quantity": {"lower": 10, "upper": 12}}]
+        })
+    }
+
+    /// ⚠️ Runs the real tool: settles a sale, and finds no gateway configured. Only when
+    /// `OLDUVAI_FINANCE_TEST_CMD` names the tool, and with no `PAYNOW_*` in the environment.
+    #[tokio::test]
+    async fn the_real_tool_settles_a_sale_and_names_the_missing_gateway() {
+        let Ok(cmd) = std::env::var("OLDUVAI_FINANCE_TEST_CMD") else {
+            eprintln!("skipped: OLDUVAI_FINANCE_TEST_CMD is not set");
+            return;
+        };
+        if std::env::var_os("PAYNOW_INTEGRATION_ID").is_some() {
+            eprintln!("skipped: a payment gateway is configured in this environment");
+            return;
+        }
+        let ledger = std::env::temp_dir()
+            .join(format!("olduvai-ledger-{}", std::process::id()))
+            .join("payments.jsonl");
+        let app = router(FinanceState::with_ledger(
+            cmd.split_whitespace().map(String::from).collect(),
+            data(),
+            Some(ledger.clone()),
+        ));
+        let sale = json!({"sale": "s-1", "seller": "farm", "buyer": "Gweru Mills",
+                          "lines": [{"item": "maize", "quantity": "10", "unit": "t", "unit_price": "250"}]});
+        let body = json!({"lot": lot_value(), "sale": sale});
+        let (status, out) = send(&app, req("POST", "/v1/finance/settle", Some(body))).await;
+        assert_eq!(status, StatusCode::OK, "{out}");
+        assert_eq!(out["invoice"]["total"], "2500.00");
+        assert_eq!(out["invoice"]["currency_code"], "USD");
+        assert_eq!(out["invoice"]["withholding"], json!([]));
+        assert!(out["invoice"]["notes"][0]
+            .as_str()
+            .unwrap()
+            .contains("never liable"));
+        assert_eq!(out["receipt"]["operation"], "settle");
+
+        let body = json!({"lot": lot_value(), "sale": sale, "method": "web"});
+        let (status, out) = send(&app, req("POST", "/v1/finance/payments", Some(body))).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{out}");
+        assert_eq!(out["blockedBy"], "no-payment-gateway");
+        let (status, out) = send(&app, req("GET", "/v1/finance/payments", None)).await;
+        assert_eq!(status, StatusCode::OK, "{out}");
+        assert_eq!(out["chain"]["intact"], true);
+        let _ = std::fs::remove_dir_all(ledger.parent().unwrap());
     }
 
     /// ⚠️ Runs the real tool, so only when `OLDUVAI_FINANCE_TEST_CMD` names it, e.g.

@@ -631,6 +631,30 @@ pub fn check_cycle_with(cycle: &Cycle, ancestry: &Ancestry) -> Coherence {
     }
 }
 
+/// The consignment loop of a record: the quantity standing as dispatched against the quantity
+/// standing as delivered.
+///
+/// ⭐ What left and what arrived are one quantity seen twice, so the loop should close up to
+/// the floor of the two readings. It is built only from steps that stand (a corrected step is
+/// replaced by its correction) and only when both carry a quantity in the same unit: tonnes
+/// and bags have no conversion between them that is not a guess, so a record that dispatched
+/// in one and delivered in the other has no loop here rather than a wrong one.
+pub fn consignment(record: &Record) -> Option<Cycle> {
+    let sent = record.latest(Activity::Dispatched)?;
+    let came = record.latest(Activity::Delivered)?;
+    let (q_sent, q_came) = (sent.quantity.clone()?, came.quantity.clone()?);
+    if q_sent.unit != q_came.unit {
+        return None;
+    }
+    Some(Cycle::new(
+        "consignment: dispatched against delivered",
+        vec![
+            Leg::new(format!("dispatched (step {})", sent.tick), q_sent),
+            Leg::new(format!("delivered (step {})", came.tick), q_came),
+        ],
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1001,5 +1025,53 @@ mod tests {
             r#"{"tick":0,"activity":"harvested","outcome":"commit","phase":"commitment","source":"weighbridge"}"#
         );
         assert_eq!(serde_json::from_str::<Step>(&json).unwrap(), s);
+    }
+
+    #[test]
+    fn the_consignment_loop_reads_the_standing_dispatch_and_delivery() {
+        let mut r = Record::new();
+        assert!(consignment(&r).is_none());
+        r.append(
+            Step::declared(Activity::Dispatched, Outcome::Commit, Phase::Commitment)
+                .with_quantity(Field::asserted(20.0, Unit::Tonnes)),
+        )
+        .unwrap();
+        r.append(
+            Step::declared(Activity::Delivered, Outcome::Commit, Phase::Commitment)
+                .with_quantity(Field::asserted(10.0, Unit::Tonnes)),
+        )
+        .unwrap();
+        let c = check_cycle(&consignment(&r).unwrap());
+        // β is 20% of each unstated leg, 6 t; the 10 t gap is beyond it.
+        assert_eq!(c.discrepancy, 10.0);
+        // Both legs are the participant's word: one source, so contested, never incoherent.
+        assert_eq!(c.closure, Closure::Contested);
+
+        // A correction replaces the delivery it corrects, and the loop closes under the floor.
+        r.append(
+            Step::declared(Activity::Delivered, Outcome::Commit, Phase::Commitment)
+                .with_quantity(Field::asserted(19.5, Unit::Tonnes))
+                .correcting(1),
+        )
+        .unwrap();
+        let cycle = consignment(&r).unwrap();
+        assert_eq!(cycle.legs[1].name, "delivered (step 2)");
+        assert_eq!(check_cycle(&cycle).closure, Closure::SubFloor);
+    }
+
+    #[test]
+    fn tonnes_and_bags_make_no_consignment_loop() {
+        let mut r = Record::new();
+        r.append(
+            Step::declared(Activity::Dispatched, Outcome::Commit, Phase::Commitment)
+                .with_quantity(Field::asserted(20.0, Unit::Tonnes)),
+        )
+        .unwrap();
+        r.append(
+            Step::declared(Activity::Delivered, Outcome::Commit, Phase::Commitment)
+                .with_quantity(Field::asserted(400.0, Unit::Bags)),
+        )
+        .unwrap();
+        assert!(consignment(&r).is_none());
     }
 }

@@ -101,6 +101,11 @@ cost statements, a levy, and the declared region of a step by a margin of indepe
 sources. Each answer comes with a receipt that can be recomputed. None of it reads a
 coordinate function; see [`notes/46-finance-bundle.md`](notes/46-finance-bundle.md).
 
+The same tool settles a sale and collects it through Paynow: it computes the invoice, withholds
+the seller's levy, checks the gateway's signed callback and keeps a chained payment ledger. All
+of it is on one page, `/dashboard/finance`, beside a foreman record that survives a restart; see
+[`notes/47-finance-workbench-and-payments.md`](notes/47-finance-workbench-and-payments.md).
+
 ## Where AI is, and is not
 
 Nothing in `olduvai-core` calls a model, and nothing in it should. A model's output enters
