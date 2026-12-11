@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { readGraphs, allStatements } from "@/lib/witness/adapters/index.js";
+import { clearShelf, dropFromShelf, readShelf } from "@/lib/witness/handoff.js";
 import { validate } from "@/lib/witness/validate.js";
 
 /**
@@ -18,6 +19,13 @@ import { validate } from "@/lib/witness/validate.js";
  * Same stance as `lib/gdc/engine.js`: the files are read with `File.text()` in this tab, and no
  * route under `pages/api` sees them. A report of a video of someone's holding carries where that
  * holding is; a track carries where a consignment went. None of it is the exchange's to keep.
+ *
+ * # Reports handed over from another page
+ *
+ * Tracks, Crop weather and Finance → Places can hand their own report over
+ * (`lib/witness/handoff.js`). It waits in this tab's `sessionStorage`, is read here once the
+ * page has mounted, and is listed with the page it came from and a control that forgets it. A
+ * handed-over file is read by the same adapters as a dropped one and counts for no more.
  *
  * # ⚠️ The window is UTC, said on the form
  *
@@ -121,6 +129,12 @@ function Field({ label, children, hint }) {
 const input =
   "w-full rounded-lg border border-border bg-dark px-3 py-1.5 text-sm text-light placeholder:text-muted/40 focus:border-primary/60 focus:outline-none";
 
+/** The page a graph's files were handed over from, or `null` when they were dropped or pasted. */
+function handedFrom(graphName, files) {
+  const parts = graphName.split(" + ");
+  return files.find((f) => f.from && parts.includes(f.name))?.from ?? null;
+}
+
 export default function WitnessBoard() {
   const [files, setFiles] = useState([]);
   const [pasteName, setPasteName] = useState("");
@@ -147,6 +161,29 @@ export default function WitnessBoard() {
   const addFiles = useCallback(async (list) => {
     const read = await Promise.all([...list].map(async (f) => ({ name: f.name, text: await f.text() })));
     setFiles((old) => [...old.filter((o) => !read.some((r) => r.name === o.name)), ...read]);
+  }, []);
+
+  // ⭐ What other pages handed over, read after mount: `sessionStorage` does not exist during
+  // the server render, and reading it in the initial state would make the first client render
+  // differ from the server's. A file dropped here under the same name is the newer one and
+  // stays.
+  const [unreadable, setUnreadable] = useState(0);
+  useEffect(() => {
+    const shelf = readShelf(window.sessionStorage);
+    setUnreadable(shelf.dropped);
+    if (shelf.files.length === 0) return;
+    setFiles((old) => [...shelf.files.filter((h) => !old.some((o) => o.name === h.name)), ...old]);
+  }, []);
+
+  const handed = files.filter((f) => f.from);
+  const removeFiles = useCallback((names) => {
+    dropFromShelf(window.sessionStorage, names);
+    setFiles((old) => old.filter((o) => !names.includes(o.name)));
+  }, []);
+  const forgetHanded = useCallback(() => {
+    clearShelf(window.sessionStorage);
+    setUnreadable(0);
+    setFiles((old) => old.filter((o) => !o.from));
   }, []);
 
   const onDrop = useCallback(
@@ -201,6 +238,34 @@ export default function WitnessBoard() {
           />
         </div>
 
+        {(handed.length > 0 || unreadable > 0) && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface/30 px-4 py-2.5">
+            <p className="text-[12px] leading-relaxed text-muted">
+              {handed.length > 0 && (
+                <>
+                  Handed over in this tab: {handed.length} file{handed.length === 1 ? "" : "s"} from{" "}
+                  {[...new Set(handed.map((f) => f.from))].join(", ")}. Kept in this tab only, until it closes or you
+                  forget them.
+                </>
+              )}
+              {unreadable > 0 && (
+                <span className="text-[#c9952a]">
+                  {" "}
+                  {unreadable} thing{unreadable === 1 ? "" : "s"} left for this page could not be read as a report and{" "}
+                  {unreadable === 1 ? "is" : "are"} not shown.
+                </span>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={forgetHanded}
+              className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-[12px] text-light transition-colors hover:bg-surfaceHover"
+            >
+              Forget them
+            </button>
+          </div>
+        )}
+
         <Fold title="Or paste one">
           <div className="space-y-2">
             <input className={input} placeholder="name, e.g. clip.kage.json" value={pasteName} onChange={(e) => setPasteName(e.target.value)} />
@@ -231,7 +296,12 @@ export default function WitnessBoard() {
             {graphs.map((g) => (
               <li key={g.name} className="px-4 py-3 text-sm">
                 <div className="flex items-baseline justify-between gap-4">
-                  <span className="text-light/90">{g.name}</span>
+                  <span className="text-light/90">
+                    {g.name}
+                    {handedFrom(g.name, files) && (
+                      <span className="ml-2 text-[11px] text-muted/60">handed over from {handedFrom(g.name, files)}</span>
+                    )}
+                  </span>
                   <span className="shrink-0 text-[12px] text-muted/70">
                     {g.error ? "not read" : `${g.kind} · ${g.holder?.engine ?? ""} · ${g.statements.length} statement(s)`}
                   </span>
@@ -249,7 +319,7 @@ export default function WitnessBoard() {
                 )}
                 <button
                   type="button"
-                  onClick={() => setFiles((old) => old.filter((o) => !g.name.split(" + ").includes(o.name)))}
+                  onClick={() => removeFiles(g.name.split(" + "))}
                   className="mt-1 text-[11px] text-muted/60 hover:text-light"
                 >
                   Remove

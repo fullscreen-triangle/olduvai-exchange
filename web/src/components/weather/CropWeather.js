@@ -10,6 +10,7 @@ import { distanceM } from "@/lib/silk/geodesy";
 
 import ProfileEditor, { INPUT, BUTTON } from "./ProfileEditor";
 import ReportSummary from "./ReportSummary";
+import useToWitness from "@/components/witness/useToWitness";
 import ProjectionColumns from "./ProjectionColumns";
 
 /**
@@ -224,6 +225,7 @@ export default function CropWeather() {
                   text={() => JSON.stringify(report, null, 2)}
                 />
               </div>
+              <ReportToWitness name={`${profile.id}.report.json`} report={report} />
             </div>
           )}
         </Section>
@@ -292,6 +294,27 @@ function LoadProfile({ onLoad }) {
       />
       {error && <span className="ml-2 text-[#d0604a]">{error}</span>}
     </label>
+  );
+}
+
+/**
+ * Hand the report to the Witness page, where a claim is checked against it beside whatever a
+ * track, a recording or a place decision says.
+ *
+ * ⚠️ There the whole report is one source however many hours it covers: its statements all rest
+ * on one model run, and the Witness page groups them by that run.
+ */
+function ReportToWitness({ name, report }) {
+  const { send, note } = useToWitness("Crop weather");
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" className={BUTTON} onClick={() => send([{ name, json: report }])}>
+        Check a claim against this report
+      </button>
+      <p className="text-[12px] leading-relaxed text-muted/60">
+        {note ?? "Hands the report to the Witness page inside this tab. It counts there as one source: one model run."}
+      </p>
+    </div>
   );
 }
 

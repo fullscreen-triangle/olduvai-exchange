@@ -216,6 +216,55 @@ export function placeRequest(form) {
 }
 
 /**
+ * A place decision as the K1 request and answer the tool was given and gave.
+ *
+ * `sent` is what [`placeRequest`] built and the server relayed, `answers` what came back. The
+ * server writes this request itself before it runs the tool (`finance.rs:tool_request`); this is
+ * the same object rebuilt in the tab, so that a decision can be handed to the Witness page
+ * (`lib/witness/handoff.js`) and read there by the adapter that reads a dropped K1 pair.
+ *
+ * ⚠️ Without `files`. The server's request lists the tables the tool read with their SHA-256,
+ * and the tab never sees those bytes. The receipt holds them. The Witness adapter reads the
+ * claim, the evidence and its sensors, and none of the three is in a table.
+ *
+ * ⚠️ `null` for any other tool, and for a decision whose request was not kept: a pair is not
+ * made up from an answer alone, because an answer names its records and not their questions.
+ */
+export function placeK1(tool, sent, answers) {
+  if (tool !== "jurisdiction" && tool !== "window") return null;
+  if (!Array.isArray(sent?.records) || sent.records.length === 0 || !Array.isArray(answers)) return null;
+  return {
+    request: {
+      tool,
+      takes: ["claim", "evidence"],
+      gives: [tool === "window" ? "window_held" : "jurisdiction"],
+      records: sent.records.map((r) => ({ record: r.record, inputs: { claim: r.claim, evidence: r.evidence } })),
+    },
+    answer: { answers },
+  };
+}
+
+/**
+ * The decisions of the Places view as the files the Witness page reads (`lib/witness/handoff.js`): for each tool that was asked,
+ * its K1 request and answer.
+ *
+ * ⚠️ A tool that was not asked contributes nothing, and an answer whose request was not kept is
+ * left out with it (`placeK1`), because the Witness adapters refuse an answer without its
+ * question.
+ */
+export function placeGraphs(places, asked) {
+  return ["jurisdiction", "window"].flatMap((tool) => {
+    const pair = placeK1(tool, asked?.[tool], places?.[tool]?.answers);
+    return pair
+      ? [
+          { name: `places.${tool}.request.json`, json: pair.request },
+          { name: `places.${tool}.answer.json`, json: pair.answer },
+        ]
+      : [];
+  });
+}
+
+/**
  * A starting lot: inputs bought from a dealer, a season on one holding, a haulier's delivery.
  *
  * ⚠️ **Every number in it is a placeholder for the participant to replace**, and the form

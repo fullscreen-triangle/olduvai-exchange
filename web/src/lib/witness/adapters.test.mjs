@@ -12,7 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { readGraphs } from "./adapters/index.js";
+import { readGraphs, requestFor } from "./adapters/index.js";
 import { readKage } from "./adapters/kage.js";
 import { readTsuchi } from "./adapters/tsuchi.js";
 import { readGdc } from "./adapters/gdc.js";
@@ -151,6 +151,44 @@ test("finance: jurisdiction decisions are area statements at the claimed disc", 
   assert.equal(decided.length, 2);
   assert.ok(decided.every((s) => s.band.area === "https://example.org/market/region/south"));
   assert.equal(g.statements.filter((s) => s.status === "refused").length, 3);
+});
+
+test("finance: a window answer is read by the window request, whichever was dropped first", () => {
+  // ⚠️ `jurisdiction` and `window` are asked about the same records, so both requests name
+  // every record of either answer. Paired on records alone, the window answer went to the
+  // jurisdiction request when that was dropped first, and a refuted window was read as a
+  // region decision with no region.
+  const jReq = json("finance-jurisdiction.request.json");
+  const wReq = { ...jReq, tool: "window", gives: ["window_held"] };
+  const workshop = "https://example.org/market/activity/workshop";
+  const wAns = { answers: [{ record: workshop, values: { window_held: false } }] };
+  const graphs = readGraphs([
+    { name: "j.request.json", json: jReq },
+    { name: "w.request.json", json: wReq },
+    { name: "w.answer.json", json: wAns },
+    file("finance-jurisdiction.answer.json"),
+  ]);
+  assert.deepEqual(
+    graphs.map((g) => g.name),
+    ["w.request.json + w.answer.json", "j.request.json + finance-jurisdiction.answer.json"]
+  );
+  const [w, j] = graphs;
+  assert.equal(w.error, null);
+  assert.deepEqual(w.statements.map((s) => [s.facet, s.status, s.band?.excludes]), [["time", "refuted", true]]);
+  assert.equal(j.statements.filter((s) => s.facet === "area" && s.band).length, 2);
+});
+
+test("an answer of refusals only fills no slot, so it takes the first request that names its record", () => {
+  // Nothing tells the two requests apart here, and either way a refusal carries no band.
+  const jReq = json("finance-jurisdiction.request.json");
+  const wReq = { ...jReq, tool: "window", gives: ["window_held"] };
+  const refused = { answers: [{ record: jReq.records[0].record, refused: "absent: evidence; needs a shadow bearing" }] };
+  const reqs = [{ name: "j", json: jReq }, { name: "w", json: wReq }];
+  assert.equal(requestFor(refused, reqs).name, "j");
+  assert.equal(requestFor(refused, reqs, new Set([reqs[0]])).name, "w");
+  assert.equal(requestFor({ answers: [{ record: "urn:nobody", values: { jurisdiction: "x" } }] }, reqs), null);
+  const [g] = readGraphs([{ name: "w.request.json", json: wReq }, { name: "r.answer.json", json: refused }]);
+  assert.ok(g.statements.every((s) => s.band === null));
 });
 
 test("a crop-weather report: one model run, one sensor for every hour", () => {

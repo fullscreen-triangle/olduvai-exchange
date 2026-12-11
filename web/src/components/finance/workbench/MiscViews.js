@@ -8,7 +8,8 @@
  */
 import { useEffect, useState } from "react";
 
-import { fixToEvidence, parseRefusal, regionLabel } from "@/lib/finance/shape";
+import useToWitness from "@/components/witness/useToWitness";
+import { fixToEvidence, parseRefusal, placeGraphs, regionLabel } from "@/lib/finance/shape";
 
 import { Button, JsonView, Note, RowGrid, Select, Status, Tabs, TextView, call, cx } from "./kit";
 
@@ -109,6 +110,8 @@ export function PlaceSource({ fin, selection, select }) {
 
 export function PlaceAnswers({ fin }) {
   const regions = (fin.setup?.regions ?? []).map((g) => ({ iri: g.iri, label: g.label }));
+  const { send, note } = useToWitness("Finance · Places");
+  const graphs = placeGraphs(fin.places, fin.placeAsked);
   return (
     <>
       <Tabs label="B · decisions" active="d" onPick={() => {}} tabs={[{ id: "d", label: "jurisdiction · window" }]} />
@@ -119,7 +122,13 @@ export function PlaceAnswers({ fin }) {
         <Button tone="secondary" onClick={() => fin.checkPlaces("window")} disabled={!!fin.busy}>
           Check the window
         </Button>
+        {/* ⭐ The decisions as the tool's own request and answer, read on the Witness page beside
+            what a track, a forecast or a recording says about the same place and time. */}
+        <Button tone="secondary" onClick={() => send(graphs)} disabled={graphs.length === 0} title="Hands these decisions to the Witness page inside this tab">
+          Check a claim against these
+        </Button>
       </div>
+      {note && <Note tone="bad">{note}</Note>}
       <div className={cx("paneBody")}>
         {["jurisdiction", "window"].map((tool) =>
           fin.places[tool] ? (

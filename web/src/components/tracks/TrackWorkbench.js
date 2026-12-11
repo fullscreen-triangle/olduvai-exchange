@@ -11,6 +11,7 @@ import { bytes, duration, iso } from "@/lib/gdc/format";
 import { summarise } from "@/lib/silk/track";
 import { MAX_HANDED_POINTS, handTrack } from "@/lib/script/handoff";
 import { useRouter } from "next/router";
+import useToWitness from "@/components/witness/useToWitness";
 import TrackSummary from "@/components/tracks/TrackSummary";
 import TrackNodes from "@/components/tracks/TrackNodes";
 import TrackTrajectory from "@/components/tracks/TrackTrajectory";
@@ -335,6 +336,7 @@ export default function TrackWorkbench() {
               <Section title="Take it with you">
                 <Exports json={analysis.json} sessionId={session.id} onError={setStatus} />
                 <ToSandbox session={session} />
+                <ToWitness json={analysis.json} sessionId={session.id} />
               </Section>
             </div>
           )}
@@ -407,6 +409,44 @@ function Exports({ json, sessionId, onError }) {
       <p className="mt-2 text-[12px] leading-relaxed text-muted/60">
         Each is computed from the container in this tab. ⚠️ All four contain the recorded
         coordinates.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Hand the container to the Witness page, where a claim about a place or a time is checked
+ * against it beside what other extensions wrote.
+ *
+ * ⭐ What is handed is `container.json` as the engine produced it, the same bytes the Download
+ * button writes. The Witness page reads it with the adapter that reads a dropped container, so
+ * an admitted geopoint is a place statement keyed by the sensors that corroborated it and a
+ * held one is carried, exactly as if the file had been saved and dropped.
+ *
+ * ⚠️ It holds the recorded coordinates. It goes into this tab's `sessionStorage` and nowhere
+ * else, and the Witness page has a control that forgets it.
+ */
+function ToWitness({ json, sessionId }) {
+  const { send, note, setNote } = useToWitness("Tracks");
+  const hand = async () => {
+    try {
+      const file = (await exportsFor(json, sessionId)).container;
+      send([{ name: file.name, text: file.text() }]);
+    } catch (err) {
+      setNote(`Not handed to Witness: ${String(err?.message ?? err)}.`);
+    }
+  };
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        onClick={hand}
+        className="rounded-lg border border-border px-3 py-1.5 text-[12px] text-light transition-colors hover:bg-surfaceHover"
+      >
+        Check a claim against this recording
+      </button>
+      <p className="text-[12px] leading-relaxed text-muted/60">
+        {note ?? "Hands container.json to the Witness page, inside this tab."}
       </p>
     </div>
   );

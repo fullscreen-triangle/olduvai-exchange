@@ -11,6 +11,13 @@
  * ⚠️ K1 answers are held back until every file is parsed, then paired with the request whose
  * records they answer. An answer with no request is refused (see `gdw.js` for why), and a
  * request with no answer is listed as waiting for one — a question is not a finding.
+ *
+ * ⚠️ Records alone do not pick the request. The finance lane asks `jurisdiction` and `window`
+ * about the **same** records, so both requests name every record a `window` answer carries, and
+ * pairing on records alone gave the answer to whichever request was dropped first: a refuted
+ * window read as a region decision. A request says which slots its tool `gives` and an answer's
+ * `values` are those slots, so the request whose `gives` holds every slot the answer filled is
+ * the one it answers ([`requestFor`]).
  */
 
 import { ShapeError } from "../statements.js";
@@ -29,6 +36,23 @@ function readSingle(json, name) {
   if (isGdcContainer(json) || isGdcSubmission(json)) return readGdc(json, name);
   if (isGdwReport(json)) return readGdwReport(json, name);
   throw new ShapeError(`${name}: not a shape any adapter reads; expected ${EXPECTED}`);
+}
+
+/**
+ * The request an answer answers, among those not yet paired.
+ *
+ * A candidate names at least one of the answer's records. Among candidates, one whose `gives`
+ * holds every slot the answer filled is taken first. ⚠️ An answer made only of refusals filled
+ * no slot, so nothing tells two candidates apart and it takes the first, in the order the
+ * files were given; whichever it takes, a refusal is carried as a sentence with no band and
+ * decides nothing. A request that declares no `gives` is a candidate of the second kind.
+ */
+export function requestFor(answer, requests, used = new Set()) {
+  const ids = new Set(answer.answers.map((x) => x.record));
+  const slots = new Set(answer.answers.flatMap((x) => Object.keys(x.values ?? {})));
+  const candidates = requests.filter((r) => !used.has(r) && r.json.records.some((rec) => ids.has(rec.record)));
+  const fits = (r) => Array.isArray(r.json.gives) && [...slots].every((s) => r.json.gives.includes(s));
+  return (slots.size > 0 ? candidates.find(fits) : null) ?? candidates[0] ?? null;
 }
 
 /**
@@ -70,8 +94,7 @@ export function readGraphs(files) {
 
   const used = new Set();
   for (const a of answers) {
-    const ids = new Set(a.json.answers.map((x) => x.record));
-    const req = requests.find((r) => !used.has(r) && r.json.records.some((rec) => ids.has(rec.record)));
+    const req = requestFor(a.json, requests, used);
     if (!req) {
       graphs.push({
         name: a.name,

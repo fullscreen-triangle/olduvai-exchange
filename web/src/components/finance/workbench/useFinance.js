@@ -33,6 +33,9 @@ export default function useFinance() {
   const [answer, setAnswer] = useState(null);
   const [invoice, setInvoice] = useState(null);
   const [places, setPlaces] = useState({});
+  // What each place tool was last asked, kept beside its answer and not inside it: column C
+  // shows the answer as the tool gave it, and a request folded into it would no longer be that.
+  const [placeAsked, setPlaceAsked] = useState({});
   const [payments, setPayments] = useState(null);
   const [receipts, setReceipts] = useState([]);
   const [checks, setChecks] = useState({});
@@ -191,6 +194,7 @@ export default function useFinance() {
       const r = await call(tool, request);
       if (r.ok) {
         setPlaces((p) => ({ ...p, [tool]: r.data }));
+        setPlaceAsked((p) => ({ ...p, [tool]: request }));
         loadReceipts();
       } else fail(r.failure);
     });
@@ -233,6 +237,7 @@ export default function useFinance() {
     rows,
     invoice,
     places,
+    placeAsked,
     payments,
     receipts,
     checks,
