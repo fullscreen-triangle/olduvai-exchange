@@ -346,7 +346,7 @@ export async function plan({ query, understanding, base, position }) {
     // itself. It is planned on every open question rather than behind a vocabulary of
     // "exchange words", because the source answers that question itself: spraypaint's coverage
     // verdict declines when the notes do not hold the question's words, and a declined
-    // reading is a stated absence, not a passage about something else (notes/48 §4).
+    // reading is a stated absence, not a passage about something else (notes/50 §4).
     fallback.push({ source: "documents", params: { query: asWords } });
 
     // ⭐ One probe of one scholarly index: what research says about the subject. Keyless, and

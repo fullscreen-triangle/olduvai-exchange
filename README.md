@@ -108,7 +108,7 @@ searches three things:
 - the dashboard's pages.
 
 Each search says whether it covered the question. The fourth scope, participants, is shown as
-gated. See [`notes/48-search.md`](notes/48-search.md).
+gated. See [`notes/50-search.md`](notes/50-search.md).
 
 ## Where AI is, and is not
 

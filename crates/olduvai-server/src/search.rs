@@ -1,7 +1,7 @@
 //! Search: the exchange's own words, and the published literature.
 //!
 //! Two engines, one per question, because the questions are different and so are their
-//! hazards (notes/48-search.md):
+//! hazards (notes/50-search.md):
 //!
 //! | Scope | Engine | Answers |
 //! |---|---|---|

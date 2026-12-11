@@ -573,7 +573,7 @@ export const GATES = {
     title: "The literature search is not installed",
     detail:
       "Papers are found by folly, which olduvai-server runs for each search. The server could not start it. Installing folly on the server, or pointing OLDUVAI_FOLLY_CMD at it, is all this waits on; the exchange's own notes can still be searched.",
-    reference: "crates/olduvai-server/src/search.rs, notes/48-search.md",
+    reference: "crates/olduvai-server/src/search.rs, notes/50-search.md",
   },
   "no-exchange-corpus": {
     title: "The exchange's notes are not indexed",

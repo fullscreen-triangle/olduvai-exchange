@@ -807,7 +807,7 @@ export const SOURCES = {
    * It is spraypaint, compiled into olduvai-server, over a *copied* list of files — the notes,
    * the README and the crates' module docs — never over the repository. notes/43 §4 refused
    * spraypaint for this endpoint because it indexed `.claude/settings.local.json`; copying an
-   * explicit list into a directory of its own is what removes that (notes/48 §2).
+   * explicit list into a directory of its own is what removes that (notes/50 §2).
    *
    * ⚠️ A declined coverage verdict is returned as a declined reading. The notes not using the
    * question's words is a fact about the notes, and three passages that happen to share one
