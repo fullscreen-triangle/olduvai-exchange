@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Note, Panel } from "@/components/finance/ui";
 import { Coverage, Failure, Highlight, searchCall } from "@/components/search/shared";
-import { byDocument, latestStage } from "@/lib/search/folly";
+import SpectacularView from "@/components/spectacular/SpectacularView";
+import { pollDelay, byDocument, latestStage } from "@/lib/search/folly";
+import { missing, paperColumns, paperRows, papersSpec } from "@/lib/search/papers";
 
 /**
  * Search the published literature with folly.
@@ -15,12 +17,24 @@ import { byDocument, latestStage } from "@/lib/search/folly";
  * ⭐ A phrase folly learned is a button. Choosing one adds a stage probing with it, so a
  * participant can follow the field's own vocabulary rather than guessing it.
  *
- * A run takes a minute or more per stage, so it is started and then read every few seconds.
- * It is kept for the participant who started it and listed below the form.
+ * # ⭐ How long a run takes is the participant's choice, and the quick one is the default
+ *
+ * A run reading **abstracts** asks the six indexes and ranks what they return: measured, the
+ * first stage in about a second and two stages in ten. A run reading **full texts** also
+ * fetches the open papers, which is where a methods section is, and takes tens of seconds a
+ * stage (`crates/olduvai-server/src/search.rs`, `Depth`). The page says what each reads and
+ * what it costs beside the choice, and never picks the slow one for anybody.
+ *
+ * A run is started and then read while it runs: quickly at first, because the first stage of
+ * an abstracts run lands within a couple of seconds, then less often. It is kept for the
+ * participant who started it and listed below the form.
  */
 
-const POLL_MS = 3000;
 const STAGE_CHOICES = [1, 2, 3];
+const DEPTHS = [
+  { id: "abstracts", label: "Abstracts", hint: "seconds" },
+  { id: "full", label: "Full texts", hint: "up to a minute a stage" },
+];
 
 /** Why a stage exists, in words; folly's own `seed` stage needs none. */
 const INTENT = { frontier: "learned phrases", user: "your phrase" };
@@ -35,6 +49,7 @@ const STATE_LABEL = {
 export default function LiteratureSearch({ query, run, autoStart, onRun, onQuery }) {
   const [text, setText] = useState(query ?? "");
   const [stages, setStages] = useState(2);
+  const [depth, setDepth] = useState("abstracts");
   const [starting, setStarting] = useState(false);
   const [failure, setFailure] = useState(null);
   const [current, setCurrent] = useState(null);
@@ -63,14 +78,14 @@ export default function LiteratureSearch({ query, run, autoStart, onRun, onQuery
       if (!words) return;
       setStarting(true);
       setFailure(null);
-      const r = await searchCall("literature", { method: "POST", body: { query: words, stages } });
+      const r = await searchCall("literature", { method: "POST", body: { query: words, stages, depth } });
       setStarting(false);
       if (!r.ok) return setFailure(r.failure);
       onQuery?.(words);
       onRun?.(r.data.run);
       loadRuns();
     },
-    [stages, onRun, onQuery, loadRuns]
+    [stages, depth, onRun, onQuery, loadRuns]
   );
 
   // From the palette: start once, then the URL carries the run instead.
@@ -89,6 +104,7 @@ export default function LiteratureSearch({ query, run, autoStart, onRun, onQuery
     }
     let live = true;
     let timer = null;
+    const began = Date.now();
     const read = async () => {
       const r = await searchCall(`literature/${run}`);
       if (!live) return;
@@ -97,7 +113,7 @@ export default function LiteratureSearch({ query, run, autoStart, onRun, onQuery
         return;
       }
       setCurrent(r.data);
-      if (r.data.state === "running") timer = setTimeout(read, POLL_MS);
+      if (r.data.state === "running") timer = setTimeout(read, pollDelay(Date.now() - began));
       else loadRuns();
     };
     read();
@@ -151,8 +167,27 @@ export default function LiteratureSearch({ query, run, autoStart, onRun, onQuery
               {n}
             </button>
           ))}
-          <span className="text-muted/60">about a minute each</span>
+          <span className="mx-1 text-border">|</span>
+          <span>Read</span>
+          {DEPTHS.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => setDepth(d.id)}
+              aria-pressed={depth === d.id}
+              className={`rounded-md border px-2 py-0.5 ${
+                depth === d.id ? "border-primary/60 bg-primary/15 text-light" : "border-border hover:text-light"
+              }`}
+            >
+              {d.label} <span className="text-muted/60">· {d.hint}</span>
+            </button>
+          ))}
         </div>
+        <p className="text-[12px] leading-relaxed text-muted/70">
+          {depth === "abstracts"
+            ? "Reads each paper's title, abstract and keywords. Quick, and enough to find the papers and the field's words for your question."
+            : "Also fetches the papers that are open to read, so a passage can come from a paper's body. Slower: the indexes are asked politely, one request a second to each."}
+        </p>
       </form>
 
       <Note>
@@ -211,7 +246,10 @@ function Run({ run, onBranch }) {
       {run.detail && <Failure failure={{ detail: run.detail }} />}
 
       {!session && running && (
-        <p className="text-sm text-muted">Probing the indexes for the first stage. This takes about a minute.</p>
+        <p className="text-sm text-muted">
+          Asking the indexes for the first stage.{" "}
+          {run.depth === "full" ? "Reading full texts takes up to a minute." : "This takes a few seconds."}
+        </p>
       )}
 
       {stages.length > 0 && (
@@ -254,17 +292,73 @@ function Run({ run, onBranch }) {
   );
 }
 
+/**
+ * The stage's papers as linked charts: year against times cited, the years, which are open to
+ * read, and which index returned each (`lib/search/papers.js`).
+ *
+ * ⭐ Brushing any view narrows the others and the list of papers below to the same papers. The
+ * list is still in the stage's own order: the chart chooses which papers are shown, never which
+ * comes first.
+ *
+ * ⚠️ Drawn only when asked for. The chart runtime is a download of its own, and a reader who
+ * wants the first paper should not wait for it.
+ */
+function PapersChart({ rows, onKeys }) {
+  const cols = useMemo(() => paperColumns(rows), [rows]);
+  const build = useCallback((grid) => papersSpec(rows, { columns: grid }), [rows]);
+  const noYear = missing(rows, "year");
+  const noCount = missing(rows, "citations");
+  return (
+    <div className="rounded-xl border border-border bg-surface/40 p-4">
+      <SpectacularView spec={build} columns={cols} onKeys={onKeys} minHeight={300} />
+      <p className="mt-3 text-[12px] leading-relaxed text-muted/70">
+        Drag across a chart, or choose a bar, to keep only those papers here and in the list. Times cited is each
+        index&apos;s own count: a measure of attention, not of being right.
+        {(noYear > 0 || noCount > 0) &&
+          ` ${noYear} of ${rows.length} papers have no year and ${noCount} no citation count; they are left out of those charts and kept in the list.`}
+      </p>
+    </div>
+  );
+}
+
 function Stage({ stage, documents, running, onBranch }) {
   const terms = (stage.coverage?.terms ?? []).map((t) => t.term);
+  const rows = useMemo(() => paperRows(stage, documents), [stage, documents]);
+  const [charted, setCharted] = useState(false);
+  const [keys, setKeys] = useState(null);
+  const groups = byDocument(stage.results);
+  const shown = charted && keys ? groups.filter((g) => keys.has(String(g.document))) : groups;
   return (
     <div className="space-y-4">
       <Coverage coverage={stage.coverage} corpusName="The papers read so far" />
+
+      {rows.length >= 3 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            aria-pressed={charted}
+            onClick={() => {
+              setCharted((c) => !c);
+              setKeys(null);
+            }}
+            className="rounded-lg border border-border px-3 py-1.5 text-[12px] text-light transition-colors hover:bg-surfaceHover"
+          >
+            {charted ? "Hide the chart" : "Chart these papers"}
+          </button>
+          <span className="text-[12px] text-muted/70">
+            {charted && keys
+              ? `${shown.length} of ${groups.length} papers selected`
+              : `${groups.length} papers: by year, times cited, open access and index`}
+          </span>
+        </div>
+      )}
+      {charted && <PapersChart rows={rows} onKeys={setKeys} />}
 
       {stage.results.length === 0 ? (
         <p className="text-sm text-muted">This stage ranked no passages.</p>
       ) : (
         <ol className="space-y-3">
-          {byDocument(stage.results).map((g) => (
+          {shown.map((g) => (
             <Paper key={g.document} passages={g.passages} doc={documents[g.document]} terms={terms} />
           ))}
         </ol>

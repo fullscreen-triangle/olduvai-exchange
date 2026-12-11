@@ -9,7 +9,21 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { searchPages, words } from "./pages.js";
-import { byDocument, latestStage, shapeSession, PASSAGE_CHARS } from "./folly.js";
+import { byDocument, latestStage, pollDelay, shapeSession, PASSAGE_CHARS } from "./folly.js";
+
+test("a running search is read quickly at first, then less often, and never faster than its floor", () => {
+  // The first stage of an abstracts run lands within a second or two, so the first reads are
+  // close together; a run still going after half a minute is a full-text run, read less often.
+  assert.equal(pollDelay(0), 600);
+  assert.equal(pollDelay(5999), 600);
+  assert.equal(pollDelay(6000), 1500);
+  assert.equal(pollDelay(29999), 1500);
+  assert.equal(pollDelay(30000), 3000);
+  assert.equal(pollDelay(10 * 60 * 1000), 3000);
+  // A clock that went backwards, or no reading at all, still waits.
+  assert.equal(pollDelay(-5), 600);
+  assert.equal(pollDelay(NaN), 3000);
+});
 
 const ENTRIES = [
   { href: "/dashboard/weather", label: "Weather", blurb: "Forecast bands around your position." },

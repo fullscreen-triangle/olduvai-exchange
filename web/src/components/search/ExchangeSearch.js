@@ -12,7 +12,10 @@ import { Coverage, Failure, Highlight, searchCall } from "@/components/search/sh
  * declined search is never read as an answer.
  */
 
-const PREVIEW_DELAY_MS = 350;
+// ⚠️ Authored: how long typing must pause before a preview is asked for. A preview is cheap
+// now (the server remembers one, and builds its corpus at start), so the pause only has to
+// outlast the gap between two keystrokes of someone still typing.
+const PREVIEW_DELAY_MS = 220;
 const MIN_PREVIEW_CHARS = 3;
 
 /** `41-spraypaint` → `41 · spraypaint`; the crates' scenes say what they are. */

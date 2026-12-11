@@ -120,6 +120,21 @@ export function shapeSession(session) {
   };
 }
 
+/**
+ * How long to wait before reading a running run again, given how long this page has been
+ * reading it, in milliseconds.
+ *
+ * ⚠️ Authored. The first stage of an abstracts run lands within a second or two (measured:
+ * 1.2 s), so the first reads are 600 ms apart. A run still going after six seconds is read
+ * every 1.5 s, and one still going after thirty is a full-text run and is read every 3 s.
+ * Each read is one small request to this application's own server, never to an index.
+ */
+export function pollDelay(elapsedMs) {
+  if (elapsedMs < 6000) return 600;
+  if (elapsedMs < 30000) return 1500;
+  return 3000;
+}
+
 /** The stage a reader should see first: the newest one that finished, or the newest. */
 export function latestStage(shaped) {
   const stages = shaped?.stages ?? [];

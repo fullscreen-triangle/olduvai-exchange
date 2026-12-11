@@ -59,6 +59,11 @@ async fn health() -> Json<serde_json::Value> {
 
 /// The router, built separately from `main` so the tests can drive it without a socket.
 pub fn app(state: routes::AppState) -> Router {
+    app_with(state, search::SearchState::from_env())
+}
+
+/// [`app`] over a search state the caller holds, so `main` can warm it.
+fn app_with(state: routes::AppState, search: search::SearchState) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/v1/position", get(routes::position))
@@ -79,7 +84,7 @@ pub fn app(state: routes::AppState) -> Router {
         // ⭐ The foreman record, kept per participant and replayed after a restart when
         // `OLDUVAI_STATE_DIR` is set. See `record`.
         .merge(record::router(record::RecordState::from_env()))
-        .merge(search::router(search::SearchState::from_env()))
+        .merge(search::router(search))
 }
 
 /// The router the server runs: every route of [`app`] behind the accounts gate, and the
@@ -88,9 +93,20 @@ pub fn app(state: routes::AppState) -> Router {
 /// ⚠️ [`app`] alone takes any bearer string as a participant. It is what the route tests
 /// drive, and it must never be what listens: `main` serves this one.
 pub fn served(state: routes::AppState, accounts: accounts::AccountsState) -> Router {
-    app(state).merge(accounts::router(accounts.clone())).layer(
-        axum::middleware::from_fn_with_state(accounts, accounts::gate),
-    )
+    served_with(state, accounts, search::SearchState::from_env())
+}
+
+fn served_with(
+    state: routes::AppState,
+    accounts: accounts::AccountsState,
+    search: search::SearchState,
+) -> Router {
+    app_with(state, search)
+        .merge(accounts::router(accounts.clone()))
+        .layer(axum::middleware::from_fn_with_state(
+            accounts,
+            accounts::gate,
+        ))
 }
 
 #[tokio::main]
@@ -119,7 +135,12 @@ async fn main() {
         );
     }
 
-    let app = served(routes::AppState::new(), accounts);
+    // ⭐ The search corpus is built now, in the background, so the first search does not pay
+    // for it (`search::SearchState::warm`).
+    let search = search::SearchState::from_env();
+    search.warm();
+
+    let app = served_with(routes::AppState::new(), accounts, search);
 
     // ⚠️ Loopback by default; `OLDUVAI_SERVER_BIND` moves the port (a second instance beside a
     // running one), and binding beyond loopback is a deployment decision, not a default.

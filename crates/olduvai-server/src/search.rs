@@ -36,11 +36,28 @@
 //!
 //! # The literature runs belong to the participant who started them
 //!
-//! A run takes one to three minutes, so it is started and then read: `POST` returns a run id at
-//! once and `GET` returns folly's session as it stands, a stage at a time. Each run has a
-//! `FOLLY_HOME` of its own, so two runs never share a session store. At most [`MAX_RUNNING`]
-//! run at once and one per participant, because every probe is a request to a public index
-//! that asks callers to be polite.
+//! A run is started and then read: `POST` returns a run id at once and `GET` returns folly's
+//! session as it stands, a stage at a time. Each run has a `FOLLY_HOME` of its own, so two runs
+//! never share a session store. At most [`MAX_RUNNING`] run at once and one per participant,
+//! because every probe is a request to a public index that asks callers to be polite.
+//!
+//! # ⭐ What a run reads decides how long it takes
+//!
+//! Left to its defaults folly asks thirteen channels and fetches three open full texts a stage,
+//! waiting up to 40 s for them. Measured 2026-12-11 on *"maize weevil storage losses
+//! smallholder"*, two stages: 1 min 43 s. Seven of the thirteen are chemistry and protein
+//! databases (PubChem, ChEMBL, UniProt, …), which answered a question about grain storage with
+//! reaction pathways. So each run's `FOLLY_HOME` gets a `folly.toml` ([`Depth::config`]):
+//!
+//! | Depth | Reads | Same query, two stages |
+//! |---|---|---|
+//! | `abstracts` (default) | the six literature indexes; titles, abstracts, keywords | 9.6 s, first stage at 1.2 s |
+//! | `full` | the same, and open full texts | 22 s with one full text a stage; longer with three |
+//!
+//! Both gave `covered` with twelve passages. ⚠️ `abstracts` cannot quote a paper's body, so a
+//! question whose answer sits in a methods section wants `full`, and the page offers it. The
+//! configuration also turns folly's model roles off: a run's words go to the indexes named in
+//! [`CHANNELS`] and to nothing else, which is what the page tells the participant.
 //!
 //! ⚠️ Nothing found here becomes evidence. A passage or a paper is context for a person
 //! reading it, exactly as `web/src/lib/ai/sources.js` stamps everything it retrieves
@@ -71,7 +88,8 @@ type Answer = Result<(StatusCode, Json<Value>), Failure>;
 pub const MAX_RUNNING: usize = 2;
 /// Stages a participant may ask for in one run. Each stage probes and reads again.
 const MAX_STAGES: u32 = 3;
-/// A stage waits up to 40 s for slow indexes (folly's `wait_s`), then reads and ranks.
+/// The longest one stage may take before the run is stopped. A `full` stage waits up to 20 s
+/// for slow indexes and full texts (`wait_s`), then reads and ranks.
 const STAGE_TIMEOUT: Duration = Duration::from_secs(150);
 /// One probe of one index, for the assistant's `literature` source.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(45);
@@ -92,6 +110,43 @@ pub const CHANNELS: [&str; 6] = [
     "arxiv",
     "core",
 ];
+
+/// How much of each paper a literature run reads. See the module doc for what each costs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Depth {
+    /// Titles, abstracts and keywords, as the indexes return them. Seconds.
+    #[default]
+    Abstracts,
+    /// Also the open full texts folly can fetch. Tens of seconds a stage.
+    Full,
+}
+
+impl Depth {
+    /// The `folly.toml` written into a run's `FOLLY_HOME`.
+    ///
+    /// ⚠️ `[fetch]` is left at folly's defaults: its one-second interval between requests to a
+    /// host is the politeness the indexes ask for, and a faster search is not a reason to
+    /// stop being polite. What is changed is how much is asked for, not how fast.
+    fn config(self) -> String {
+        let (records, full_texts, wait_s) = match self {
+            Depth::Abstracts => (12, 0, 8),
+            Depth::Full => (20, 3, 20),
+        };
+        let channels = CHANNELS
+            .iter()
+            .map(|c| format!("\"{c}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!(
+            "# Written by olduvai-server for this run (search.rs, Depth::config).\n\
+             [literature]\nchannels = [{channels}]\n\n\
+             [models]\nrewrite = \"\"\nlayout = \"\"\n\n\
+             [defaults]\nprobes_per_stage = 3\nrecords_per_stage = {records}\n\
+             full_texts_per_stage = {full_texts}\nwait_s = {wait_s}\n"
+        )
+    }
+}
 
 /// Written into the corpus directory, so the server only ever clears a directory it made.
 const MARKER: &str = ".olduvai-corpus";
@@ -131,7 +186,13 @@ pub struct Corpus {
     fingerprint: String,
     /// Repository paths that were not copied because they hold a key-shaped token.
     refused: Vec<String>,
+    /// Previews already answered, by query and budget. See [`Corpus::ask`].
+    previews: Mutex<BTreeMap<(String, usize), Value>>,
 }
+
+/// Previews remembered before the memory is emptied and starts again. ⚠️ Authored: a page of
+/// typing is a few dozen distinct queries, and an answer is a few kilobytes.
+const MAX_PREVIEWS: usize = 256;
 
 /// Does `text` hold something shaped like a credential?
 pub fn key_shaped(text: &str) -> bool {
@@ -273,6 +334,7 @@ pub fn assemble(repo: &Path, dest: &Path) -> Result<Corpus, String> {
         scenes: summary.scenes,
         fingerprint: summary.identity_fingerprint,
         refused,
+        previews: Mutex::new(BTreeMap::new()),
     })
 }
 
@@ -290,7 +352,33 @@ impl Corpus {
     }
 
     /// One search. `dry_run` returns the same passages and commits nothing.
+    ///
+    /// ⭐ A preview is remembered. The corpus is copied once and never changes while the
+    /// process lives, and a dry run commits nothing, so the same words and budget have the
+    /// same answer every time: a page that previews while someone types, deletes a letter
+    /// and types it again asks spraypaint once. ⚠️ A committed search is **never** served
+    /// from here. It advances spraypaint's count, and an answer taken from memory would
+    /// report a search that was not made.
     fn ask(&self, query: &str, budget: usize, dry_run: bool) -> Result<Value, String> {
+        let key = (query.to_string(), budget);
+        if dry_run {
+            let previews = self.previews.lock().unwrap_or_else(|p| p.into_inner());
+            if let Some(answer) = previews.get(&key) {
+                return Ok(answer.clone());
+            }
+        }
+        let answer = self.search(query, budget, dry_run)?;
+        if dry_run {
+            let mut previews = self.previews.lock().unwrap_or_else(|p| p.into_inner());
+            if previews.len() >= MAX_PREVIEWS {
+                previews.clear();
+            }
+            previews.insert(key, answer.clone());
+        }
+        Ok(answer)
+    }
+
+    fn search(&self, query: &str, budget: usize, dry_run: bool) -> Result<Value, String> {
         use spraypaint::{actions, output};
         let req = actions::AskRequest::new(query, budget, Vec::new());
         let text = if dry_run {
@@ -387,6 +475,7 @@ struct Run {
     owner: String,
     query: String,
     stages: u32,
+    depth: Depth,
     started_ms: u128,
     home: PathBuf,
     state: RunState,
@@ -448,6 +537,21 @@ impl SearchState {
             .clone()
     }
 
+    /// Build the corpus now, in the background, instead of inside the first search.
+    ///
+    /// Measured: the first search after a start took 5 s, nearly all of it copying and
+    /// indexing, and every later one under a second. The notes change only on deploy, so the
+    /// cost belongs to the start. ⚠️ Called by `main` and not by the router: the tests build
+    /// many routers and should not each index the repository.
+    pub fn warm(&self) {
+        let state = self.clone();
+        tokio::spawn(async move {
+            if let Err(detail) = state.corpus().await {
+                eprintln!("olduvai-server: the search corpus could not be built: {detail}");
+            }
+        });
+    }
+
     fn runs(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Run>> {
         self.inner.runs.lock().unwrap_or_else(|p| p.into_inner())
     }
@@ -479,6 +583,7 @@ async fn scopes(State(s): State<SearchState>) -> Json<Value> {
                 "ready": true,
                 "version": String::from_utf8_lossy(&out).trim(),
                 "channels": CHANNELS,
+                "depths": ["abstracts", "full"],
                 "maxStages": MAX_STAGES,
                 "maxRunning": MAX_RUNNING,
             }),
@@ -561,6 +666,8 @@ struct StartRequest {
     query: String,
     #[serde(default)]
     stages: Option<u32>,
+    #[serde(default)]
+    depth: Depth,
 }
 
 fn now_ms() -> u128 {
@@ -589,13 +696,15 @@ async fn start(
     let n = s.inner.counter.fetch_add(1, Ordering::Relaxed);
     let id = format!("{:x}-{n}", now_ms());
     let home = s.inner.runs_dir.join(&id);
-    std::fs::create_dir_all(&home).map_err(|e| {
-        error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "literature_io",
-            &e.to_string(),
-        )
-    })?;
+    std::fs::create_dir_all(&home)
+        .and_then(|()| std::fs::write(home.join("folly.toml"), req.depth.config()))
+        .map_err(|e| {
+            error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "literature_io",
+                &e.to_string(),
+            )
+        })?;
     {
         let mut runs = s.runs();
         prune(&mut runs);
@@ -605,6 +714,7 @@ async fn start(
                 owner: who.key().to_string(),
                 query: query.clone(),
                 stages,
+                depth: req.depth,
                 started_ms: now_ms(),
                 home: home.clone(),
                 state: RunState::Running,
@@ -622,7 +732,7 @@ async fn start(
     s.launch(id.clone(), args, home, stages, permit);
     Ok((
         StatusCode::ACCEPTED,
-        Json(json!({"run": id, "state": "running", "stages": stages})),
+        Json(json!({"run": id, "state": "running", "stages": stages, "depth": req.depth})),
     ))
 }
 
@@ -724,6 +834,7 @@ async fn list(State(s): State<SearchState>, headers: HeaderMap) -> Answer {
             v["run"] = json!(id);
             v["query"] = json!(r.query);
             v["stages"] = json!(r.stages);
+            v["depth"] = json!(r.depth);
             v["started_ms"] = json!(r.started_ms as u64);
             v
         })
@@ -770,6 +881,7 @@ async fn read(
     body["run"] = json!(id);
     body["query"] = json!(run.query);
     body["stages"] = json!(run.stages);
+    body["depth"] = json!(run.depth);
     body["branches"] = json!(run.branches);
     body["started_ms"] = json!(run.started_ms as u64);
     body["session"] = session.unwrap_or(Value::Null);
@@ -1243,6 +1355,74 @@ mod tests {
         assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
     }
 
+    #[test]
+    fn a_preview_is_answered_once_and_a_committed_search_is_never_remembered() {
+        let (repo, dir) = (repo(), Scratch::new("previews"));
+        let corpus = assemble(&repo.0, &dir.0.join("corpus")).unwrap();
+        let count = || corpus.describe()["count"].as_u64().unwrap();
+        let first = corpus.ask("band", 4, true).unwrap();
+        assert_eq!(count(), 0, "a preview commits nothing");
+        assert_eq!(corpus.previews.lock().unwrap().len(), 1);
+        // The same words and budget: the remembered answer, equal to the first.
+        assert_eq!(corpus.ask("band", 4, true).unwrap(), first);
+        assert_eq!(corpus.previews.lock().unwrap().len(), 1);
+        // Another budget is another answer.
+        corpus.ask("band", 2, true).unwrap();
+        assert_eq!(corpus.previews.lock().unwrap().len(), 2);
+        // ⚠️ A committed search goes to spraypaint every time and leaves nothing behind: it
+        // advances the count, and a remembered answer would report a search not made.
+        let a = corpus.ask("band", 4, false).unwrap();
+        assert_eq!(count(), 1);
+        corpus.ask("band", 4, false).unwrap();
+        assert_eq!(count(), 2, "each committed search advanced the count");
+        assert_eq!(corpus.previews.lock().unwrap().len(), 2);
+        assert_eq!(a["dry_run"], json!(false));
+        assert_eq!(first["dry_run"], json!(true));
+        // And a preview after them is still the remembered one, with nothing more committed.
+        assert_eq!(corpus.ask("band", 4, true).unwrap(), first);
+        assert_eq!(count(), 2);
+    }
+
+    #[test]
+    fn a_run_is_configured_to_ask_the_six_indexes_and_no_model() {
+        // ⚠️ The measured defect: left to its defaults folly asked thirteen channels, seven of
+        // them chemistry and protein databases, and waited 40 s a stage for full texts.
+        for depth in [Depth::Abstracts, Depth::Full] {
+            let toml = depth.config();
+            for channel in CHANNELS {
+                assert!(
+                    toml.contains(&format!("\"{channel}\"")),
+                    "{channel} in {toml}"
+                );
+            }
+            for absent in [
+                "pubchem",
+                "chembl",
+                "uniprot",
+                "pdb",
+                "reactome",
+                "rhea",
+                "ncbi-gene",
+            ] {
+                assert!(!toml.contains(absent), "{absent} must not be asked");
+            }
+            assert!(toml.contains("rewrite = \"\"") && toml.contains("layout = \"\""));
+            // The politeness interval is folly's own and is not overridden.
+            assert!(!toml.contains("[fetch]") && !toml.contains("interval_ms"));
+        }
+        assert!(Depth::Abstracts
+            .config()
+            .contains("full_texts_per_stage = 0"));
+        assert!(Depth::Abstracts.config().contains("wait_s = 8"));
+        assert!(Depth::Full.config().contains("full_texts_per_stage = 3"));
+        assert_eq!(Depth::default(), Depth::Abstracts);
+        assert_eq!(
+            serde_json::from_str::<Depth>("\"full\"").unwrap(),
+            Depth::Full
+        );
+        assert!(serde_json::from_str::<Depth>("\"everything\"").is_err());
+    }
+
     #[tokio::test]
     async fn the_literature_needs_a_participant_and_says_when_folly_is_absent() {
         let (repo, corpus, runs) = (repo(), Scratch::new("c"), Scratch::new("r"));
@@ -1300,6 +1480,7 @@ mod tests {
                 owner: "farm-1".into(),
                 query: "q".into(),
                 stages: 1,
+                depth: Depth::Abstracts,
                 started_ms: 1,
                 home,
                 state: RunState::Finished,
