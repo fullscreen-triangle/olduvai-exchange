@@ -59,6 +59,15 @@ const DOMAINS = {
   "/dashboard/advisories": "agronomy",
   "/dashboard/foreman": "agronomy",
   "/dashboard/transport": "logistics",
+  // ⭐ `scientific`, with the position rails, and not `logistics` with Transport. What gets asked
+  // on this page is what a band means, why a window is undecided, why two receivers disagree —
+  // the same question as "how much does this reading move the estimate", about a different
+  // instrument. A logistics specialist would answer about haulage and this page is about
+  // measurement.
+  "/dashboard/tracks": "scientific",
+  // Same reasoning as Tracks: what is asked here is what a line of script measured or why it was
+  // declined, which is a question about measurement.
+  "/dashboard/sandbox": "scientific",
   "/dashboard/payments": "economics",
   "/dashboard/monitoring": "scientific",
   "/dashboard/graph": "scientific",

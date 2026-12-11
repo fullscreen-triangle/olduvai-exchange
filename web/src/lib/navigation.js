@@ -198,13 +198,64 @@ export const RIGHT_RAIL = [
     kind: "process",
     blockedBy: "no-participant-record",
   },
+  /**
+   * ⚠️ **The endpoint, the blurb and the gate all changed together, and the gate is the one that
+   * mattered.**
+   *
+   * This read `/api/process/transport` behind `cohesion-gate`: haulage legs are coalition legs,
+   * and assembly waits on the cohesion test. That remains exactly true of coalition legs, and
+   * `/api/process/transport` still says so to anything that asks it.
+   *
+   * ⭐ What the rail shows now is what `notes/40` §3.1 assigned to it — *"the hop gradient …
+   * ranked by the cell algebra … This becomes the `transport` rail, which is currently a stub"* —
+   * routes a consignment *could* take, held as bands by `lib/silk` and ranked only where they
+   * separate. That needs no coalition and no address. It needs a position to route from.
+   *
+   * ⚠️ So the fallback gate is `no-observations`. Left as `cohesion-gate`, an unreachable BFF
+   * would have told a participant this page was waiting on an unrun experiment when it was
+   * waiting on a GPS fix — a diagnosis that is actionable and whose action cannot work, which
+   * is the mistake this file already records under `no-session`, `model-too-slow` and
+   * `upstream-unreachable`.
+   *
+   * ⚠️ `kind` stays `"process"` because the rail it sits on is about a consignment in motion,
+   * but nothing the page shows is the exchange's own record: every figure is `asserted`, and the
+   * declaration says so above the first row.
+   */
   {
     href: "/dashboard/transport",
     label: "Transport",
-    blurb: "Haulage legs and their provenance",
-    api: "/api/process/transport",
+    blurb: "Where a consignment could go, as bands — ranked only where the routes separate",
+    api: "/api/journey/board",
     kind: "process",
-    blockedBy: "cohesion-gate",
+    blockedBy: "no-observations",
+  },
+  /**
+   * ⭐ The first rail entry whose content does not come from a route.
+   *
+   * `api: null` and `blockedBy: null`, and both are statements rather than omissions. The track
+   * engine (`lib/gdc/engine.js`) runs in the browser on files the participant drops, so there is
+   * no endpoint to fetch and therefore no gate an endpoint could name. ⚠️ `blockedBy: null`
+   * matters to the assistant as much as to the page: `lib/ai/agents.js` writes *"this page has no
+   * data"* into the system prompt for any entry that names a gate, and here that would be false.
+   *
+   * ⚠️ **On the process rail, and not an observation source.** A haulage trace is where a
+   * vehicle was, which is process — *what is happening to a consignment* — and it is kept out of
+   * the four observation entries on the left deliberately. Those fold into `fusion::Estimate`,
+   * which is where a *holding* is; a 40 km track folded in as fixes would drag the estimate down
+   * the road. So there is no `constrains` here, for the reason Terrain lost its own.
+   *
+   * ⚠️ `kind: "process"` describes whose record it is, not what it proves. `notes/22` §7: an
+   * unsigned trace supplied by the transporter is *"an assertion, not a measurement"*. The page
+   * says the same thing in its first sentence, and nothing on it is offered to the exchange as
+   * evidence that a journey took place.
+   */
+  {
+    href: "/dashboard/tracks",
+    label: "Tracks",
+    blurb: "Recorded journeys, read in your browser — a value is admitted only where two independent sensors agree",
+    api: null,
+    kind: "process",
+    blockedBy: null,
   },
   {
     href: "/dashboard/payments",
@@ -237,6 +288,25 @@ export const RIGHT_RAIL = [
     api: "/api/process/predictions",
     kind: "process",
     blockedBy: "no-forecast-method",
+  },
+  /**
+   * ⭐ The second entry with no route behind it, for the reason Tracks gives.
+   *
+   * The sandbox (`lib/script`, `notes/40` §3.2) runs scripts in the page over what the other
+   * rails already serve — the folded position, the sky, the weather, a track handed over from
+   * Tracks. It has no endpoint of its own and nothing that could gate it: with nothing loaded,
+   * a script reports line by line what it could not ask. So `api: null`, `blockedBy: null`.
+   *
+   * ⚠️ Last-but-one on the rail on purpose. It is a way of *asking* the other pages questions,
+   * not a source of anything they lack, and placing it above them would suggest otherwise.
+   */
+  {
+    href: "/dashboard/sandbox",
+    label: "Sandbox",
+    blurb: "Scripts over your own position, sky, weather and tracks — every line answered, or declined with its reason",
+    api: null,
+    kind: "process",
+    blockedBy: null,
   },
   /**
    * ⭐ The four finance entries, computed by `dcat-ap-plus-finance` through
