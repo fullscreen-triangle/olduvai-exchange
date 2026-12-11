@@ -18,6 +18,7 @@
  * Every figure, decision, invoice and payment state is `dcat-ap-plus-finance`'s, reached
  * through olduvai-server. Nothing here computes one.
  */
+import GateReference from "@/components/GateReference";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -238,7 +239,7 @@ export default function Workbench() {
               <h1>{gate.title}</h1>
               <p>{gate.detail}</p>
               {fin.gate.note && <p className="muted">{fin.gate.note}</p>}
-              <p className="muted small">{gate.reference}</p>
+              <GateReference gate={gate} className="muted small" />
             </div>
           ) : (
             <div className={cx("editors")}>

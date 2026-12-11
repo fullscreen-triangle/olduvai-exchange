@@ -84,7 +84,7 @@ export default function SearchPalette() {
         key: "literature",
         href: `/dashboard/search?in=literature&q=${encoded}&go=1`,
         title: "Search the research literature",
-        hint: "Papers from public indexes; a minute or more",
+        hint: "Papers from public indexes; first results in seconds",
       },
     ];
   }, [q]);
@@ -115,7 +115,7 @@ export default function SearchPalette() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed left-1/2 top-4 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-surface/80 px-4 py-1.5 text-[12px] text-muted backdrop-blur transition-colors hover:border-muted/60 hover:text-light"
+        className="fixed left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-surface/80 px-4 py-1.5 text-[12px] text-muted backdrop-blur transition-colors hover:border-muted/60 hover:text-light"
         aria-label="Search"
       >
         <span>Search</span>

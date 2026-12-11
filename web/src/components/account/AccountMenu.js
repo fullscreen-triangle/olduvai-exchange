@@ -41,7 +41,7 @@ export default function AccountMenu() {
   const item = "block w-full rounded-lg px-3 py-2 text-left text-[13px] text-light/90 transition-colors hover:bg-surfaceHover";
 
   return (
-    <div ref={box} className="fixed right-5 top-4 z-40">
+    <div ref={box} className="fixed right-5 top-2.5 z-40">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

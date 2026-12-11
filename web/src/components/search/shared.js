@@ -1,3 +1,4 @@
+import GateReference from "@/components/GateReference";
 import { Panel } from "@/components/finance/ui";
 import { GATES } from "@/lib/navigation";
 
@@ -39,7 +40,7 @@ export function Failure({ failure }) {
       <Panel label={gate.title}>
         <p className="text-sm leading-relaxed text-muted">{gate.detail}</p>
         {failure.note && <p className="mt-2 text-[12px] leading-relaxed text-muted/80">{failure.note}</p>}
-        {gate.reference && <p className="mt-3 text-[11px] text-muted/50">{gate.reference}</p>}
+        <GateReference gate={gate} className="mt-3 text-[11px] text-muted/50" />
       </Panel>
     );
   }

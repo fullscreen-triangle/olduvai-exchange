@@ -1,3 +1,4 @@
+import GateReference from "@/components/GateReference";
 import Assistant from "@/components/Assistant";
 import Composer from "@/components/Composer";
 import MarketSurvey from "@/components/MarketSurvey";
@@ -110,7 +111,7 @@ export default function Dashboard() {
                     <MarketSurvey read={result.body.read} market={result.body.market} />
                   )}
 
-                  <p className="mt-4 text-[11px] text-muted/50">{gate.reference}</p>
+                  <GateReference gate={gate} />
                 </>
               )}
 

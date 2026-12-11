@@ -1,3 +1,4 @@
+import GateReference from "@/components/GateReference";
 import Composer from "@/components/Composer";
 import { GATES } from "@/lib/navigation";
 import { useRouter } from "next/router";
@@ -179,7 +180,7 @@ export default function Assistant({ placeholder, className = "" }) {
                   {result.body.remedy}
                 </p>
               )}
-              {gate && <p className="mt-4 text-[11px] text-muted/50">{gate.reference}</p>}
+              <GateReference gate={gate} />
             </>
           )}
 

@@ -2,6 +2,7 @@ import AccountMenu from "@/components/account/AccountMenu";
 import EdgeSidebar from "@/components/EdgeSidebar";
 import PositionBootstrap from "@/components/PositionBootstrap";
 import SearchPalette from "@/components/search/SearchPalette";
+import TopBar from "@/components/TopBar";
 import TransitionEffect from "@/components/TransitionEffect";
 import { LEFT_RAIL, RIGHT_RAIL } from "@/lib/navigation";
 import useAccount from "@/lib/useAccount";
@@ -40,6 +41,7 @@ export default function DashboardLayout({ title, children }) {
         <title>{title ? `${title} · Olduvai Exchange` : "Olduvai Exchange"}</title>
       </Head>
       <TransitionEffect />
+      <TopBar />
 
       <EdgeSidebar
         side="left"

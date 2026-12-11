@@ -1,3 +1,4 @@
+import GateReference from "@/components/GateReference";
 import Assistant from "@/components/Assistant";
 import DashboardLayout from "@/components/DashboardLayout";
 import { GATES, findEntry } from "@/lib/navigation";
@@ -134,7 +135,7 @@ export default function RailPage({ children }) {
                     {state.body.note}
                   </p>
                 )}
-                <p className="mt-4 text-[11px] text-muted/50">{gate.reference}</p>
+                <GateReference gate={gate} />
               </Panel>
             )}
 

@@ -32,7 +32,8 @@ export default function App({ Component, pageProps }) {
       <main
         className={`${montserrat.variable} min-h-screen w-full bg-dark font-mont text-light`}
       >
-        {!isDashboard && <Navbar />}
+        {/* The landing page has its own header; the hamburger would be a second navigation. */}
+        {!isDashboard && router.pathname !== "/" && <Navbar />}
         <AnimatePresence initial={false} mode="wait">
           <Component key={router.asPath} {...pageProps} />
         </AnimatePresence>

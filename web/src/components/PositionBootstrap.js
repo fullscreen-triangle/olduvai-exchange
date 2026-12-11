@@ -1,5 +1,5 @@
 import { acquireAndRecord } from "@/lib/geolocate";
-import { useEffect, useRef, useState } from "react";
+import { Children, useEffect, useRef, useState } from "react";
 
 /**
  * Get a position into the log automatically, once, on entering the dashboard.
@@ -213,16 +213,58 @@ export default function PositionBootstrap() {
   return null;
 }
 
+/** Where a dismissed notice is remembered: this tab, until it closes. */
+const DISMISSED_KEY = "olduvai:position-notice-dismissed";
+
+/**
+ * A notice about the position, in the corner, that can be put away.
+ *
+ * ⭐ It was a wide box across the bottom centre of every page, on top of whatever the page drew
+ * there, for as long as the state lasted — and a declined location permission lasts for good.
+ * It still says the same thing, because a declined permission does explain every empty page on
+ * the left rail. But it says it in the corner, and once read it can be dismissed: the notice is
+ * then kept away in this tab, and comes back if what it says changes.
+ */
 function Banner({ tone, children }) {
+  const text = Children.toArray(children)
+    .filter((c) => typeof c === "string")
+    .join("")
+    .slice(0, 60);
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    try {
+      setDismissed(window.sessionStorage.getItem(DISMISSED_KEY) === text);
+    } catch {
+      setDismissed(false);
+    }
+  }, [text]);
+  if (dismissed) return null;
+
   return (
     <div
-      className={`fixed bottom-4 left-1/2 z-40 max-w-lg -translate-x-1/2 rounded-lg border px-4 py-2 text-center text-xs leading-relaxed backdrop-blur ${
+      role="status"
+      className={`fixed bottom-4 right-4 z-40 flex max-w-sm items-start gap-3 rounded-xl border px-4 py-3 text-left text-xs leading-relaxed shadow-xl shadow-black/40 backdrop-blur ${
         tone === "ok"
-          ? "border-border bg-surface/90 text-muted"
-          : "border-amber-500/40 bg-surface/95 text-amber-200/90"
+          ? "border-border bg-surface/95 text-muted"
+          : "border-amber-500/30 bg-surface/95 text-amber-100/85"
       }`}
     >
-      {children}
+      <p className="min-w-0 flex-1">{children}</p>
+      <button
+        type="button"
+        aria-label="Dismiss this notice"
+        onClick={() => {
+          try {
+            window.sessionStorage.setItem(DISMISSED_KEY, text);
+          } catch {
+            // Without storage the notice is dismissed for this page only.
+          }
+          setDismissed(true);
+        }}
+        className="-mr-1 -mt-0.5 shrink-0 rounded px-1.5 text-[14px] leading-none text-muted transition-colors hover:text-light"
+      >
+        ×
+      </button>
     </div>
   );
 }

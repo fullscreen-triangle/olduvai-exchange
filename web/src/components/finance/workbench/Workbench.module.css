@@ -44,7 +44,8 @@
   --warn: #cca700;
 
   position: fixed;
-  inset: 0 18px;
+  /* Below the dashboard's top bar (components/TopBar.js, TOP_BAR_PX). */
+  inset: 56px 18px 0;
   z-index: 5;
   display: flex;
   flex-direction: column;
