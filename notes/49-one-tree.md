@@ -147,8 +147,7 @@ Note 42's standing rule is that work is finished on the server, and none of this
 - ⬜ **Rotate the committed header value** (§2). Rotation is the only urgent item in this list.
 - ⬜ **Nothing is pushed or deployed.** The merge and everything after it are local to this
   branch. `main` is what the deployment runs.
-- ⬜ **A branch `search` is checked out in another session's worktree**, forked at `2d75532`,
-  the commit before the merge. It will meet these changes when it is merged.
+- ✅ **The `search` branch** was merged as `0da9a39` (note 51).
 - ⬜ **Pasting over a handed-over file** replaces it on the page and not on the shelf, so a
   reload brings the handed-over one back. `Forget them` clears it.
 - ⬜ The open items of notes 44, 45, 47 and 48 stand, apart from the `spend` count and the

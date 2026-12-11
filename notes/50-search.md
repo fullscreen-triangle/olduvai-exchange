@@ -89,7 +89,8 @@ The literature scope searches only `--literature`, which asks six indexes, all k
 Europe PMC, PubMed, Crossref, arXiv and CORE. The page tells the participant that their words go
 to those indexes and to nothing else.
 
-**A run is started, then read.** Each stage takes up to about a minute.
+**A run is started, then read.** Each stage took up to about a minute when this was written.
+Note 51 §2 measures why and brings a two-stage run to about ten seconds.
 - `POST /v1/search/literature` returns a run id at once.
 - `GET` returns folly's session as it stands. folly rewrites the session file after every stage,
   so the page shows stage 1 while stage 2 runs. A half-written file reads as "not yet", never as

@@ -48,7 +48,7 @@ reason.
 ## Build
 
 ```bash
-cargo test --workspace          # 293 unit tests + 7 doctests
+cargo test --workspace          # 322 unit tests + 7 doctests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
@@ -68,7 +68,7 @@ Web client:
 
 ```bash
 cd web && npm install && npm run dev
-node --test $(find src -name '*.test.mjs')    # from web/: 706 tests, no browser and no server
+node --test $(find src -name '*.test.mjs')    # from web/: 723 tests, no browser and no server
 ```
 
 The web tests need nothing running. The ones under `lib/gdw` start the vendored weather engine
@@ -128,6 +128,23 @@ searches three things:
 
 Each search says whether it covered the question. The fourth scope, participants, is shown as
 gated. See [`notes/50-search.md`](notes/50-search.md).
+
+## Accounts
+
+A person has an account, made by opening an invitation link an operator sends; there is no
+public registration. `olduvai-server` holds the accounts and checks the session on every
+request, so a participant's records follow them from one sign-in to the next.
+
+```bash
+OLDUVAI_STATE_DIR=/var/lib/olduvai                       # where accounts are kept; without it, in memory
+OLDUVAI_PUBLIC_ORIGIN=https://exchange.example.org       # the start of the links the server prints
+```
+
+While no operator account exists, the server prints one operator invitation link when it
+starts. Open it once to make the first operator, then invite people from `/dashboard/people`.
+An email is a sign-in name: nothing sends mail, and a forgotten password is recovered with a
+link an operator makes. See
+[`notes/51-accounts-search-speed-and-the-public-face.md`](notes/51-accounts-search-speed-and-the-public-face.md).
 
 ## Where AI is, and is not
 
