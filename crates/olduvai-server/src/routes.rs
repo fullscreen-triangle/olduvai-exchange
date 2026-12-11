@@ -408,45 +408,6 @@ fn seed_source(state: &AppState, participant: &Participant, source: &str) -> Opt
 }
 
 // ---------------------------------------------------------------------------
-// GET /v1/foreman
-// ---------------------------------------------------------------------------
-
-/// A participant's own activity record.
-///
-/// ⭐ Answers honestly about an empty record rather than 503-ing. The distinction matters
-/// here more than anywhere: the foreman is *advisory to one person* —
-///
-/// > *"If a farmer lies, they will get wrong results and thats it. That does not affect the
-/// > platform."*
-///
-/// — so "you have recorded nothing" is a complete and correct answer to someone who has
-/// recorded nothing, and it is the answer they will get on their first visit. ⚠️ The
-/// coherence check itself (`foreman::check_cycle`) is built and pure; what is missing is a
-/// store to hold cycles, which is the ledger again.
-pub async fn foreman(
-    headers: HeaderMap,
-) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
-    let _participant = require_participant(&headers)?;
-
-    Ok(Json(json!({
-        "cycles": [],
-        "declaration": {
-            "source": "asserted",
-            "label": "Foreman record",
-            "sigma": "not a measurement — a record of what was entered",
-            // ⚠️ Says outright that a coherent record is not a true one. `foreman`'s own doc:
-            // an alert on a wholly-asserted cycle means "these claims disagree with each
-            // other", never "reality disagrees with the claim".
-            "note": "Your own append-only record of your own activity, checked for coherence \
-                     against itself. Coherence is not truth: a self-consistent record of things \
-                     that did not happen passes every check here. It carries no weight on the \
-                     exchange.",
-            "readings": [],
-        },
-    })))
-}
-
-// ---------------------------------------------------------------------------
 // Shared shaping
 // ---------------------------------------------------------------------------
 

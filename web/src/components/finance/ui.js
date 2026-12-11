@@ -6,7 +6,6 @@
  * `solved`: one was computed and not established to the declared precision, the other could
  * not be computed for these inputs. A green/amber/red scale would read them as a score.
  */
-import Link from "next/link";
 
 import { formatBand } from "@/lib/finance/shape";
 
@@ -124,24 +123,6 @@ export function Refused({ failure }) {
       </p>
       <p className="text-[12px] leading-relaxed text-muted">{failure.detail ?? failure.note}</p>
     </div>
-  );
-}
-
-/** A receipt line: what can be recomputed, and where. */
-export function ReceiptLine({ receipt }) {
-  if (!receipt) return null;
-  return (
-    <p className="text-[11px] leading-relaxed text-muted/60">
-      Receipt #{receipt.index} · {receipt.software} · answer{" "}
-      <span className="font-mono">{receipt.answer_sha256?.slice(0, 12)}</span>
-      {receipt.snapshot_key && (
-        <>
-          {" "}
-          · snapshot <span className="font-mono">{receipt.snapshot_key.slice(0, 12)}</span>
-        </>
-      )}{" "}
-      · <Link className="underline decoration-muted/40 hover:text-light" href="/dashboard/receipts">recompute it</Link>
-    </p>
   );
 }
 

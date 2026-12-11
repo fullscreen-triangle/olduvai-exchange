@@ -36,6 +36,7 @@ mod participant;
 /// call into `olduvai_core::fusion`. See the module doc for why that is not a breach of the
 /// transport-only rule above.
 mod positions;
+mod record;
 mod routes;
 mod seed;
 
@@ -62,9 +63,11 @@ pub fn app(state: routes::AppState) -> Router {
             "/v1/observe/:source",
             post(routes::observe).get(routes::readings),
         )
-        .route("/v1/foreman", get(routes::foreman))
         .with_state(state)
         .merge(finance::router(finance::FinanceState::from_env()))
+        // ⭐ The foreman record, kept per participant and replayed after a restart when
+        // `OLDUVAI_STATE_DIR` is set. See `record`.
+        .merge(record::router(record::RecordState::from_env()))
 }
 
 #[tokio::main]

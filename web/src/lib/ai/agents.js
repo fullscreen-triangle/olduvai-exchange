@@ -59,7 +59,6 @@ const DOMAINS = {
   "/dashboard/advisories": "agronomy",
   "/dashboard/foreman": "agronomy",
   "/dashboard/transport": "logistics",
-  "/dashboard/payments": "economics",
   "/dashboard/monitoring": "scientific",
   "/dashboard/graph": "scientific",
   // ⚠️ `general`, not `agronomy`, and that is the point of the page. A yield specialist here
@@ -67,10 +66,7 @@ const DOMAINS = {
   // is that no forecast method has been chosen.
   "/dashboard/predictions": "general",
   "/dashboard/ledger": "general",
-  "/dashboard/costs": "economics",
-  "/dashboard/places": "scientific",
-  "/dashboard/receipts": "general",
-  "/dashboard/conventions": "general",
+  "/dashboard/finance": "economics",
 };
 
 /**
