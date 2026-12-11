@@ -48,6 +48,12 @@ import {
   clockFloorFromSources,
   rankByCell,
   transactable,
+  transactionInterval,
+  tradingSpread,
+  informationSpread,
+  informationPremium,
+  LEVELS,
+  TransactionClock,
 } from "./cell.js";
 
 // --- construction ----------------------------------------------------------
@@ -298,7 +304,14 @@ test("a negative floor is clamped rather than accepted", () => {
 });
 
 test("the clock floor is measured from disagreement or defaults pessimistically", () => {
-  assert.equal(clockFloorFromSources([100, 900, 500]), 800);
+  // ⚠️ Half the spread. This line asserted 800 — the full spread — which was this copy's own
+  // answer rather than the Rust's, so the "conformance" test was pinning the drift in place.
+  assert.equal(clockFloorFromSources([100, 900, 500]), 400);
+  // The Rust test's own vectors: `a_clock_floor_is_measured_from_disagreement`.
+  assert.ok(clockFloorFromSources([10, 12, 11]) < 2);
+  assert.ok(clockFloorFromSources([0, 10_000]) > 4_000);
+  // Sources in exact agreement still leave a floor: a zero would be a point.
+  assert.equal(clockFloorFromSources([5, 5]), MIN_HALF_WIDTH);
   // ⭐ Fewer than two usable offsets leaves nothing to measure.
   assert.equal(clockFloorFromSources([100]), DEFAULT_CLOCK_FLOOR_MS);
   assert.equal(clockFloorFromSources([]), DEFAULT_CLOCK_FLOOR_MS);
@@ -348,4 +361,161 @@ test("a band too narrow for both floors is not transactable", () => {
   // ⭐ Structural, answered without a quote from anybody: floors sum to 4, the band's tau is 1.
   assert.equal(transactable(2, 2, money(100, 1)), false);
   assert.equal(transactable(2, 2, money(100, 2)), true);
+});
+
+test("a negative or non-finite floor is not a floor", () => {
+  const band = money(100, 5);
+  for (const bad of [-1, NaN, Infinity]) {
+    assert.equal(transactable(bad, 1, band), false);
+    assert.equal(transactable(1, bad, band), false);
+    assert.equal(transactionInterval(bad, 1, band), null);
+    // ⚠️ Including against an unknown price, which is otherwise always transactable.
+    assert.equal(transactable(bad, 1, unknown(UNIT.MONEY)), false);
+  }
+});
+
+// --- trading ---------------------------------------------------------------
+
+test("the transaction interval gives up each side's floor", () => {
+  // Band [90, 110]; the seller cannot resolve the bottom 3, the buyer the top 2.
+  const got = transactionInterval(2, 3, money(100, 10));
+  assert.deepEqual([got.lo, got.hi, got.unit], [93, 108, UNIT.MONEY]);
+});
+
+test("floors that exactly fill the band leave a single price", () => {
+  const got = transactionInterval(10, 10, money(100, 10));
+  assert.deepEqual([got.lo, got.hi], [100, 100]);
+});
+
+test("no room and no quote are different answers", () => {
+  // ⚠️ The donor returned the same null for both.
+  assert.equal(transactionInterval(2, 2, money(100, 1)), null);
+  const unquoted = transactionInterval(2, 2, unknown(UNIT.MONEY));
+  assert.ok(isUnknown(unquoted));
+  assert.equal(unquoted.unit, UNIT.MONEY);
+});
+
+test("the trading spread is set by the best single observer", () => {
+  assert.equal(tradingSpread([4, 1.5, 9]), 3);
+  assert.equal(tradingSpread([2]), 4);
+  assert.throws(() => tradingSpread([]), (e) => e instanceof CellError && e.code === "empty");
+  assert.throws(() => tradingSpread([2, 0]), (e) => e.code === "zero_floor");
+  assert.throws(() => tradingSpread([2, NaN]), (e) => e.code === "zero_floor");
+});
+
+test("the information spread is the width all observers support", () => {
+  const cells = [money(100, 10), money(104, 8), money(97, 9)];
+  // [90,110] ∩ [96,112] ∩ [88,106] = [96,106].
+  assert.equal(informationSpread(cells), 10);
+  // Narrowest single cell is 16 wide, so the other two bought (16 - 10) / 2 = 3.
+  assert.equal(informationPremium(cells), 3);
+});
+
+test("observers who agree exactly buy nothing", () => {
+  // ⚠️ The case the donor's quadrature formula gets wrong: it would report 20/sqrt(2) = 14.1
+  // and a premium of 2.9 from a second observer who said nothing new.
+  const cells = [money(100, 10), money(100, 10)];
+  assert.equal(informationSpread(cells), 20);
+  assert.equal(informationPremium(cells), 0);
+  assert.equal(informationPremium([money(100, 10)]), 0);
+});
+
+test("the premium is never negative", () => {
+  const fields = [
+    [money(10, 1), money(10.5, 3)],
+    [money(10, 5), money(12, 5), money(8, 5)],
+    [money(10, 1), unknown(UNIT.MONEY)],
+  ];
+  for (const cells of fields) assert.ok(informationPremium(cells) >= 0);
+});
+
+test("contradicting observers have no joint spread and no premium", () => {
+  // ⚠️ `null`, not zero and not an average. Same rule as `intersect`.
+  const cells = [money(10, 1), money(50, 1)];
+  assert.equal(informationSpread(cells), null);
+  assert.equal(informationPremium(cells), null);
+});
+
+test("an unmeasured field bought nothing", () => {
+  const cells = [unknown(UNIT.MONEY), unknown(UNIT.MONEY)];
+  assert.equal(informationSpread(cells), Infinity);
+  assert.equal(informationPremium(cells), 0);
+});
+
+test("spreads refuse an empty field and mixed units", () => {
+  assert.throws(() => informationSpread([]), (e) => e.code === "empty");
+  assert.throws(() => informationPremium([]), (e) => e.code === "empty");
+  assert.throws(
+    () => informationSpread([money(10, 1), cell(0, 10, UNIT.MILLIS)]),
+    (e) => e.code === "unit_mismatch"
+  );
+});
+
+// --- the clock stack --------------------------------------------------------
+
+test("the schedule level is the headway and the transaction level has no floor", () => {
+  assert.equal(LEVELS.SCHEDULE.floorMs, HEADWAY_MS);
+  assert.equal(LEVELS.ATOMIC.floorMs, 1e-5);
+  assert.equal(LEVELS.RECEIVER.floorMs, 1.0);
+  // ⚠️ Not zero and not a large number: a transaction clock is not in milliseconds.
+  assert.equal(LEVELS.TRANSACTION.floorMs, null);
+  assert.equal(LEVELS.TRANSACTION.name, "transaction");
+  assert.ok(Object.isFrozen(LEVELS) && Object.isFrozen(LEVELS.ATOMIC));
+});
+
+test("a transaction clock advances by magnitude and keeps the moment", () => {
+  const clock = new TransactionClock();
+  assert.equal(clock.lambda, 0);
+  assert.equal(clock.advance(1, stamp(1_000, 50), "metered probe"), 1);
+  assert.equal(clock.advance(2.5, stamp(2_000, 50), "leg committed"), 3.5);
+  assert.equal(clock.events.length, 2);
+  assert.deepEqual(clock.events[1], {
+    lambda: 3.5,
+    magnitude: 2.5,
+    stamp: stamp(2_000, 50),
+    label: "leg committed",
+  });
+});
+
+test("nothing happening is not an event", () => {
+  // ⭐ The property that separates "idle" from "stale": looking does not advance the clock.
+  const clock = new TransactionClock();
+  for (const magnitude of [0, -1, NaN, Infinity]) {
+    assert.equal(clock.advance(magnitude, stamp(1_000, 50), "nothing"), 0);
+  }
+  assert.equal(clock.events.length, 0);
+  assert.equal(clock.advancedSince(0), false);
+});
+
+test("advancedSince is strict", () => {
+  const clock = new TransactionClock();
+  clock.advance(1, stamp(1_000, 50));
+  const mark = clock.lambda;
+  assert.equal(clock.advancedSince(mark), false);
+  clock.advance(0.25, stamp(2_000, 50));
+  assert.equal(clock.advancedSince(mark), true);
+});
+
+test("a ratio against a stopped clock is undefined, not infinite", () => {
+  const busy = new TransactionClock();
+  const idle = new TransactionClock();
+  busy.advance(6, stamp(1_000, 50));
+  assert.equal(busy.ratioTo(idle), null);
+  const slow = new TransactionClock();
+  slow.advance(2, stamp(1_000, 50));
+  assert.equal(busy.ratioTo(slow), 3);
+  assert.equal(idle.ratioTo(slow), 0);
+});
+
+test("a transaction clock cannot be wound back from outside", () => {
+  // ⚠️ No Rust twin: there the fields are private and this does not compile. Here it has to
+  // be a test, because a writable `lambda` would be a decrement path by assignment.
+  const clock = new TransactionClock();
+  clock.advance(3, stamp(1_000, 50));
+  assert.throws(() => {
+    clock.lambda = 0;
+  }, TypeError);
+  clock.events.pop();
+  assert.equal(clock.events.length, 1);
+  assert.equal(clock.lambda, 3);
 });

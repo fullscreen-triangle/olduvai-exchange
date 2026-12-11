@@ -25,7 +25,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { cell, unknown, isUnknown, width, mid, stamp, compose } from "./cell.js";
-import { EXPOSURE_UNIT, evidence, JourneyCell } from "./journey.js";
+import { EXPOSURE_UNIT, DEFAULT_BETA, evidence, JourneyCell, surveyField } from "./journey.js";
 import {
   EXPOSURE_MAX,
   HORIZON_SATURATION,
@@ -33,6 +33,8 @@ import {
   FORECAST_FLOOR,
   FORECAST_STEP_MS,
   DRIVERS,
+  ROAD_DRIVERS,
+  DRIVER_PROFILES,
   projectExposure,
   horizonWidening,
   exposureCell,
@@ -311,7 +313,17 @@ test("the band is clamped to the scale at both ends", () => {
     snow: { "1h": 10 },
     visibility: 100,
   };
-  assert.equal(exposureCell(blizzard, 48 * HOUR).cell.hi, EXPOSURE_MAX);
+  // ⚠️ This asserted `=== EXPOSURE_MAX`, and passed only because the horizon ceiling was still on
+  // the donor's [0, 10] scale: 0.866 a side pushed any storm's upper bound past 1, so the clamp
+  // always bound. With the ceiling rescaled the widest band is 0.035 + 0.087 a side and this
+  // blizzard (exposure 0.805: no rain, and heat and ice cannot both be present) tops out at
+  // 0.92 — inside the scale, which is the bound doing its job. The contract the clamp protects
+  // is `hi <= EXPOSURE_MAX`, and that is what is asserted now, at any horizon.
+  for (const h of [0, 48 * HOUR, Infinity]) {
+    const c = exposureCell(blizzard, h).cell;
+    assert.ok(c.hi <= EXPOSURE_MAX && c.lo >= 0, `[${c.lo}, ${c.hi}] left the scale at ${h}`);
+  }
+  assert.ok(exposureCell(blizzard, 48 * HOUR).cell.hi > 0.9);
 });
 
 test("a distant forecast is wider than a near one for the same weather", () => {
@@ -522,4 +534,143 @@ test("a reading adapts to the probe result shape", () => {
   assert.equal(res.stamp, r.stamp);
   assert.equal(res.source, "current-as-proxy");
   assert.deepEqual(asProbeResult(null), { ok: false, reason: "no reading" });
+});
+
+// --- the scale: beta and the horizon ceiling live on [0, 1] too -----------------
+
+/** A blizzard: hard frost, gale, heavy snow, no visibility. Every field present. */
+const BLIZZARD = Object.freeze({
+  main: { temp: -8 },
+  wind: { speed: 24, gust: 32 },
+  weather: [{ id: 602, main: "Snow" }],
+  snow: { "1h": 6 },
+  visibility: 400,
+});
+
+const legWith = (id, reading) => {
+  const jc = new JourneyCell(id, { at: at() });
+  jc.observe(
+    evidence("weather", null, null, {
+      stamp: reading.stamp,
+      weatherCell: reading.cell,
+      weatherDrivers: reading.drivers,
+    })
+  );
+  return jc;
+};
+
+test("a clear day and a blizzard separate on the weather dimension", () => {
+  // ⚠️ The regression this guards. Exposure was rescaled from the donor's [0, 10] to [0, 1] and
+  // the separation floor was not: `DEFAULT_BETA.weather` stayed at 0.8, which on a unit range
+  // asks for a gap of four fifths of everything there is. Measured before the fix: calm
+  // [0.000, 0.035] against blizzard [0.770, 0.840], gap 0.735 — *not separated*, at zero
+  // horizon, with every field present. The weather dimension could only ever decline.
+  const calm = legWith("calm", weatherReading({ observation: CALM, now: at() }));
+  const storm = legWith("storm", weatherReading({ observation: BLIZZARD, now: at() }));
+  const s = surveyField([storm, calm], DEFAULT_BETA.weather, "weather", at());
+  assert.equal(s.state, "convergent");
+  assert.equal(s.leader, "calm");
+  assert.equal(s.callWouldHelp, false);
+});
+
+test("they still separate from current conditions six hours ahead", () => {
+  // ⚠️ The second half of the same miss. `HORIZON_SATURATION` kept the donor's number, sqrt(3)/2,
+  // which on [0, 10] was 9% of the range and on [0, 1] is 87% of it: by six hours the widening
+  // alone was 0.433 a side, calm read [0, 0.468], the blizzard [0.337, 1], and they overlapped.
+  const arrivalMs = T0 + 6 * HOUR;
+  const calm = legWith("calm", weatherReading({ observation: CALM, arrivalMs, now: at() }));
+  const storm = legWith("storm", weatherReading({ observation: BLIZZARD, arrivalMs, now: at() }));
+  const s = surveyField([storm, calm], DEFAULT_BETA.weather, "weather", at());
+  assert.equal(s.state, "convergent");
+  assert.equal(s.leader, "calm");
+});
+
+test("two fair days do not separate, so the floor is not merely small", () => {
+  // ⭐ The other direction. A beta small enough to separate anything would be as useless as one
+  // that separates nothing: 15 degrees and still against 17 degrees and a light breeze is not
+  // a difference anyone should be routed on.
+  const a = legWith("a", weatherReading({ observation: CALM, now: at() }));
+  const b = legWith(
+    "b",
+    weatherReading({ observation: withMain({ main: { temp: 17 }, wind: { speed: 5 } }), now: at() })
+  );
+  const s = surveyField([a, b], DEFAULT_BETA.weather, "weather", at());
+  assert.equal(s.state, "declined");
+});
+
+test("the horizon ceiling leaves room inside the scale", () => {
+  // ⚠️ The ceiling is only a claim if it can bind. At sqrt(3)/2 it exceeded half the range, so
+  // the clamp to [0, 1] always bound first and "bounded divergence" was untestable: every
+  // far-horizon band was simply the whole scale. Below a half-range it is the corollary, not
+  // the clamp, that limits a mid-scale forecast.
+  assert.ok(FORECAST_FLOOR + HORIZON_SATURATION < EXPOSURE_MAX / 2);
+  const far = exposureCell(withMain({ main: { temp: -2 }, wind: { speed: 21 } }), 1e15).cell;
+  assert.ok(far.lo > 0 && far.hi < EXPOSURE_MAX, `[${far.lo}, ${far.hi}] hit the clamp`);
+});
+
+// ---------------------------------------------------------------------------
+// The road profile
+// ---------------------------------------------------------------------------
+
+/** A day of heavy rain and nothing else: 20 C, light wind, 8 mm in the hour, clear visibility. */
+const DOWNPOUR = {
+  main: { temp: 20 },
+  wind: { speed: 3 },
+  rain: { "1h": 8 },
+  visibility: 10_000,
+  weather: [{ main: "Rain", id: 0 }],
+};
+
+test("the default profile is the rail one, so nothing that existed changes", () => {
+  assert.equal(DRIVER_PROFILES.rail, DRIVERS);
+  assert.deepEqual(projectExposure(DOWNPOUR), projectExposure(DOWNPOUR, DRIVERS));
+  assert.deepEqual(exposureCell(DOWNPOUR, 0), exposureCell(DOWNPOUR, 0, DRIVERS));
+});
+
+test("heavy rain is a much larger share of exposure for a lorry than for a train", () => {
+  // ⭐ The reason the second table exists. Same weather, same severity scores; what differs is
+  // what that severity costs.
+  const rail = projectExposure(DOWNPOUR, DRIVERS);
+  const road = projectExposure(DOWNPOUR, ROAD_DRIVERS);
+  assert.deepEqual(road.scores, rail.scores);
+  assert.ok(road.exposure > rail.exposure * 2, `${road.exposure} vs ${rail.exposure}`);
+});
+
+test("the two profiles disagree about which of rain and wind is worse, in the stated direction", () => {
+  const gale = { main: { temp: 20 }, wind: { speed: 26 }, visibility: 10_000, weather: [{ main: "Clouds", id: 0 }] };
+  assert.ok(projectExposure(gale, DRIVERS).exposure > projectExposure(DOWNPOUR, DRIVERS).exposure);
+  assert.ok(projectExposure(DOWNPOUR, ROAD_DRIVERS).exposure > projectExposure(gale, ROAD_DRIVERS).exposure);
+});
+
+test("a profile's exposure stays on the scale, and a clear day is zero under either", () => {
+  const clear = { main: { temp: 20 }, wind: { speed: 2 }, visibility: 10_000, weather: [{ main: "Clouds", id: 0 }] };
+  const worst = {
+    main: { temp: -10 },
+    wind: { speed: 40 },
+    rain: { "1h": 50 },
+    snow: { "1h": 50 },
+    visibility: 0,
+    weather: [{ main: "Snow", id: 0 }],
+  };
+  for (const profile of Object.values(DRIVER_PROFILES)) {
+    assert.equal(projectExposure(clear, profile).exposure, 0);
+    const e = projectExposure(worst, profile).exposure;
+    assert.ok(e > 0.5 && e <= EXPOSURE_MAX, String(e));
+  }
+});
+
+test("a reading names its drivers from the profile it was asked under", () => {
+  const road = weatherReading({ observation: DOWNPOUR, now: at(), drivers: ROAD_DRIVERS });
+  assert.equal(road.drivers[0], "rain");
+  const rail = weatherReading({ observation: DOWNPOUR, now: at() });
+  assert.ok(road.cell.lo > rail.cell.hi, "a downpour should separate road exposure from rail");
+});
+
+test("a downpour and a dry day separate on the road profile at the default weather beta", () => {
+  const dry = { main: { temp: 20 }, wind: { speed: 2 }, visibility: 10_000, weather: [{ main: "Clouds", id: 0 }] };
+  const a = legWith("wet", weatherReading({ observation: DOWNPOUR, now: at(), drivers: ROAD_DRIVERS }));
+  const b = legWith("dry", weatherReading({ observation: dry, now: at(), drivers: ROAD_DRIVERS }));
+  const s = surveyField([a, b], DEFAULT_BETA.weather, "weather", at());
+  assert.equal(s.state, "convergent");
+  assert.equal(s.leader, "dry");
 });

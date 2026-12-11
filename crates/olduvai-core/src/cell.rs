@@ -152,6 +152,10 @@ impl Cell {
     /// `hi < lo` so that a NaN bound fails it — NaN compares false to everything, and the
     /// negated form is the one that catches it.
     pub fn new(lo: f64, hi: f64, unit: CellUnit) -> Result<Cell, CellError> {
+        // ⚠️ Clippy's `partial_cmp` suggestion is declined here and at every negated comparison
+        // in this file, for the reason `orbit.rs` gives: `!(a >= b)` is true for NaN and `a < b`
+        // is not, and catching NaN is what the negated form is for.
+        #[allow(clippy::neg_cmp_op_on_partial_ord)]
         if !(hi >= lo) {
             return Err(CellError::NotAnInterval);
         }
@@ -167,6 +171,7 @@ impl Cell {
     /// ⚠️ `beta` must exceed [`MIN_HALF_WIDTH`]. A zero floor asserts a point, and a point is
     /// exactly the claim this whole module exists to make unrepresentable.
     pub fn from_floor(mid: f64, beta: f64, unit: CellUnit) -> Result<Cell, CellError> {
+        #[allow(clippy::neg_cmp_op_on_partial_ord)]
         if !(beta > MIN_HALF_WIDTH) {
             return Err(CellError::ZeroFloor);
         }
@@ -461,8 +466,12 @@ pub fn rank(cells: &[Cell], beta: f64, lower_is_better: bool) -> Ranking {
         };
     }
 
-    let mut known: Vec<usize> = (0..cells.len()).filter(|&i| !cells[i].is_unknown()).collect();
-    let unknown: Vec<usize> = (0..cells.len()).filter(|&i| cells[i].is_unknown()).collect();
+    let mut known: Vec<usize> = (0..cells.len())
+        .filter(|&i| !cells[i].is_unknown())
+        .collect();
+    let unknown: Vec<usize> = (0..cells.len())
+        .filter(|&i| cells[i].is_unknown())
+        .collect();
 
     let key = |i: usize| -> f64 {
         if lower_is_better {
@@ -471,7 +480,11 @@ pub fn rank(cells: &[Cell], beta: f64, lower_is_better: bool) -> Ranking {
             -cells[i].hi
         }
     };
-    known.sort_by(|&a, &b| key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal));
+    known.sort_by(|&a, &b| {
+        key(a)
+            .partial_cmp(&key(b))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
 
     let mut ranked = known.clone();
     ranked.extend(unknown);
@@ -533,6 +546,7 @@ pub const DEFAULT_CLOCK_FLOOR_MS: f64 = 30_000.0;
 /// Returns zero for a non-positive or non-finite age: evidence from the future is a clock
 /// problem, and widening on it would let a bad clock erase good evidence.
 pub fn staleness_widening(age_ms: f64, rate_per_headway: f64) -> f64 {
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
     if !(age_ms > 0.0) || !age_ms.is_finite() {
         return 0.0;
     }
@@ -600,13 +614,316 @@ impl Stamp {
 /// ⚠️ Falls back to [`DEFAULT_CLOCK_FLOOR_MS`] with fewer than two sources, because disagreement
 /// is not defined for one. That fallback is the honest answer, not a failure path.
 pub fn clock_floor_from_sources(offsets_ms: &[f64]) -> f64 {
-    let finite: Vec<f64> = offsets_ms.iter().copied().filter(|v| v.is_finite()).collect();
+    let finite: Vec<f64> = offsets_ms
+        .iter()
+        .copied()
+        .filter(|v| v.is_finite())
+        .collect();
     if finite.len() < 2 {
         return DEFAULT_CLOCK_FLOOR_MS;
     }
     let lo = finite.iter().copied().fold(f64::INFINITY, f64::min);
     let hi = finite.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     ((hi - lo) / 2.0).max(MIN_HALF_WIDTH)
+}
+
+// ---------------------------------------------------------------------------
+// The clock stack
+// ---------------------------------------------------------------------------
+
+/// The four clocks a claim can be stamped against, coarsest last.
+///
+/// ⭐ The reason this is a stack and not one clock: two agents accumulate at different rates. One
+/// whose next leg is forty minutes out sits idle; one mid-transfer churns. Under a transaction
+/// clock alone the idle one is *frozen*, and comparing its claim against a busy one's is
+/// meaningless — "nothing is happening economically" and "this evidence is stale" look identical.
+/// Keeping a wall-time level beside the transaction level is what tells them apart.
+///
+/// ⚠️ The floors are **authored**, with the standing of [`HEADWAY_MS`] and not of a measurement.
+/// `Receiver` in particular is a placeholder for a per-device figure: the measured value is
+/// [`clock_floor_from_sources`], and this constant is what a caller gets before it has one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClockLevel {
+    /// Satellite system time. Given rather than measured, to about ten nanoseconds.
+    Atomic,
+    /// A receiver's own solution for that time.
+    Receiver,
+    /// The schedule's grain: one headway.
+    Schedule,
+    /// Accumulated economic activity. See [`TransactionClock`].
+    Transaction,
+}
+
+impl ClockLevel {
+    /// The floor on a stamp taken at this level, in milliseconds.
+    ///
+    /// ⚠️ `None` for [`ClockLevel::Transaction`], and that is not a missing value. A transaction
+    /// clock does not measure milliseconds at all — it advances by magnitude of activity — so it
+    /// has no floor *in this unit*. Returning a number here would invite adding it to one of the
+    /// other three.
+    pub fn floor_ms(&self) -> Option<f64> {
+        match self {
+            ClockLevel::Atomic => Some(1e-5),
+            ClockLevel::Receiver => Some(1.0),
+            ClockLevel::Schedule => Some(HEADWAY_MS),
+            ClockLevel::Transaction => None,
+        }
+    }
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            ClockLevel::Atomic => "atomic",
+            ClockLevel::Receiver => "receiver",
+            ClockLevel::Schedule => "schedule",
+            ClockLevel::Transaction => "transaction",
+        }
+    }
+}
+
+/// One advance of a [`TransactionClock`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TransactionEvent {
+    /// The clock's reading *after* this event.
+    pub lambda: f64,
+    /// How much this event advanced it.
+    pub magnitude: f64,
+    /// When, on the wall clock, with that moment's own floor.
+    pub stamp: Stamp,
+    pub label: String,
+}
+
+/// A clock that advances by economic activity rather than by elapsed time.
+///
+/// `Λ(t) = ∫|Γ(s)| ds` — the running total of how much has been committed. Paying for a metered
+/// probe advances it; committing to a leg advances it; standing on a platform does not.
+///
+/// ⭐ It is kept **beside** wall time, never instead of it. An agent with `dΛ = 0` is one for
+/// which nothing has happened economically, which is a different statement from its evidence
+/// being old, and the two are distinguishable only because each event also carries a [`Stamp`].
+///
+/// ⚠️ Pure, like everything else here: [`TransactionClock::advance`] takes the moment it is
+/// told. The source framework's caller read the wall clock at the call site; this one cannot,
+/// for the reason in the module doc — a fold over a log must give the same bytes every time.
+///
+/// ⚠️ **No decrement.** There is no method that lowers `lambda` and there must not be one: the
+/// reading is a monotone count of what was committed, and a clock that can be wound back cannot
+/// answer "has anything happened since".
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct TransactionClock {
+    lambda: f64,
+    events: Vec<TransactionEvent>,
+}
+
+impl TransactionClock {
+    pub fn new() -> TransactionClock {
+        TransactionClock::default()
+    }
+
+    /// The current reading.
+    pub fn lambda(&self) -> f64 {
+        self.lambda
+    }
+
+    /// Every advance so far, oldest first.
+    pub fn events(&self) -> &[TransactionEvent] {
+        &self.events
+    }
+
+    /// Accumulate `magnitude` of activity at `at`, returning the new reading.
+    ///
+    /// ⚠️ A zero, negative, NaN or infinite magnitude advances nothing **and records nothing**.
+    /// "Nothing happened" is not an event; logging it would make the event count grow with the
+    /// number of times somebody looked, which is the thing this clock exists not to measure.
+    pub fn advance(&mut self, magnitude: f64, at: Stamp, label: &str) -> f64 {
+        #[allow(clippy::neg_cmp_op_on_partial_ord)]
+        if !(magnitude > 0.0) || !magnitude.is_finite() {
+            return self.lambda;
+        }
+        self.lambda += magnitude;
+        self.events.push(TransactionEvent {
+            lambda: self.lambda,
+            magnitude,
+            stamp: at,
+            label: label.to_string(),
+        });
+        self.lambda
+    }
+
+    /// How fast this clock has run relative to `other`.
+    ///
+    /// ⚠️ `None` when `other` has not advanced. The source framework answered `Infinity` there;
+    /// a ratio against a stopped clock is undefined rather than infinitely large, and an
+    /// infinity would survive into any arithmetic done with it looking like a measurement.
+    pub fn ratio_to(&self, other: &TransactionClock) -> Option<f64> {
+        if other.lambda > 0.0 {
+            Some(self.lambda / other.lambda)
+        } else {
+            None
+        }
+    }
+
+    /// Has anything been committed since the reading `mark`?
+    pub fn advanced_since(&self, mark: f64) -> bool {
+        self.lambda > mark
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Trading: can this be agreed, where, and what did a second observer buy
+// ---------------------------------------------------------------------------
+
+/// Can a trade happen at all, given what each side can resolve?
+///
+/// A trade needs *room*: the price band must be at least as wide as the two sides' own price
+/// floors together, or there is no interval inside which both can agree without one of them
+/// claiming a precision it does not have. `tau` is the band's half-width, and the condition is
+/// `buyer_floor + seller_floor <= 2 * tau`.
+///
+/// ⭐ Structural, and answerable with no quote from anybody.
+///
+/// ⚠️ **An unknown price is transactable**, and the asymmetry is the point: an unquoted
+/// commodity is not *unbuyable*, it is *unrankable*. Conflating the two is what forces a
+/// fabricated price, because the system would have to invent a number to admit the trade at all.
+///
+/// ⚠️ A floor that is negative or not finite is not a floor, and nothing is transactable against
+/// one. Without this a negative floor would satisfy the inequality trivially and
+/// [`transaction_interval`] would hand back an interval wider than the price band it came from.
+///
+/// This existed first in `web/src/lib/silk/cell.js`, as one of two helpers "with no Rust
+/// counterpart". It has one now, because [`transaction_interval`] is defined in terms of it and
+/// a definition cannot rest on the copy.
+pub fn transactable(buyer_floor: f64, seller_floor: f64, price: &Cell) -> bool {
+    if !valid_floor(buyer_floor) || !valid_floor(seller_floor) {
+        return false;
+    }
+    if price.is_unknown() {
+        return true;
+    }
+    buyer_floor + seller_floor <= price.width()
+}
+
+fn valid_floor(floor: f64) -> bool {
+    floor.is_finite() && floor >= 0.0
+}
+
+/// Where a deal can actually land: `[P − τ + S_seller, P + τ − S_buyer]`.
+///
+/// Each side gives up its own floor from the end of the band that favours it. What is left is
+/// the set of prices both can agree to *and tell apart from the edge of the band*.
+///
+/// - `None` — the transaction condition fails. There is no room.
+/// - `Some(unknown)` — the price itself is unknown.
+///
+/// ⚠️ The second case departs from the source framework, which answered `null` for both. Those
+/// are opposite situations: one says no deal is possible, the other says nobody has quoted yet.
+/// Returning the same value for both would be [`transactable`]'s asymmetry thrown away one
+/// function later, so an unknown price yields an unknown interval — it composes, it ranks, it
+/// never wins.
+pub fn transaction_interval(buyer_floor: f64, seller_floor: f64, price: &Cell) -> Option<Cell> {
+    if !transactable(buyer_floor, seller_floor, price) {
+        return None;
+    }
+    if price.is_unknown() {
+        return Some(Cell::unknown(price.unit));
+    }
+    // `transactable` established `seller_floor + buyer_floor <= hi - lo`, so `lo <= hi` below.
+    Some(Cell {
+        lo: price.lo + seller_floor,
+        hi: price.hi - buyer_floor,
+        unit: price.unit,
+    })
+}
+
+/// The trading spread, `Ξ_T = 2 · min βᵢ`: what the **best single** observer resolves.
+///
+/// `floors` are half-widths, one per observer.
+///
+/// ⚠️ An empty slice is [`CellError::Empty`] and a floor at or below [`MIN_HALF_WIDTH`] is
+/// [`CellError::ZeroFloor`] — the same two refusals [`compose`] and [`Cell::from_floor`] make,
+/// for the same reasons. The source framework answered `Infinity` for no observers; here "no
+/// observers" is a caller error, not an infinitely wide spread somebody measured.
+pub fn trading_spread(floors: &[f64]) -> Result<f64, CellError> {
+    if floors.is_empty() {
+        return Err(CellError::Empty);
+    }
+    let mut best = f64::INFINITY;
+    for &beta in floors {
+        #[allow(clippy::neg_cmp_op_on_partial_ord)]
+        if !(beta > MIN_HALF_WIDTH) {
+            return Err(CellError::ZeroFloor);
+        }
+        best = best.min(beta);
+    }
+    Ok(2.0 * best)
+}
+
+/// The information spread: the width of what a set of observers support **jointly**.
+///
+/// `Ok(None)` when they contradict one another — there is no interval all of them support.
+///
+/// # ⚠️ Not the source framework's formula, and the difference is the point
+///
+/// The source computed this from the observers' *floors alone*, in quadrature:
+/// `2 · sqrt(1 / Σ 1/βᵢ²)`, so that `n` equal observers resolve `β/√n`. That treats a half-width
+/// as a standard deviation and assumes the observers are independent. Neither holds here:
+///
+/// - A cell in this module is a **bound**, not a spread. [`Cell::intersect`] is the only
+///   operation that narrows one, and two observers who both report `[0, 10]` intersect to
+///   `[0, 10]` — not to the `[1.5, 8.5]` quadrature would announce. A floor-only formula would
+///   manufacture narrowing that no observation produced.
+/// - Independence is exactly what is not known. `notes/38` §3.1 leaves open whether this
+///   system's four position sources are four channels or one counted four times, and a formula
+///   that assumes the answer would assert it.
+///
+/// ⭐ **So it is measured instead of derived.** Given the cells the observers actually returned,
+/// the joint resolution is the width of their intersection — which is what the framework's
+/// theorem is *about*, computed from evidence rather than from a count. The guarantee survives
+/// and is no longer conditional: an intersection is never wider than its narrowest member, so
+/// `Ξ_I <= Ξ_T` always, with equality when the extra observers taught nothing.
+pub fn information_spread(cells: &[Cell]) -> Result<Option<f64>, CellError> {
+    Ok(joint(cells)?.map(|c| c.width()))
+}
+
+/// What the additional observers bought: `Π = (Ξ_T − Ξ_I) / 2`, as a half-width.
+///
+/// `Ξ_T` is the width of the narrowest single cell and `Ξ_I` is [`information_spread`].
+///
+/// - `Ok(None)` — the observers contradict one another. ⚠️ Not zero: a contradiction is not "no
+///   gain", it is the most informative thing the set could have said, and
+///   [`Cell::intersect`]'s `None` is passed through rather than flattened.
+/// - `Ok(Some(0.0))` — nothing was gained. One observer; or several that agree exactly; or
+///   nobody measured anything, in which case the fan-out bought nothing and says so.
+///
+/// ⭐ Never negative, by construction, which is the form of the source framework's theorem that
+/// holds without assuming independence. See [`information_spread`].
+pub fn information_premium(cells: &[Cell]) -> Result<Option<f64>, CellError> {
+    let Some(joint) = joint(cells)? else {
+        return Ok(None);
+    };
+    let narrowest = cells
+        .iter()
+        .map(|c| c.width())
+        .fold(f64::INFINITY, f64::min);
+    if !narrowest.is_finite() {
+        return Ok(Some(0.0));
+    }
+    Ok(Some((narrowest - joint.width()) / 2.0))
+}
+
+/// The interval every cell supports, or `None` if there is none.
+fn joint(cells: &[Cell]) -> Result<Option<Cell>, CellError> {
+    let Some((first, rest)) = cells.split_first() else {
+        return Err(CellError::Empty);
+    };
+    let mut acc = *first;
+    for c in rest {
+        match acc.intersect(c)? {
+            Some(narrowed) => acc = narrowed,
+            None => return Ok(None),
+        }
+    }
+    Ok(Some(acc))
 }
 
 #[cfg(test)]
@@ -644,7 +961,10 @@ mod tests {
             Cell::new(0.0, f64::NAN, CellUnit::Money),
             Err(CellError::NotAnInterval)
         );
-        assert_eq!(Cell::new(2.0, 1.0, CellUnit::Money), Err(CellError::NotAnInterval));
+        assert_eq!(
+            Cell::new(2.0, 1.0, CellUnit::Money),
+            Err(CellError::NotAnInterval)
+        );
     }
 
     #[test]
@@ -747,7 +1067,10 @@ mod tests {
             Cell::new(90.0, 91.0, CellUnit::Money).unwrap(),
             Cell::unknown(CellUnit::Money),
         ];
-        assert!(matches!(rank(&cells, 1.0, true), Ranking::Convergent { leader: 0, .. }));
+        assert!(matches!(
+            rank(&cells, 1.0, true),
+            Ranking::Convergent { leader: 0, .. }
+        ));
     }
 
     #[test]
@@ -769,7 +1092,10 @@ mod tests {
 
     #[test]
     fn an_all_unknown_field_declines_honestly() {
-        let cells = [Cell::unknown(CellUnit::Money), Cell::unknown(CellUnit::Money)];
+        let cells = [
+            Cell::unknown(CellUnit::Money),
+            Cell::unknown(CellUnit::Money),
+        ];
         assert!(matches!(rank(&cells, 1.0, true), Ranking::Declined { .. }));
     }
 
@@ -844,5 +1170,193 @@ mod tests {
         // quantity with no source at all.
         assert_eq!(compose(&[]), Err(CellError::Empty));
         assert_eq!(compose_worst(&[]), Err(CellError::Empty));
+    }
+
+    // --- the clock stack ---------------------------------------------------
+
+    #[test]
+    fn the_schedule_level_is_the_headway_and_the_transaction_level_has_no_floor() {
+        assert_eq!(ClockLevel::Schedule.floor_ms(), Some(HEADWAY_MS));
+        assert_eq!(ClockLevel::Atomic.floor_ms(), Some(1e-5));
+        assert_eq!(ClockLevel::Receiver.floor_ms(), Some(1.0));
+        // ⚠️ Not zero and not a large number: a transaction clock is not in milliseconds.
+        assert_eq!(ClockLevel::Transaction.floor_ms(), None);
+        assert_eq!(ClockLevel::Transaction.name(), "transaction");
+    }
+
+    #[test]
+    fn a_transaction_clock_advances_by_magnitude_and_keeps_the_moment() {
+        let mut clock = TransactionClock::new();
+        assert_eq!(clock.lambda(), 0.0);
+        assert_eq!(
+            clock.advance(1.0, Stamp::new(1_000.0, 50.0), "metered probe"),
+            1.0
+        );
+        assert_eq!(
+            clock.advance(2.5, Stamp::new(2_000.0, 50.0), "leg committed"),
+            3.5
+        );
+        assert_eq!(clock.events().len(), 2);
+        assert_eq!(clock.events()[1].lambda, 3.5);
+        assert_eq!(clock.events()[1].magnitude, 2.5);
+        assert_eq!(clock.events()[1].stamp, Stamp::new(2_000.0, 50.0));
+        assert_eq!(clock.events()[1].label, "leg committed");
+    }
+
+    #[test]
+    fn nothing_happening_is_not_an_event() {
+        // ⭐ The property that separates "idle" from "stale": looking does not advance the clock.
+        let mut clock = TransactionClock::new();
+        let at = Stamp::new(1_000.0, 50.0);
+        for magnitude in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(clock.advance(magnitude, at, "nothing"), 0.0);
+        }
+        assert!(clock.events().is_empty());
+        assert!(!clock.advanced_since(0.0));
+    }
+
+    #[test]
+    fn advanced_since_is_strict() {
+        let mut clock = TransactionClock::new();
+        clock.advance(1.0, Stamp::new(1_000.0, 50.0), "");
+        let mark = clock.lambda();
+        assert!(!clock.advanced_since(mark));
+        clock.advance(0.25, Stamp::new(2_000.0, 50.0), "");
+        assert!(clock.advanced_since(mark));
+    }
+
+    #[test]
+    fn a_ratio_against_a_stopped_clock_is_undefined_not_infinite() {
+        let mut busy = TransactionClock::new();
+        let idle = TransactionClock::new();
+        busy.advance(6.0, Stamp::new(1_000.0, 50.0), "");
+        assert_eq!(busy.ratio_to(&idle), None);
+        let mut slow = TransactionClock::new();
+        slow.advance(2.0, Stamp::new(1_000.0, 50.0), "");
+        assert_eq!(busy.ratio_to(&slow), Some(3.0));
+        assert_eq!(idle.ratio_to(&slow), Some(0.0));
+    }
+
+    // --- trading -----------------------------------------------------------
+
+    fn money(mid: f64, beta: f64) -> Cell {
+        Cell::from_floor(mid, beta, CellUnit::Money).unwrap()
+    }
+
+    #[test]
+    fn an_unknown_price_is_unrankable_but_not_unbuyable() {
+        assert!(transactable(2.0, 2.0, &Cell::unknown(CellUnit::Money)));
+    }
+
+    #[test]
+    fn a_band_too_narrow_for_both_floors_is_not_transactable() {
+        // ⭐ Structural: the floors sum to 4, so the band needs a half-width of at least 2.
+        assert!(!transactable(2.0, 2.0, &money(100.0, 1.0)));
+        assert!(transactable(2.0, 2.0, &money(100.0, 2.0)));
+    }
+
+    #[test]
+    fn a_negative_or_non_finite_floor_is_not_a_floor() {
+        let band = money(100.0, 5.0);
+        for bad in [-1.0, f64::NAN, f64::INFINITY] {
+            assert!(!transactable(bad, 1.0, &band));
+            assert!(!transactable(1.0, bad, &band));
+            assert_eq!(transaction_interval(bad, 1.0, &band), None);
+            // ⚠️ Including against an unknown price, which is otherwise always transactable.
+            assert!(!transactable(bad, 1.0, &Cell::unknown(CellUnit::Money)));
+        }
+    }
+
+    #[test]
+    fn the_transaction_interval_gives_up_each_sides_floor() {
+        // Band [90, 110]; the seller cannot resolve the bottom 3, the buyer the top 2.
+        let got = transaction_interval(2.0, 3.0, &money(100.0, 10.0)).unwrap();
+        assert_eq!((got.lo, got.hi), (93.0, 108.0));
+        assert_eq!(got.unit, CellUnit::Money);
+    }
+
+    #[test]
+    fn floors_that_exactly_fill_the_band_leave_a_single_price() {
+        let got = transaction_interval(10.0, 10.0, &money(100.0, 10.0)).unwrap();
+        assert_eq!((got.lo, got.hi), (100.0, 100.0));
+    }
+
+    #[test]
+    fn no_room_and_no_quote_are_different_answers() {
+        // ⚠️ The source framework returned the same null for both.
+        assert_eq!(transaction_interval(2.0, 2.0, &money(100.0, 1.0)), None);
+        let unquoted = transaction_interval(2.0, 2.0, &Cell::unknown(CellUnit::Money)).unwrap();
+        assert!(unquoted.is_unknown());
+        assert_eq!(unquoted.unit, CellUnit::Money);
+    }
+
+    #[test]
+    fn the_trading_spread_is_set_by_the_best_single_observer() {
+        assert_eq!(trading_spread(&[4.0, 1.5, 9.0]), Ok(3.0));
+        assert_eq!(trading_spread(&[2.0]), Ok(4.0));
+        assert_eq!(trading_spread(&[]), Err(CellError::Empty));
+        assert_eq!(trading_spread(&[2.0, 0.0]), Err(CellError::ZeroFloor));
+        assert_eq!(trading_spread(&[2.0, f64::NAN]), Err(CellError::ZeroFloor));
+    }
+
+    #[test]
+    fn the_information_spread_is_the_width_all_observers_support() {
+        let cells = [money(100.0, 10.0), money(104.0, 8.0), money(97.0, 9.0)];
+        // [90,110] ∩ [96,112] ∩ [88,106] = [96,106].
+        assert_eq!(information_spread(&cells), Ok(Some(10.0)));
+        // Narrowest single cell is 16 wide, so the other two bought (16 - 10) / 2 = 3.
+        assert_eq!(information_premium(&cells), Ok(Some(3.0)));
+    }
+
+    #[test]
+    fn observers_who_agree_exactly_buy_nothing() {
+        // ⚠️ The case the quadrature formula gets wrong: it would report 20/√2 ≈ 14.1 and a
+        // premium of 2.9 from a second observer who said nothing new.
+        let cells = [money(100.0, 10.0), money(100.0, 10.0)];
+        assert_eq!(information_spread(&cells), Ok(Some(20.0)));
+        assert_eq!(information_premium(&cells), Ok(Some(0.0)));
+        assert_eq!(information_premium(&[money(100.0, 10.0)]), Ok(Some(0.0)));
+    }
+
+    #[test]
+    fn the_premium_is_never_negative() {
+        let fields = [
+            vec![money(10.0, 1.0), money(10.5, 3.0)],
+            vec![money(10.0, 5.0), money(12.0, 5.0), money(8.0, 5.0)],
+            vec![money(10.0, 1.0), Cell::unknown(CellUnit::Money)],
+        ];
+        for cells in fields {
+            let premium = information_premium(&cells).unwrap().unwrap();
+            assert!(premium >= 0.0, "{premium} for {cells:?}");
+        }
+    }
+
+    #[test]
+    fn contradicting_observers_have_no_joint_spread_and_no_premium() {
+        // ⚠️ `None`, not zero and not an average. Same rule as `intersect`.
+        let cells = [money(10.0, 1.0), money(50.0, 1.0)];
+        assert_eq!(information_spread(&cells), Ok(None));
+        assert_eq!(information_premium(&cells), Ok(None));
+    }
+
+    #[test]
+    fn an_unmeasured_field_bought_nothing() {
+        let cells = [
+            Cell::unknown(CellUnit::Money),
+            Cell::unknown(CellUnit::Money),
+        ];
+        assert_eq!(information_spread(&cells), Ok(Some(f64::INFINITY)));
+        assert_eq!(information_premium(&cells), Ok(Some(0.0)));
+    }
+
+    #[test]
+    fn spreads_refuse_an_empty_field_and_mixed_units() {
+        assert_eq!(information_spread(&[]), Err(CellError::Empty));
+        assert_eq!(information_premium(&[]), Err(CellError::Empty));
+        let mixed = [money(10.0, 1.0), ms(0.0, 10.0)];
+        assert!(matches!(
+            information_spread(&mixed),
+            Err(CellError::UnitMismatch { .. })
+        ));
     }
 }

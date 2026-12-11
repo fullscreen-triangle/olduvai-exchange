@@ -73,11 +73,30 @@ export const EXPOSURE_MAX = 1;
 /**
  * The bounded-divergence ceiling.
  *
- * ⭐ sqrt(3) is the diameter of the unit categorical cube (`ober-atmos-scripting.tex:78`), which
- * on the [0, 1] exposure range is the most a forecast can ever be wrong by under partition
- * dynamics. Halved because the widening is applied to each side of the band.
+ * ⭐ sqrt(3) is the diameter of the unit categorical cube (`ober-atmos-scripting.tex:78`), the
+ * most a forecast can be wrong by under partition dynamics. Halved because the widening is
+ * applied to each side of the band, and divided by ten for the scale — see below.
+ *
+ * ⚠️ **This was `sqrt(3) / 2`, the donor's number on the donor's scale.** There exposure ran
+ * over [0, 10], so 0.866 a side was 9% of the range. Departure 2 in this file's header moved
+ * exposure onto [0, 1] and divided `FORECAST_FLOOR`, the missing-field widening and the label
+ * thresholds by ten; this constant was missed, and the comment was reworded to say the cube's
+ * diameter applies "on the [0, 1] exposure range" directly.
+ *
+ * It cannot, and the reason is checkable rather than a matter of reading the paper differently.
+ * A ceiling of 0.866 a side is wider than half the scale, so the clamp to [0, 1] in
+ * `exposureCell` always binds before the ceiling does: every far-horizon band is the whole
+ * range, and "divergence saturates" is indistinguishable from "divergence is unbounded and we
+ * clipped it". The header calls this constant *falsifiable*; at 0.866 it was not. Measured at
+ * six hours from current conditions: widening 0.433 a side, a calm day `[0, 0.468]`, a blizzard
+ * `[0.337, 1]` — overlapping, so the weather dimension declined between the two cases it most
+ * exists to tell apart.
+ *
+ * ⭐ At `sqrt(3) / 20` the ratio to the range is the donor's again, the widest possible band is
+ * `FORECAST_FLOOR + 0.087` a side, and a mid-scale forecast at any horizon stays strictly inside
+ * the scale — so the bound, not the clamp, is what limits it. `weather.test.mjs` asserts that.
  */
-export const HORIZON_SATURATION = Math.sqrt(3) / 2;
+export const HORIZON_SATURATION = Math.sqrt(3) / 20;
 
 /**
  * Horizon at which widening reaches half its ceiling.
@@ -127,7 +146,43 @@ export const DRIVERS = Object.freeze({
   rain: { weight: 0.8, why: "mostly a comfort issue for rail" },
 });
 
-const MAX_WEIGHT = Object.values(DRIVERS).reduce((s, d) => s + d.weight, 0);
+/**
+ * The same six drivers, weighted for a loaded lorry on rural roads.
+ *
+ * # ⭐ Why a second table, rather than reusing the rail one for the transport rail
+ *
+ * The weights above say what each kind of weather costs *a train*, and the note beside them is
+ * candid that this is deliberate: *"Rain is weighted low because ordinary rain barely affects
+ * trains."* For produce on an unsealed road that sentence is backwards. Rain is what closes
+ * the road — a drift floods, a black-cotton stretch ruts until nothing loaded gets through —
+ * and heat, which costs a train a speed restriction, costs an unrefrigerated load of tomatoes
+ * the load. Ranking two haulage routes with the rail weights would call a storm-bound route
+ * "mild" and say so with a band around it.
+ *
+ * ⚠️ **These are estimated, not derived — exactly as the rail weights are — and nothing here
+ * has been measured against a haul.** The `why` strings say what each number is standing in
+ * for. What `notes/24` §4.1 says of route times applies to these too: the honest replacement is
+ * observed outcomes on the participant's own lanes, which the Tracks rail can begin to supply.
+ *
+ * ⚠️ **Only the weights differ; the severity scales are shared.** `projectExposure` still
+ * scores rain on 0–8 mm/h, wind on 12–30 m/s, heat from 30 °C. Those scales describe how bad
+ * the weather is, the weights describe what that badness costs a given kind of vehicle, and
+ * keeping one set of scales means a "severe" day is the same day under either profile. A reader
+ * comparing the two is comparing consequences, not two definitions of rain.
+ */
+export const ROAD_DRIVERS = Object.freeze({
+  rain: { weight: 2.6, why: "unsealed roads rut and close; drifts flood" },
+  snow: { weight: 3.0, why: "closes roads outright where it falls" },
+  ice: { weight: 3.0, why: "a loaded vehicle cannot hold a grade" },
+  heat: { weight: 2.2, why: "perishables in an unrefrigerated load" },
+  fog: { weight: 1.6, why: "unlit roads, livestock and pedestrians on them" },
+  wind: { weight: 1.2, why: "high-sided and sheeted loads" },
+});
+
+/** The profiles a caller may ask for, by name. `rail` is the default everywhere. */
+export const DRIVER_PROFILES = Object.freeze({ rail: DRIVERS, road: ROAD_DRIVERS });
+
+const maxWeight = (drivers) => Object.values(drivers).reduce((s, d) => s + d.weight, 0);
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -151,7 +206,7 @@ const DRIVER_NOISE_FLOOR = 0.025;
  *
  * @returns {{exposure: number|null, scores: object, missing: number}}
  */
-export function projectExposure(obs) {
+export function projectExposure(obs, drivers = DRIVERS) {
   if (!obs) return { exposure: null, scores: {}, missing: 6 };
 
   const main = obs.main || {};
@@ -221,8 +276,8 @@ export function projectExposure(obs) {
   }
 
   let sum = 0;
-  for (const [k, spec] of Object.entries(DRIVERS)) sum += (scores[k] || 0) * spec.weight;
-  const exposure = (sum / MAX_WEIGHT) * EXPOSURE_MAX;
+  for (const [k, spec] of Object.entries(drivers)) sum += (scores[k] || 0) * spec.weight;
+  const exposure = (sum / maxWeight(drivers)) * EXPOSURE_MAX;
 
   return { exposure: clamp(exposure, 0, EXPOSURE_MAX), scores, missing };
 }
@@ -260,8 +315,8 @@ export function horizonWidening(horizonMs) {
  * - the horizon — bounded, per the corollary;
  * - the missing fields — absent data widens rather than defaults.
  */
-export function exposureCell(obs, horizonMs = 0) {
-  const { exposure, scores, missing } = projectExposure(obs);
+export function exposureCell(obs, horizonMs = 0, drivers = DRIVERS) {
+  const { exposure, scores, missing } = projectExposure(obs, drivers);
   if (exposure == null) {
     return { cell: unknown(EXPOSURE_UNIT), scores: {}, drivers: null, missing };
   }
@@ -275,7 +330,7 @@ export function exposureCell(obs, horizonMs = 0) {
       EXPOSURE_UNIT
     ),
     scores,
-    drivers: namedDrivers(scores),
+    drivers: namedDrivers(scores, drivers),
     missing,
   };
 }
@@ -291,9 +346,9 @@ export function exposureCell(obs, horizonMs = 0) {
  * carries and what `composeWorst` hands upward. Below `DRIVER_NOISE_FLOOR` a driver is noise and
  * naming it would overstate what was observed, so it is dropped rather than listed at zero.
  */
-export function namedDrivers(scores) {
+export function namedDrivers(scores, drivers = DRIVERS) {
   if (!scores) return null;
-  const ranked = Object.entries(DRIVERS)
+  const ranked = Object.entries(drivers)
     .map(([k, spec]) => [k, (scores[k] || 0) * spec.weight])
     .filter(([, score]) => score > DRIVER_NOISE_FLOOR)
     .sort((a, b) => b[1] - a[1])
@@ -302,8 +357,8 @@ export function namedDrivers(scores) {
 }
 
 /** The single dominant driver, for the one-word label a hop row can show. */
-export function dominantDriver(scores) {
-  const named = namedDrivers(scores);
+export function dominantDriver(scores, drivers = DRIVERS) {
+  const named = namedDrivers(scores, drivers);
   return named ? named[0] : null;
 }
 
@@ -369,6 +424,7 @@ export function weatherReading({
   forecastList = null,
   arrivalMs = null,
   now = null,
+  drivers: profile = DRIVERS,
 } = {}) {
   if (!now || !Number.isFinite(now.tMs)) {
     throw new Error("weatherReading: `now` is required - read the clock once and pass it down");
@@ -380,7 +436,7 @@ export function weatherReading({
   const obs = entry || observation;
 
   const effHorizon = entry ? Math.min(horizonMs, FORECAST_STEP_MS / 2) : horizonMs;
-  const { cell: c, scores, drivers, missing } = exposureCell(obs, effHorizon);
+  const { cell: c, scores, drivers, missing } = exposureCell(obs, effHorizon, profile);
 
   return {
     cell: c,

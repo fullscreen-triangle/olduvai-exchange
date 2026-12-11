@@ -167,6 +167,40 @@ test("ageing widens without moving the estimate", () => {
   assert.equal((c.time.lo + c.time.hi) / 2, 40);
 });
 
+test("ageing is a function of now, not of how often somebody looked", () => {
+  // ⚠️ The regression: `decay` re-applied the whole age-based widening on every call, so a claim
+  // aged at +1, +2, +3 headways widened by 1 + 2 + 3 = 6 where 3 was owed, and a board that
+  // ticked often widened faster than one that ticked rarely over the same interval.
+  const once = leg("once", { time: mins(40, 50) });
+  once.decay(at(T0 + HEADWAY_MS * 3));
+
+  const often = leg("often", { time: mins(40, 50) });
+  const steps = [1, 2, 3].map((k) => often.decay(at(T0 + HEADWAY_MS * k)));
+
+  assert.deepEqual(steps, [1, 1, 1]);
+  assert.deepEqual([often.time.lo, often.time.hi], [once.time.lo, once.time.hi]);
+  assert.deepEqual([once.time.lo, once.time.hi], [37, 53]);
+});
+
+test("ageing twice against one moment changes nothing the second time", () => {
+  const c = leg("c", { time: mins(40, 50) });
+  assert.equal(c.decay(at(T0 + HEADWAY_MS * 2)), 2);
+  assert.equal(c.decay(at(T0 + HEADWAY_MS * 2)), 0);
+  // ⚠️ And an earlier moment does not un-widen what a later one already applied.
+  assert.equal(c.decay(at(T0 + HEADWAY_MS)), 0);
+  assert.deepEqual([c.time.lo, c.time.hi], [38, 52]);
+});
+
+test("fresh evidence restarts the ageing", () => {
+  const c = leg("c", { time: mins(40, 50) });
+  c.decay(at(T0 + HEADWAY_MS * 2));
+  c.observe(evidence("probe", mins(44, 46), null, { stamp: at(T0 + HEADWAY_MS * 2) }));
+  assert.deepEqual([c.time.lo, c.time.hi], [44, 46]);
+  // One headway after the new evidence, one headway of widening - not three.
+  assert.equal(c.decay(at(T0 + HEADWAY_MS * 3)), 1);
+  assert.deepEqual([c.time.lo, c.time.hi], [43, 47]);
+});
+
 test("a fresh claim does not decay and a claim from the future does not either", () => {
   // ⚠️ A negative age is a clock problem. Widening on it would let a bad clock erase good
   // evidence.

@@ -161,6 +161,9 @@ export class JourneyCell {
     this.weatherDrivers = null;
     this.evidence = [];
     this.lastUpdate = at;
+    // ⚠️ How much staleness widening has already been applied since `lastUpdate`, in minutes.
+    // See `decay` for why this has to be remembered.
+    this.decayed = 0;
     this.expired = 0;
     this.dead = false;
   }
@@ -211,6 +214,8 @@ export class JourneyCell {
     }
 
     this.lastUpdate = ev.stamp;
+    // Fresh evidence restarts the ageing: the claim is current as of this stamp.
+    this.decayed = 0;
     return { narrowed, contradiction };
   }
 
@@ -235,7 +240,21 @@ export class JourneyCell {
    * convert minutes of staleness into the other dimensions' units — they do not share a scale,
    * and pretending they did would make an hour on a platform look like a blizzard.
    *
-   * Returns the widening applied, in minutes.
+   * # ⚠️ Idempotent in `now`, which it was not
+   *
+   * The widening owed at `now` is a function of the claim's age, `now - lastUpdate`. This method
+   * used to apply that whole amount on **every call** without recording that it had: aged once
+   * at +90 s a claim widened by one headway, aged again at +180 s it widened by two *more*, for
+   * three where two were owed. So a claim's width depended on how often somebody looked — a
+   * board ticking every 30 s widened roughly ten times faster than one ticking every 5 min over
+   * the same ten minutes — and calling `decay` twice with one `now` gave two different claims,
+   * which is the property the header says this file exists to have.
+   *
+   * ⭐ `decayed` is what has already been applied since `lastUpdate`; only the difference is
+   * applied now. Any sequence of calls ending at the same `now` leaves the same claim. Fresh
+   * evidence resets it, because `absorb` moves `lastUpdate`.
+   *
+   * Returns the widening applied **by this call**, in minutes.
    */
   decay(now, ratePerHeadway = 1.0) {
     if (!now) throw new Error("decay: `now` is required");
@@ -254,6 +273,8 @@ export class JourneyCell {
       this.weather = unknown(EXPOSURE_UNIT);
       this.weatherDrivers = null;
       for (const e of stillValid) this.absorb(e);
+      // The claim was rebuilt from raw evidence, so none of the widening below has been applied.
+      this.decayed = 0;
       // ⚠️ `absorb` sets lastUpdate from the evidence it folded, so with nothing left valid it
       // would keep the stamp of the expired evidence. Pin it to the newest survivor, or to
       // `now` when there are none — a claim supported by nothing is current as of now and
@@ -264,8 +285,11 @@ export class JourneyCell {
     }
 
     const { age } = ageAsOf(this.lastUpdate, now);
-    const delta = stalenessWidening(age, ratePerHeadway);
-    if (delta <= 0) return 0;
+    const owed = stalenessWidening(age, ratePerHeadway);
+    const delta = owed - this.decayed;
+    // ⚠️ Also covers a `now` earlier than one already aged against: nothing is un-widened.
+    if (!(delta > 0)) return 0;
+    this.decayed = owed;
     this.time = widen(this.time, delta);
     this.price = widen(this.price, delta * 0.25);
     this.weather = widen(this.weather, delta * 0.05);
@@ -358,8 +382,17 @@ export function composeJourney(id, children, label = "") {
  *
  * ⚠️ In the units of the dimension: minutes, money, exposure points. A caller switching
  * dimension must switch beta with it, or it is comparing eight euros to eight minutes.
+ *
+ * ⚠️ **`weather` is 0.08, and it was 0.8.** The donor's exposure ran over [0, 10] and its floor
+ * was 0.8 of those points. `weather.js` moved exposure onto [0, 1] — `EXPOSURE_UNIT` is a ratio
+ * — and divided its own constants by ten, but this one lives in a different file and kept the
+ * donor's number. On a unit range 0.8 asks for a gap of four fifths of the whole scale.
+ * Measured: a calm day `[0.000, 0.035]` against a blizzard `[0.770, 0.840]` has a gap of 0.735,
+ * so the two were *not separated* and a ranking on weather could only decline. Nothing caught
+ * it because no test ranked on this dimension with this constant; `weather.test.mjs` now does,
+ * in both directions — a blizzard must separate from a calm day, two fair days must not.
  */
-export const DEFAULT_BETA = Object.freeze({ time: 8.0, price: 3.0, weather: 0.8 });
+export const DEFAULT_BETA = Object.freeze({ time: 8.0, price: 3.0, weather: 0.08 });
 
 /**
  * Rank a field of claims and return a **verdict plus the diagnostics needed to decide where to
