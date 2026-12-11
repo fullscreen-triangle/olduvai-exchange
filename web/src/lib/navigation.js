@@ -566,6 +566,22 @@ export const GATES = {
     reference: "crates/olduvai-server/src/finance.rs",
   },
   /**
+   * The literature search's gate: like the finance tool, a program on the server's machine,
+   * cleared by the operator. The exchange's own notes are searched without it.
+   */
+  "no-search-tool": {
+    title: "The literature search is not installed",
+    detail:
+      "Papers are found by folly, which olduvai-server runs for each search. The server could not start it. Installing folly on the server, or pointing OLDUVAI_FOLLY_CMD at it, is all this waits on; the exchange's own notes can still be searched.",
+    reference: "crates/olduvai-server/src/search.rs, notes/48-search.md",
+  },
+  "no-exchange-corpus": {
+    title: "The exchange's notes are not indexed",
+    detail:
+      "olduvai-server copies the notes, the README and the crates' module docs into a directory of its own and indexes them there. That failed, and the reason is below. Nothing is searched until it succeeds, rather than searching whatever directory happened to be at hand.",
+    reference: "crates/olduvai-server/src/search.rs",
+  },
+  /**
    * ⚠️ The one gate in this table that may never lift, and the wording says so.
    *
    * Every other entry here waits on work. This one waits on a *decision that a forecast can

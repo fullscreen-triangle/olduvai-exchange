@@ -341,6 +341,17 @@ export async function plan({ query, understanding, base, position }) {
     // sentence with no market word in it. `commodity` consults the declared table first and the
     // open HS reference second, so a hand-verified code still wins where one exists.
     if (!commodity) fallback.push({ source: "commodity", params: { commodity: asWords } });
+
+    // ⭐ notes/43 §7 deferred a `documents` source until a question was about the exchange
+    // itself. It is planned on every open question rather than behind a vocabulary of
+    // "exchange words", because the source answers that question itself: spraypaint's coverage
+    // verdict declines when the notes do not hold the question's words, and a declined
+    // reading is a stated absence, not a passage about something else (notes/48 §4).
+    fallback.push({ source: "documents", params: { query: asWords } });
+
+    // ⭐ One probe of one scholarly index: what research says about the subject. Keyless, and
+    // the papers are cited by DOI, like Wikipedia's article URL.
+    fallback.push({ source: "literature", params: { query: asWords } });
   }
 
   const out = [];

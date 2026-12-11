@@ -1,12 +1,15 @@
 import EdgeSidebar from "@/components/EdgeSidebar";
 import PositionBootstrap from "@/components/PositionBootstrap";
+import SearchPalette from "@/components/search/SearchPalette";
 import TransitionEffect from "@/components/TransitionEffect";
 import { LEFT_RAIL, RIGHT_RAIL } from "@/lib/navigation";
 import Head from "next/head";
 import Link from "next/link";
 
 /**
- * The frame every signed-in page sits in: both rails, and nothing else chrome-like.
+ * The frame every signed-in page sits in: both rails and the search box, and nothing else
+ * chrome-like. Search belongs to neither rail: it reaches the context pages, the process pages
+ * and the notes alike (`components/search/SearchPalette.js`).
  *
  * ⚠️ Mounted per-page rather than in `_app`, deliberately. The landing page is the model
  * and nothing else, and the auth pages are for people with no rails to show — putting this
@@ -52,6 +55,9 @@ export default function DashboardLayout({ title, children }) {
           one is a property of being in the dashboard at all — not of having navigated to the one
           page that happened to carry the button. */}
       <PositionBootstrap />
+
+      {/* Ctrl+K or `/` on every dashboard page: pages at once, notes and literature on Enter. */}
+      <SearchPalette />
 
       {children}
     </>

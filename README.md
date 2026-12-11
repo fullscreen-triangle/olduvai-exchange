@@ -101,6 +101,15 @@ cost statements, a levy, and the declared region of a step by a margin of indepe
 sources. Each answer comes with a receipt that can be recomputed. None of it reads a
 coordinate function; see [`notes/46-finance-bundle.md`](notes/46-finance-bundle.md).
 
+Search does not jump it either. `/dashboard/search` (and Ctrl+K on every dashboard page)
+searches three things:
+- the exchange's own notes and module docs, with spraypaint compiled into `olduvai-server`;
+- the published literature, with folly;
+- the dashboard's pages.
+
+Each search says whether it covered the question. The fourth scope, participants, is shown as
+gated. See [`notes/48-search.md`](notes/48-search.md).
+
 ## Where AI is, and is not
 
 Nothing in `olduvai-core` calls a model, and nothing in it should. A model's output enters

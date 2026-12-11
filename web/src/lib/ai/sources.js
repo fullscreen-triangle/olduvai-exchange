@@ -51,6 +51,7 @@
  */
 import { COMMODITY_TABLE as COMMODITIES, countryName, M49 } from "@/lib/commodities";
 import { resolve as resolveHs, MAX_CANDIDATES } from "@/lib/silk/hs";
+import { forward } from "@/lib/api/upstream";
 
 /** ⚠️ Short. `ground` runs inline in a request that is already slow; a hung source is worse
  *  than an absent one, and a source that misses this window is reported as missed. */
@@ -796,6 +797,101 @@ export const SOURCES = {
           `market figure and not a price — do not quote a number from it as a trade statistic.`
       );
 
+      return { ok: true, lines };
+    },
+  },
+
+  /**
+   * ⭐ The exchange's own words: notes/43 §7's deferred `documents` source, now built.
+   *
+   * It is spraypaint, compiled into olduvai-server, over a *copied* list of files — the notes,
+   * the README and the crates' module docs — never over the repository. notes/43 §4 refused
+   * spraypaint for this endpoint because it indexed `.claude/settings.local.json`; copying an
+   * explicit list into a directory of its own is what removes that (notes/48 §2).
+   *
+   * ⚠️ A declined coverage verdict is returned as a declined reading. The notes not using the
+   * question's words is a fact about the notes, and three passages that happen to share one
+   * word with the question would be a confident answer about something else.
+   */
+  documents: {
+    label: "The exchange's notes",
+    about:
+      "What this exchange itself says about how it works: its design notes, README and module docs. Use for questions about the exchange, its rules, costs, levies, receipts, the foreman, the ledger or a dashboard page.",
+    needs: ["query"],
+    async fetch({ query }) {
+      const r = await forward("/v1/search/exchange", {
+        method: "POST",
+        body: { query: String(query).trim().slice(0, 500), budget: 4 },
+        timeoutMs: TIMEOUT_MS,
+      });
+      if (!r.ok) {
+        return {
+          ok: false,
+          reason: r.data?.detail ?? `olduvai-server did not answer the notes search (${r.reason})`,
+        };
+      }
+      const { coverage, results = [] } = r.data ?? {};
+      if (coverage?.verdict === "declined" || results.length === 0) {
+        return {
+          ok: false,
+          reason: `the exchange's notes do not cover this (${coverage?.reason ?? "no passage"})`,
+        };
+      }
+      const lines = results.map((x) => {
+        const at = `${x.source}:${x.evidence_start_line ?? x.start_line}-${x.evidence_end_line ?? x.end_line}`;
+        const text = String(x.snippet ?? "").replace(/\s+/g, " ").trim();
+        return `${at}: ${text}`;
+      });
+      if (coverage?.verdict === "partial") {
+        lines.push(
+          `⚠️ No single passage holds every word of the question (${coverage.reason}). ` +
+            `Each line above answers part of it; do not join them into a claim none of them makes.`
+        );
+      }
+      lines.push(
+        `⚠️ These are the exchange's own design notes: how it is meant to work, not a record ` +
+          `of any participant, and not evidence about one.`
+      );
+      return { ok: true, lines };
+    },
+  },
+
+  /**
+   * ⭐ One probe of OpenAlex through folly (`folly probe`), on olduvai-server. Keyless.
+   *
+   * The literature page runs folly's full staged search, which takes minutes; the assistant
+   * cannot wait that long, so it reads the first few records of one index, cited by DOI.
+   */
+  literature: {
+    label: "Research literature (OpenAlex)",
+    about:
+      "Published research papers about the subject: agronomy, storage, pests, processing, markets. Use for how-to and why questions that research has studied.",
+    needs: ["query"],
+    async fetch({ query }) {
+      const r = await forward("/v1/search/literature/probe", {
+        method: "POST",
+        body: { query: String(query).trim().slice(0, 300), channel: "openalex", limit: 3 },
+        timeoutMs: SLOW_TIMEOUT_MS,
+      });
+      if (!r.ok) {
+        return {
+          ok: false,
+          reason: r.data?.detail ?? `olduvai-server did not answer the literature probe (${r.reason})`,
+        };
+      }
+      const hits = Array.isArray(r.data?.hits) ? r.data.hits : [];
+      if (hits.length === 0) return { ok: false, reason: `OpenAlex has no paper matching "${query}"` };
+      const lines = hits.map((h) => {
+        const rec = h.record ?? {};
+        const who = rec.authors?.length ? `${rec.authors[0]}${rec.authors.length > 1 ? " et al." : ""}` : null;
+        const meta = [who, rec.year, rec.venue].filter(Boolean).join(", ");
+        const text = String(h.snippet ?? "").replace(/\s+/g, " ").trim();
+        return `"${h.title}" (${meta}), ${h.url}: ${text}`;
+      });
+      lines.push(
+        `⚠️ An abstract is its authors' summary of their own study, at their site and season. ` +
+          `It is background for this question, not a figure for this participant's crop.`
+      );
       return { ok: true, lines };
     },
   },
