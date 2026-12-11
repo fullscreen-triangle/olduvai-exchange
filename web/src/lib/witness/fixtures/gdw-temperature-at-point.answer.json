@@ -1,0 +1,15 @@
+{
+  "answers": [
+    {
+      "record": "open-meteo/munich-city/2025-10-13T12:00:00+01:00",
+      "refused": "underdetermined: corpus; needs observations from at least 2 independent sources (sensor sets that share no sensor); there are 1"
+    },
+    {
+      "record": "example:temperature-at-point/three-stations",
+      "values": {
+        "temperature_high": 287.792935,
+        "temperature_low": 286.326845
+      }
+    }
+  ]
+}

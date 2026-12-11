@@ -1,0 +1,24 @@
+{
+  "answers": [
+    {
+      "record": "example:occurred/two-gauges",
+      "values": {
+        "occurred": true
+      }
+    },
+    {
+      "record": "example:occurred/two-radars",
+      "values": {
+        "occurred": false
+      }
+    },
+    {
+      "record": "example:occurred/one-gauge",
+      "refused": "underdetermined: corpus; needs 2 independent sources whose footprints and windows settle it; 0 exclude yes and 1 exclude no"
+    },
+    {
+      "record": "example:occurred/contradicted",
+      "refused": "inconsistent: stage; needs evidence whose independent sources do not both confirm and exclude rain"
+    }
+  ]
+}

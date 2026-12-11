@@ -1,0 +1,268 @@
+{
+  "engine": "kage 0.0.0",
+  "recordings": [
+    {
+      "name": "camera-a.mkv",
+      "sha256": "48c4a2b0a15d7c310773f1e66e7702e7daf3e943fe7aef0c911bfd0241095df7",
+      "duration_s": 9.04,
+      "frame_rate_hz": 25.0,
+      "audio": true
+    },
+    {
+      "name": "camera-b.mkv",
+      "sha256": "c0f50c2f0a90055ee3038e6a9c31aec7577bcc0dbb77bed5787bb41a140f13af",
+      "duration_s": 9.0,
+      "frame_rate_hz": 25.0,
+      "audio": true
+    },
+    {
+      "name": "camera-c.mkv",
+      "sha256": "eaa9e3d8526b88724f1036b84f170905d2f7ab8f781387bfeaeb482960ec715c",
+      "duration_s": 9.04,
+      "frame_rate_hz": 25.0,
+      "audio": true
+    }
+  ],
+  "edges": [
+    {
+      "left": "camera-a.mkv",
+      "right": "camera-b.mkv",
+      "channel": "video",
+      "offset": {
+        "lower": 1.4299983904101292,
+        "upper": 1.5299983904101293
+      },
+      "correlation": 0.8557243149576462,
+      "prominence": 2.614110202802993,
+      "detail": "correlation 0.86, prominence 2.61"
+    },
+    {
+      "left": "camera-a.mkv",
+      "right": "camera-b.mkv",
+      "channel": "audio",
+      "offset": {
+        "lower": 1.480321337941141,
+        "upper": 1.500321337941141
+      },
+      "correlation": 0.8469373090064138,
+      "prominence": 3.125667251391882,
+      "detail": "correlation 0.85, prominence 3.13"
+    },
+    {
+      "left": "camera-a.mkv",
+      "right": "camera-c.mkv",
+      "channel": "video",
+      "offset": {
+        "lower": 3.7099979305273094,
+        "upper": 3.809997930527309
+      },
+      "correlation": 0.6149997229797076,
+      "prominence": 1.7429229919190619,
+      "detail": "correlation 0.61, prominence 1.74"
+    },
+    {
+      "left": "camera-a.mkv",
+      "right": "camera-c.mkv",
+      "channel": "audio",
+      "offset": {
+        "lower": 3.7303191482508735,
+        "upper": 3.750319148250873
+      },
+      "correlation": 0.6072357857744152,
+      "prominence": 2.0874182729878212,
+      "detail": "correlation 0.61, prominence 2.09"
+    },
+    {
+      "left": "camera-b.mkv",
+      "right": "camera-c.mkv",
+      "channel": "video",
+      "offset": {
+        "lower": 2.229998344421847,
+        "upper": 2.329998344421847
+      },
+      "correlation": 0.7698849305759318,
+      "prominence": 2.1488504286171604,
+      "detail": "correlation 0.77, prominence 2.15"
+    },
+    {
+      "left": "camera-b.mkv",
+      "right": "camera-c.mkv",
+      "channel": "audio",
+      "offset": {
+        "lower": 2.2399999136261552,
+        "upper": 2.259999913626155
+      },
+      "correlation": 0.7708449346817164,
+      "prominence": 2.6176258896537097,
+      "detail": "correlation 0.77, prominence 2.62"
+    }
+  ],
+  "cycles": [
+    {
+      "channel": "video",
+      "members": [
+        "camera-b.mkv",
+        "camera-c.mkv",
+        "camera-a.mkv"
+      ],
+      "holonomy": {
+        "lower": -0.15000119569533266,
+        "upper": 0.14999880430466672
+      },
+      "closes": true
+    },
+    {
+      "channel": "audio",
+      "members": [
+        "camera-b.mkv",
+        "camera-c.mkv",
+        "camera-a.mkv"
+      ],
+      "holonomy": {
+        "lower": -0.029997896683576775,
+        "upper": 0.03000210331642239
+      },
+      "closes": true
+    }
+  ],
+  "timeline": [
+    {
+      "recording": "camera-a.mkv",
+      "channel": "video",
+      "reference": "camera-a.mkv",
+      "start": {
+        "lower": 0.0,
+        "upper": 0.0
+      }
+    },
+    {
+      "recording": "camera-b.mkv",
+      "channel": "video",
+      "reference": "camera-a.mkv",
+      "start": {
+        "lower": 1.4299983904101292,
+        "upper": 1.5299983904101293
+      }
+    },
+    {
+      "recording": "camera-c.mkv",
+      "channel": "video",
+      "reference": "camera-a.mkv",
+      "start": {
+        "lower": 3.7099979305273094,
+        "upper": 3.809997930527309
+      }
+    },
+    {
+      "recording": "camera-a.mkv",
+      "channel": "audio",
+      "reference": "camera-a.mkv",
+      "start": {
+        "lower": 0.0,
+        "upper": 0.0
+      }
+    },
+    {
+      "recording": "camera-b.mkv",
+      "channel": "audio",
+      "reference": "camera-a.mkv",
+      "start": {
+        "lower": 1.480321337941141,
+        "upper": 1.500321337941141
+      }
+    },
+    {
+      "recording": "camera-c.mkv",
+      "channel": "audio",
+      "reference": "camera-a.mkv",
+      "start": {
+        "lower": 3.7303191482508735,
+        "upper": 3.750319148250873
+      }
+    }
+  ],
+  "distances": [
+    {
+      "left": "camera-a.mkv",
+      "right": "camera-b.mkv",
+      "metres": {
+        "lower": -25.034969321040226,
+        "upper": 17.685030678959812
+      },
+      "detail": "video offset minus audio offset, times the speed of sound; assumes one dominant sound source and each camera's sound in step with its picture"
+    },
+    {
+      "left": "camera-a.mkv",
+      "right": "camera-c.mkv",
+      "metres": {
+        "lower": -14.354353509588668,
+        "upper": 28.365646490411052
+      },
+      "detail": "video offset minus audio offset, times the speed of sound; assumes one dominant sound source and each camera's sound in step with its picture"
+    },
+    {
+      "left": "camera-b.mkv",
+      "right": "camera-c.mkv",
+      "metres": {
+        "lower": -10.680558636733517,
+        "upper": 32.03944136326621
+      },
+      "detail": "video offset minus audio offset, times the speed of sound; assumes one dominant sound source and each camera's sound in step with its picture"
+    }
+  ],
+  "statuses": [
+    {
+      "channel": "video",
+      "status": "witnessed",
+      "detail": "one timeline fits every read offset; 1 cycle(s) close"
+    },
+    {
+      "channel": "audio",
+      "status": "witnessed",
+      "detail": "one timeline fits every read offset; 1 cycle(s) close"
+    }
+  ],
+  "floors": [
+    {
+      "name": "series sampling interval",
+      "value": 0.01,
+      "unit": "s",
+      "kind": "derived"
+    },
+    {
+      "name": "least correlation at an offset",
+      "value": 0.3,
+      "unit": "1",
+      "kind": "declared"
+    },
+    {
+      "name": "least prominence of an offset",
+      "value": 1.5,
+      "unit": "1",
+      "kind": "declared"
+    },
+    {
+      "name": "slowest speed of sound",
+      "value": 325.0,
+      "unit": "m/s",
+      "kind": "declared"
+    },
+    {
+      "name": "fastest speed of sound",
+      "value": 356.0,
+      "unit": "m/s",
+      "kind": "declared"
+    }
+  ],
+  "scope": "Offsets are read from shared changes of brightness and of loudness, not from clocks or metadata. A cycle that closes shows that one timeline fits these offsets, not that the recordings are genuine: recordings derived from one another close as well as independent ones do. A cycle that does not close shows that no single timeline fits, and names the recordings involved.",
+  "provenance": {
+    "activity": "kage align: a derivation from the recordings",
+    "agent": "kage 0.0.0",
+    "used": [
+      "camera-a.mkv sha256:48c4a2b0a15d7c310773f1e66e7702e7daf3e943fe7aef0c911bfd0241095df7",
+      "camera-b.mkv sha256:c0f50c2f0a90055ee3038e6a9c31aec7577bcc0dbb77bed5787bb41a140f13af",
+      "camera-c.mkv sha256:eaa9e3d8526b88724f1036b84f170905d2f7ab8f781387bfeaeb482960ec715c"
+    ],
+    "config_sha256": "730346ac36c4216b2c2d324cb04036b2760111f6eaf9174fd52a2e18864f360d"
+  }
+}

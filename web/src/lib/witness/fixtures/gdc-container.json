@@ -1,0 +1,275 @@
+{
+ "engine": {
+  "name": "geodcat-ap-plus-consumer",
+  "version": "0.1.0"
+ },
+ "config_digest": "933e9eab793301f74e6635f0b0236cbd8006e6562c1bb5a63139698a55b56d9e",
+ "inputs": [
+  {
+   "name": "a.gpx",
+   "format": "gpx",
+   "media_type": "application/gpx+xml",
+   "sha256": "26928a9e5bb30bb1ec461b6fc31241ba6cfc3f0d333e64aae1fa831656b0e335",
+   "bytes": 90574,
+   "recording": "coros-20231114T221320Z"
+  },
+  {
+   "name": "a.kml",
+   "format": "kml",
+   "media_type": "application/vnd.google-earth.kml+xml",
+   "sha256": "1a4f4ca600f1b43249db69daa8182c112f1a7fc70590fd18981e555a4daa926a",
+   "bytes": 48845,
+   "recording": "coros-20231114T221320Z"
+  },
+  {
+   "name": "a.tcx",
+   "format": "tcx",
+   "media_type": "application/vnd.garmin.tcx+xml",
+   "sha256": "03f09c8cd3d1d9e729ed1965c04959862f9d5b763e060fa9def2c6d0dd7ac202",
+   "bytes": 149555,
+   "recording": "coros-20231114T221320Z"
+  },
+  {
+   "name": "b.gpx",
+   "format": "gpx",
+   "media_type": "application/gpx+xml",
+   "sha256": "ceaa73be273a465334cdc9647caf017effdbb450c01588d9c4bdd0d02f39e998",
+   "bytes": 45267,
+   "recording": "garmin-20231114T221318Z"
+  }
+ ],
+ "recordings": [
+  {
+   "id": "garmin-20231114T221318Z",
+   "vendor": "garmin",
+   "product": null,
+   "start": 1699999998.0,
+   "end": 1700000596.0,
+   "encodings": [
+    "b.gpx"
+   ],
+   "primary_encoding": "b.gpx",
+   "fixes": 300,
+   "sensors": [
+    {
+     "id": "garmin-20231114T221318Z:gnss",
+     "kind": "gnss",
+     "source": "inferred"
+    }
+   ],
+   "channels": [
+    {
+     "quantity": "position",
+     "unit": "deg",
+     "samples": 300,
+     "sensors": [
+      "garmin-20231114T221318Z:gnss"
+     ],
+     "depth": 1,
+     "basis": "supplied"
+    },
+    {
+     "quantity": "altitude",
+     "unit": "m",
+     "samples": 300,
+     "sensors": [
+      "garmin-20231114T221318Z:gnss"
+     ],
+     "depth": 1,
+     "basis": "supplied"
+    },
+    {
+     "quantity": "distance",
+     "unit": "m",
+     "samples": 300,
+     "sensors": [
+      "garmin-20231114T221318Z:gnss"
+     ],
+     "depth": 2,
+     "basis": "supplied"
+    }
+   ]
+  },
+  {
+   "id": "coros-20231114T221320Z",
+   "vendor": "coros",
+   "product": "Coros Wearables",
+   "start": 1700000000.0,
+   "end": 1700000600.0,
+   "encodings": [
+    "a.gpx",
+    "a.kml",
+    "a.tcx"
+   ],
+   "primary_encoding": "a.tcx",
+   "fixes": 601,
+   "sensors": [
+    {
+     "id": "coros-20231114T221320Z:gnss",
+     "kind": "gnss",
+     "source": "inferred"
+    }
+   ],
+   "channels": [
+    {
+     "quantity": "position",
+     "unit": "deg",
+     "samples": 601,
+     "sensors": [
+      "coros-20231114T221320Z:gnss"
+     ],
+     "depth": 1,
+     "basis": "supplied"
+    },
+    {
+     "quantity": "altitude",
+     "unit": "m",
+     "samples": 601,
+     "sensors": [
+      "coros-20231114T221320Z:gnss"
+     ],
+     "depth": 1,
+     "basis": "supplied"
+    },
+    {
+     "quantity": "distance",
+     "unit": "m",
+     "samples": 601,
+     "sensors": [
+      "coros-20231114T221320Z:gnss"
+     ],
+     "depth": 2,
+     "basis": "supplied"
+    }
+   ]
+  }
+ ],
+ "sessions": [
+  {
+   "id": "s20231114T221318Z",
+   "start": 1699999998.0,
+   "end": 1700000600.0,
+   "recordings": [
+    "garmin-20231114T221318Z",
+    "coros-20231114T221320Z"
+   ],
+   "reference": "coros-20231114T221320Z",
+   "origin": {
+    "lat": 50.99957513,
+    "lon": 3.00029184,
+    "h": 20.0
+   },
+   "bbox": [
+    2.99923611,
+    50.99928336,
+    3.00076871,
+    51.00071257
+   ],
+   "window_s": 10.0,
+   "geopoints": [
+    {
+     "id": "s20231114T221318Z/x/0",
+     "t": 1700000000.0,
+     "s": [
+      0.0,
+      0.0
+     ],
+     "lat": 50.99957513,
+     "lon": 3.00029184,
+     "e": 0.0,
+     "n": 0.0,
+     "heading_deg": 24.350808890479993,
+     "along_m": 0.0,
+     "cross_m": 8.0,
+     "status": "solved",
+     "depth": 0
+    },
+    {
+     "id": "s20231114T221318Z/x/1",
+     "t": 1700000010.0,
+     "s": [
+      30.736396035845978,
+      62.73639603584598
+     ],
+     "lat": 50.99996124999999,
+     "lon": 3.0005294699999934,
+     "e": 16.681140240428835,
+     "n": 42.95534463756954,
+     "heading_deg": 2.8852684046388335,
+     "along_m": 16.0,
+     "cross_m": 8.0,
+     "status": "held",
+     "depth": 5
+    },
+    {
+     "id": "s20231114T221318Z/x/2",
+     "t": 1700000020.0,
+     "s": [
+      70.86739603584599,
+      104.50539603584599
+     ],
+     "lat": 51.00029187104086,
+     "lon": 3.000750727550237,
+     "e": 32.21273904351099,
+     "n": 79.73655533007344,
+     "heading_deg": 2.2068575181275194,
+     "along_m": 16.819000000000003,
+     "cross_m": 8.0,
+     "status": "held",
+     "depth": 5
+    },
+    {
+     "id": "s20231114T221318Z/x/3",
+     "t": 1700000030.0,
+     "s": [
+      109.70479603584599,
+      144.92799603584598
+     ],
+     "lat": 51.00061634348052,
+     "lon": 3.000577224723194,
+     "e": 20.033142087831443,
+     "n": 115.8336097678501,
+     "heading_deg": 324.2970830139416,
+     "along_m": 17.611599999999996,
+     "cross_m": 8.0,
+     "status": "held",
+     "depth": 5
+    },
+    {
+     "id": "s20231114T221318Z/x/4",
+     "t": 1700000040.0,
+     "s": [
+      154.50059603584597,
+      191.55219603584598
+     ],
+     "lat": 51.000653148099246,
+     "lon": 2.9999867201171093,
+     "e": -21.41847350303926,
+     "n": 119.92807902760008,
+     "heading_deg": 248.74458219898608,
+     "along_m": 18.525800000000004,
+     "cross_m": 8.0,
+     "status": "held",
+     "depth": 5
+    },
+    {
+     "id": "s20231114T221318Z/x/5",
+     "t": 1700000050.0,
+     "s": [
+      203.01059603584596,
+      242.042196035846
+     ],
+     "lat": 51.000286924503996,
+     "lon": 2.9996320642498233,
+     "e": -46.31458473128376,
+     "n": 79.18636685882653,
+     "heading_deg": 184.0886882103729,
+     "along_m": 19.515800000000013,
+     "cross_m": 8.0,
+     "status": "held",
+     "depth": 5
+    }
+   ]
+  }
+ ]
+}

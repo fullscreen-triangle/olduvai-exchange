@@ -1,0 +1,165 @@
+{
+  "tool": "temperature-at-point",
+  "takes": [
+    "target",
+    "observations"
+  ],
+  "gives": [
+    "temperature_low",
+    "temperature_high"
+  ],
+  "files": [
+    {
+      "path": "conventions.json",
+      "sha256": "19db99da7f5916b07465487ae89a39b8ae667b6cd1f483ddb899ab1272d52d3d"
+    }
+  ],
+  "records": [
+    {
+      "record": "open-meteo/munich-city/2025-10-13T12:00:00+01:00",
+      "inputs": {
+        "target": {
+          "latitude": 48.137,
+          "longitude": 11.575,
+          "elevation": 524.0,
+          "time": "2025-10-13T12:00:00+01:00"
+        },
+        "observations": [
+          {
+            "id": "open-meteo/track_center",
+            "sensors": [
+              "open-meteo/forecast/2025-10-13"
+            ],
+            "latitude": 48.189804,
+            "longitude": 11.419032,
+            "elevation": 515.0,
+            "time": "2025-10-13T12:00:00+01:00",
+            "low": 284.7,
+            "high": 284.8
+          },
+          {
+            "id": "open-meteo/airport_eddm",
+            "sensors": [
+              "open-meteo/forecast/2025-10-13"
+            ],
+            "latitude": 48.330402,
+            "longitude": 11.758794,
+            "elevation": 453.0,
+            "time": "2025-10-13T12:00:00+01:00",
+            "low": 285.7,
+            "high": 285.8
+          },
+          {
+            "id": "open-meteo/oberschleissheim",
+            "sensors": [
+              "open-meteo/forecast/2025-10-13"
+            ],
+            "latitude": 48.260105,
+            "longitude": 11.588629,
+            "elevation": 484.0,
+            "time": "2025-10-13T12:00:00+01:00",
+            "low": 285.3,
+            "high": 285.4
+          },
+          {
+            "id": "open-meteo/augsburg",
+            "sensors": [
+              "open-meteo/forecast/2025-10-13"
+            ],
+            "latitude": 48.4007,
+            "longitude": 10.872483,
+            "elevation": 489.0,
+            "time": "2025-10-13T12:00:00+01:00",
+            "low": 285.0,
+            "high": 285.1
+          },
+          {
+            "id": "open-meteo/freising",
+            "sensors": [
+              "open-meteo/forecast/2025-10-13"
+            ],
+            "latitude": 48.4007,
+            "longitude": 11.778523,
+            "elevation": 446.0,
+            "time": "2025-10-13T12:00:00+01:00",
+            "low": 286.0,
+            "high": 286.1
+          },
+          {
+            "id": "open-meteo/starnberg",
+            "sensors": [
+              "open-meteo/forecast/2025-10-13"
+            ],
+            "latitude": 47.97891,
+            "longitude": 11.362126,
+            "elevation": 598.0,
+            "time": "2025-10-13T12:00:00+01:00",
+            "low": 285.1,
+            "high": 285.2
+          },
+          {
+            "id": "open-meteo/erding",
+            "sensors": [
+              "open-meteo/forecast/2025-10-13"
+            ],
+            "latitude": 48.330402,
+            "longitude": 11.909548,
+            "elevation": 468.0,
+            "time": "2025-10-13T12:00:00+01:00",
+            "low": 285.5,
+            "high": 285.6
+          }
+        ]
+      }
+    },
+    {
+      "record": "example:temperature-at-point/three-stations",
+      "inputs": {
+        "target": {
+          "latitude": 48.137,
+          "longitude": 11.575,
+          "elevation": 520.0,
+          "time": "2025-10-13T12:00:00+01:00"
+        },
+        "observations": [
+          {
+            "id": "example:station/a",
+            "sensors": [
+              "example:sensor/a"
+            ],
+            "latitude": 48.15,
+            "longitude": 11.55,
+            "elevation": 520.0,
+            "time": "2025-10-13T12:00:00+01:00",
+            "low": 286.8,
+            "high": 287.2
+          },
+          {
+            "id": "example:station/b",
+            "sensors": [
+              "example:sensor/b"
+            ],
+            "latitude": 48.12,
+            "longitude": 11.6,
+            "elevation": 520.0,
+            "time": "2025-10-13T12:00:00+01:00",
+            "low": 286.86,
+            "high": 287.26
+          },
+          {
+            "id": "example:station/c",
+            "sensors": [
+              "example:sensor/c"
+            ],
+            "latitude": 48.14,
+            "longitude": 11.52,
+            "elevation": 520.0,
+            "time": "2025-10-13T12:00:00+01:00",
+            "low": 286.72,
+            "high": 287.12
+          }
+        ]
+      }
+    }
+  ]
+}

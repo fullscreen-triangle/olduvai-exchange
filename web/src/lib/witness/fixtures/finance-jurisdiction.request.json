@@ -1,0 +1,247 @@
+{
+  "tool": "jurisdiction",
+  "takes": [
+    "claim",
+    "evidence"
+  ],
+  "gives": [
+    "jurisdiction"
+  ],
+  "files": [
+    {
+      "path": "conventions.json",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "path": "examples/market/regions.csv",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "path": "examples/market/sensors.csv",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "records": [
+    {
+      "record": "https://example.org/market/activity/growing",
+      "inputs": {
+        "claim": {
+          "lon": 13.1,
+          "lat": 54.35,
+          "radius": 200.0,
+          "start": "2026-09-12T06:00:00Z",
+          "end": "2026-09-12T10:00:00Z"
+        },
+        "evidence": [
+          {
+            "id": "tractor-1",
+            "kind": "position",
+            "sensors": [
+              "tractor-gnss"
+            ],
+            "time": "2026-09-12T07:00:00Z",
+            "lon": 13.1002,
+            "lat": 54.3501,
+            "accuracy": 5.0
+          },
+          {
+            "id": "phone-2",
+            "kind": "position",
+            "sensors": [
+              "farmer-phone"
+            ],
+            "time": "2026-09-12T08:00:00Z",
+            "lon": 13.1005,
+            "lat": 54.3498,
+            "accuracy": 8.0
+          }
+        ]
+      }
+    },
+    {
+      "record": "https://example.org/market/activity/workshop",
+      "inputs": {
+        "claim": {
+          "lon": 13.0818,
+          "lat": 54.3091,
+          "radius": 100.0,
+          "start": "2026-09-12T13:00:00Z",
+          "end": "2026-09-12T15:00:00Z"
+        },
+        "evidence": [
+          {
+            "id": "phone-1",
+            "kind": "position",
+            "sensors": [
+              "trainer-phone"
+            ],
+            "time": "2026-09-12T14:00:00Z",
+            "lon": 13.3779,
+            "lat": 54.0962,
+            "accuracy": 8.0
+          },
+          {
+            "id": "card-2",
+            "kind": "position",
+            "sensors": [
+              "workshop-terminal"
+            ],
+            "time": "2026-09-12T14:30:00Z",
+            "lon": 13.3781,
+            "lat": 54.096,
+            "accuracy": 25.0
+          },
+          {
+            "id": "photo-2",
+            "kind": "shadow",
+            "sensors": [
+              "workshop-camera"
+            ],
+            "time": null,
+            "bearing_lower": 285.0,
+            "bearing_upper": 295.0
+          },
+          {
+            "id": "photo-3",
+            "kind": "shadow",
+            "sensors": [
+              "visitor-camera"
+            ],
+            "time": "2026-09-12T14:10:00Z",
+            "bearing_lower": 280.0,
+            "bearing_upper": 290.0
+          }
+        ]
+      }
+    },
+    {
+      "record": "https://example.org/market/activity/baking",
+      "inputs": {
+        "claim": {
+          "lon": 13.381,
+          "lat": 54.0955,
+          "radius": 30.0,
+          "start": "2026-09-12T03:00:00Z",
+          "end": "2026-09-12T07:00:00Z"
+        },
+        "evidence": [
+          {
+            "id": "van-2",
+            "kind": "position",
+            "sensors": [
+              "van-gnss"
+            ],
+            "time": "2026-09-12T05:10:00Z",
+            "lon": 13.3811,
+            "lat": 54.0956,
+            "accuracy": 5.0
+          },
+          {
+            "id": "depot-1",
+            "kind": "position",
+            "sensors": [
+              "depot-terminal"
+            ],
+            "time": "2026-09-12T05:20:00Z",
+            "lon": 13.4,
+            "lat": 54.25,
+            "accuracy": 10.0
+          }
+        ]
+      }
+    },
+    {
+      "record": "https://example.org/market/activity/catering",
+      "inputs": {
+        "claim": {
+          "lon": 13.3779,
+          "lat": 54.0962,
+          "radius": 50.0,
+          "start": "2026-09-12T08:00:00Z",
+          "end": "2026-09-12T15:00:00Z"
+        },
+        "evidence": [
+          {
+            "id": "card-1",
+            "kind": "position",
+            "sensors": [
+              "market-terminal"
+            ],
+            "time": "2026-09-12T10:14:00Z",
+            "lon": 13.3782,
+            "lat": 54.0961,
+            "accuracy": 25.0
+          },
+          {
+            "id": "phone-3",
+            "kind": "position",
+            "sensors": [
+              "stall-phone"
+            ],
+            "time": "2026-09-12T12:05:00Z",
+            "lon": 13.3777,
+            "lat": 54.0963,
+            "accuracy": 8.0
+          },
+          {
+            "id": "photo-1",
+            "kind": "shadow",
+            "sensors": [
+              "stall-camera"
+            ],
+            "time": "2026-09-12T11:30:00Z",
+            "bearing_lower": 7.0,
+            "bearing_upper": 11.0
+          },
+          {
+            "id": "van-1",
+            "kind": "position",
+            "sensors": [
+              "van-gnss"
+            ],
+            "time": "2026-09-12T18:40:00Z",
+            "lon": 13.4,
+            "lat": 54.08,
+            "accuracy": 5.0
+          }
+        ]
+      }
+    },
+    {
+      "record": "https://example.org/market/activity/fair",
+      "inputs": {
+        "claim": {
+          "lon": 13.4,
+          "lat": 54.1998,
+          "radius": 15.0,
+          "start": "2026-09-12T16:00:00Z",
+          "end": "2026-09-12T20:00:00Z"
+        },
+        "evidence": [
+          {
+            "id": "card-3",
+            "kind": "position",
+            "sensors": [
+              "fair-terminal"
+            ],
+            "time": "2026-09-12T17:00:00Z",
+            "lon": 13.4001,
+            "lat": 54.1997,
+            "accuracy": 25.0
+          },
+          {
+            "id": "phone-4",
+            "kind": "position",
+            "sensors": [
+              "vendor-phone"
+            ],
+            "time": "2026-09-12T18:00:00Z",
+            "lon": 13.3999,
+            "lat": 54.1998,
+            "accuracy": 10.0
+          }
+        ]
+      }
+    }
+  ]
+}

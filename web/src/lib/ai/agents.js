@@ -54,6 +54,9 @@ const DOMAINS = {
   "/dashboard/flights": "scientific",
   "/dashboard/gps": "scientific",
   "/dashboard/weather": "agronomy",
+  // A profile is an agronomic schema — stages and what a crop needs at each — so the questions
+  // asked here are agronomy's: why frost at flowering matters, what a threshold should be.
+  "/dashboard/crop-weather": "agronomy",
   "/dashboard/traffic": "logistics",
   "/dashboard/prices": "economics",
   "/dashboard/advisories": "agronomy",
@@ -68,6 +71,9 @@ const DOMAINS = {
   // Same reasoning as Tracks: what is asked here is what a line of script measured or why it was
   // declined, which is a question about measurement.
   "/dashboard/sandbox": "scientific",
+  // What is asked here is why two reports count as one source, or why an overlap is not support:
+  // questions about measurement and independence, as on Tracks.
+  "/dashboard/witness": "scientific",
   "/dashboard/payments": "economics",
   "/dashboard/monitoring": "scientific",
   "/dashboard/graph": "scientific",

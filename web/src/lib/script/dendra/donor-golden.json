@@ -1,0 +1,614 @@
+{
+ "donor": "buhera-west web/src/dendra/lexer.ts @ ffa02c99daad7c71f9847c1766b2678f256a6820",
+ "generated_by": "node --experimental-strip-types, the donor lexer run unchanged on each src",
+ "cases": {
+  "munich": {
+   "src": "# munich.dra — walk a real place, no jumps\n# Conformance corpus, example 01. See web/docs/sources/dendra-grammer.md.\n\nanchor   munich  = (48.137, 11.575) zoom 14     # observed final state: DEM + satellite\nfield    surface = partition munich             # Pass 0a → (n, l, m, s)\nfield    sky     = atmosphere surface           # Pass 0b → (Sk, St, Se, n_ref)\n\nobserver you = body height 1.7m at spawn surface\n\nwalk you to (320m, -110m) depth 20              # continuous trajectory — a result\n\nrender passes [terrain, atmosphere, light]\nobserve you: position, altitude, material\n",
+   "tokens": [
+    {
+     "kind": "kw",
+     "text": "anchor",
+     "pos": 118,
+     "line": 4,
+     "col": 1
+    },
+    {
+     "kind": "ident",
+     "text": "munich",
+     "pos": 127,
+     "line": 4,
+     "col": 10
+    },
+    {
+     "kind": "equals",
+     "text": "=",
+     "pos": 135,
+     "line": 4,
+     "col": 18
+    },
+    {
+     "kind": "lparen",
+     "text": "(",
+     "pos": 137,
+     "line": 4,
+     "col": 20
+    },
+    {
+     "kind": "number",
+     "text": "48.137",
+     "pos": 138,
+     "line": 4,
+     "col": 21,
+     "value": 48.137
+    },
+    {
+     "kind": "comma",
+     "text": ",",
+     "pos": 144,
+     "line": 4,
+     "col": 27
+    },
+    {
+     "kind": "number",
+     "text": "11.575",
+     "pos": 146,
+     "line": 4,
+     "col": 29,
+     "value": 11.575
+    },
+    {
+     "kind": "rparen",
+     "text": ")",
+     "pos": 152,
+     "line": 4,
+     "col": 35
+    },
+    {
+     "kind": "kw",
+     "text": "zoom",
+     "pos": 154,
+     "line": 4,
+     "col": 37
+    },
+    {
+     "kind": "number",
+     "text": "14",
+     "pos": 159,
+     "line": 4,
+     "col": 42,
+     "value": 14
+    },
+    {
+     "kind": "kw",
+     "text": "field",
+     "pos": 206,
+     "line": 5,
+     "col": 1
+    },
+    {
+     "kind": "kw",
+     "text": "surface",
+     "pos": 215,
+     "line": 5,
+     "col": 10
+    },
+    {
+     "kind": "equals",
+     "text": "=",
+     "pos": 223,
+     "line": 5,
+     "col": 18
+    },
+    {
+     "kind": "kw",
+     "text": "partition",
+     "pos": 225,
+     "line": 5,
+     "col": 20
+    },
+    {
+     "kind": "ident",
+     "text": "munich",
+     "pos": 235,
+     "line": 5,
+     "col": 30
+    },
+    {
+     "kind": "kw",
+     "text": "field",
+     "pos": 279,
+     "line": 6,
+     "col": 1
+    },
+    {
+     "kind": "ident",
+     "text": "sky",
+     "pos": 288,
+     "line": 6,
+     "col": 10
+    },
+    {
+     "kind": "equals",
+     "text": "=",
+     "pos": 296,
+     "line": 6,
+     "col": 18
+    },
+    {
+     "kind": "kw",
+     "text": "atmosphere",
+     "pos": 298,
+     "line": 6,
+     "col": 20
+    },
+    {
+     "kind": "kw",
+     "text": "surface",
+     "pos": 309,
+     "line": 6,
+     "col": 31
+    },
+    {
+     "kind": "kw",
+     "text": "observer",
+     "pos": 360,
+     "line": 8,
+     "col": 1
+    },
+    {
+     "kind": "ident",
+     "text": "you",
+     "pos": 369,
+     "line": 8,
+     "col": 10
+    },
+    {
+     "kind": "equals",
+     "text": "=",
+     "pos": 373,
+     "line": 8,
+     "col": 14
+    },
+    {
+     "kind": "kw",
+     "text": "body",
+     "pos": 375,
+     "line": 8,
+     "col": 16
+    },
+    {
+     "kind": "kw",
+     "text": "height",
+     "pos": 380,
+     "line": 8,
+     "col": 21
+    },
+    {
+     "kind": "length",
+     "text": "1.7m",
+     "pos": 387,
+     "line": 8,
+     "col": 28,
+     "value": 1.7,
+     "unit": "m"
+    },
+    {
+     "kind": "kw",
+     "text": "at",
+     "pos": 392,
+     "line": 8,
+     "col": 33
+    },
+    {
+     "kind": "kw",
+     "text": "spawn",
+     "pos": 395,
+     "line": 8,
+     "col": 36
+    },
+    {
+     "kind": "kw",
+     "text": "surface",
+     "pos": 401,
+     "line": 8,
+     "col": 42
+    },
+    {
+     "kind": "kw",
+     "text": "walk",
+     "pos": 410,
+     "line": 10,
+     "col": 1
+    },
+    {
+     "kind": "ident",
+     "text": "you",
+     "pos": 415,
+     "line": 10,
+     "col": 6
+    },
+    {
+     "kind": "kw",
+     "text": "to",
+     "pos": 419,
+     "line": 10,
+     "col": 10
+    },
+    {
+     "kind": "lparen",
+     "text": "(",
+     "pos": 422,
+     "line": 10,
+     "col": 13
+    },
+    {
+     "kind": "length",
+     "text": "320m",
+     "pos": 423,
+     "line": 10,
+     "col": 14,
+     "value": 320,
+     "unit": "m"
+    },
+    {
+     "kind": "comma",
+     "text": ",",
+     "pos": 427,
+     "line": 10,
+     "col": 18
+    },
+    {
+     "kind": "length",
+     "text": "-110m",
+     "pos": 429,
+     "line": 10,
+     "col": 20,
+     "value": -110,
+     "unit": "m"
+    },
+    {
+     "kind": "rparen",
+     "text": ")",
+     "pos": 434,
+     "line": 10,
+     "col": 25
+    },
+    {
+     "kind": "kw",
+     "text": "depth",
+     "pos": 436,
+     "line": 10,
+     "col": 27
+    },
+    {
+     "kind": "number",
+     "text": "20",
+     "pos": 442,
+     "line": 10,
+     "col": 33,
+     "value": 20
+    },
+    {
+     "kind": "kw",
+     "text": "render",
+     "pos": 494,
+     "line": 12,
+     "col": 1
+    },
+    {
+     "kind": "kw",
+     "text": "passes",
+     "pos": 501,
+     "line": 12,
+     "col": 8
+    },
+    {
+     "kind": "lbrack",
+     "text": "[",
+     "pos": 508,
+     "line": 12,
+     "col": 15
+    },
+    {
+     "kind": "ident",
+     "text": "terrain",
+     "pos": 509,
+     "line": 12,
+     "col": 16
+    },
+    {
+     "kind": "comma",
+     "text": ",",
+     "pos": 516,
+     "line": 12,
+     "col": 23
+    },
+    {
+     "kind": "kw",
+     "text": "atmosphere",
+     "pos": 518,
+     "line": 12,
+     "col": 25
+    },
+    {
+     "kind": "comma",
+     "text": ",",
+     "pos": 528,
+     "line": 12,
+     "col": 35
+    },
+    {
+     "kind": "ident",
+     "text": "light",
+     "pos": 530,
+     "line": 12,
+     "col": 37
+    },
+    {
+     "kind": "rbrack",
+     "text": "]",
+     "pos": 535,
+     "line": 12,
+     "col": 42
+    },
+    {
+     "kind": "kw",
+     "text": "observe",
+     "pos": 537,
+     "line": 13,
+     "col": 1
+    },
+    {
+     "kind": "ident",
+     "text": "you",
+     "pos": 545,
+     "line": 13,
+     "col": 9
+    },
+    {
+     "kind": "colon",
+     "text": ":",
+     "pos": 548,
+     "line": 13,
+     "col": 12
+    },
+    {
+     "kind": "ident",
+     "text": "position",
+     "pos": 550,
+     "line": 13,
+     "col": 14
+    },
+    {
+     "kind": "comma",
+     "text": ",",
+     "pos": 558,
+     "line": 13,
+     "col": 22
+    },
+    {
+     "kind": "ident",
+     "text": "altitude",
+     "pos": 560,
+     "line": 13,
+     "col": 24
+    },
+    {
+     "kind": "comma",
+     "text": ",",
+     "pos": 568,
+     "line": 13,
+     "col": 32
+    },
+    {
+     "kind": "ident",
+     "text": "material",
+     "pos": 570,
+     "line": 13,
+     "col": 34
+    },
+    {
+     "kind": "eof",
+     "text": "",
+     "pos": 579,
+     "line": 14,
+     "col": 1
+    }
+   ],
+   "diagnostics": []
+  },
+  "edge": {
+   "src": "anchor a = (-1.5, 2) zoom 3\n\"unterminated\nx = 1e3 -y 4km 7mi @ \"ok\" 0.25m\n",
+   "tokens": [
+    {
+     "kind": "kw",
+     "text": "anchor",
+     "pos": 0,
+     "line": 1,
+     "col": 1
+    },
+    {
+     "kind": "ident",
+     "text": "a",
+     "pos": 7,
+     "line": 1,
+     "col": 8
+    },
+    {
+     "kind": "equals",
+     "text": "=",
+     "pos": 9,
+     "line": 1,
+     "col": 10
+    },
+    {
+     "kind": "lparen",
+     "text": "(",
+     "pos": 11,
+     "line": 1,
+     "col": 12
+    },
+    {
+     "kind": "number",
+     "text": "-1.5",
+     "pos": 12,
+     "line": 1,
+     "col": 13,
+     "value": -1.5
+    },
+    {
+     "kind": "comma",
+     "text": ",",
+     "pos": 16,
+     "line": 1,
+     "col": 17
+    },
+    {
+     "kind": "number",
+     "text": "2",
+     "pos": 18,
+     "line": 1,
+     "col": 19,
+     "value": 2
+    },
+    {
+     "kind": "rparen",
+     "text": ")",
+     "pos": 19,
+     "line": 1,
+     "col": 20
+    },
+    {
+     "kind": "kw",
+     "text": "zoom",
+     "pos": 21,
+     "line": 1,
+     "col": 22
+    },
+    {
+     "kind": "number",
+     "text": "3",
+     "pos": 26,
+     "line": 1,
+     "col": 27,
+     "value": 3
+    },
+    {
+     "kind": "string",
+     "text": "unterminated",
+     "pos": 28,
+     "line": 2,
+     "col": 1
+    },
+    {
+     "kind": "ident",
+     "text": "x",
+     "pos": 42,
+     "line": 3,
+     "col": 1
+    },
+    {
+     "kind": "equals",
+     "text": "=",
+     "pos": 44,
+     "line": 3,
+     "col": 3
+    },
+    {
+     "kind": "length",
+     "text": "1e3",
+     "pos": 46,
+     "line": 3,
+     "col": 5,
+     "value": 1,
+     "unit": "m"
+    },
+    {
+     "kind": "ident",
+     "text": "y",
+     "pos": 51,
+     "line": 3,
+     "col": 10
+    },
+    {
+     "kind": "length",
+     "text": "4km",
+     "pos": 53,
+     "line": 3,
+     "col": 12,
+     "value": 4,
+     "unit": "km"
+    },
+    {
+     "kind": "length",
+     "text": "7mi",
+     "pos": 57,
+     "line": 3,
+     "col": 16,
+     "value": 7,
+     "unit": "m"
+    },
+    {
+     "kind": "string",
+     "text": "ok",
+     "pos": 63,
+     "line": 3,
+     "col": 22
+    },
+    {
+     "kind": "length",
+     "text": "0.25m",
+     "pos": 68,
+     "line": 3,
+     "col": 27,
+     "value": 0.25,
+     "unit": "m"
+    },
+    {
+     "kind": "eof",
+     "text": "",
+     "pos": 74,
+     "line": 4,
+     "col": 1
+    }
+   ],
+   "diagnostics": [
+    {
+     "severity": "error",
+     "message": "unterminated string",
+     "pos": 28,
+     "line": 2,
+     "col": 1
+    },
+    {
+     "severity": "error",
+     "message": "unknown unit 'e3' (use m or km)",
+     "pos": 46,
+     "line": 3,
+     "col": 5
+    },
+    {
+     "severity": "error",
+     "message": "unexpected character '-'",
+     "pos": 50,
+     "line": 3,
+     "col": 9
+    },
+    {
+     "severity": "error",
+     "message": "unknown unit 'mi' (use m or km)",
+     "pos": 57,
+     "line": 3,
+     "col": 16
+    },
+    {
+     "severity": "error",
+     "message": "unexpected character '@'",
+     "pos": 61,
+     "line": 3,
+     "col": 20
+    }
+   ]
+  }
+ }
+}

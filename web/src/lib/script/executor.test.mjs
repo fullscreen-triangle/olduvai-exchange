@@ -98,10 +98,11 @@ test("register refuses a malformed grammar and a duplicate id", () => {
 
 test("a second grammar is a registration: listed, and runnable, with no other change", async () => {
   const ex = sandboxExecutor();
-  assert.deepEqual(ex.list().map((g) => g.id), ["cynes"]);
+  assert.deepEqual(ex.list().map((g) => g.id), ["cynes", "dendra"]);
   ex.register(echo);
   assert.deepEqual(ex.list(), [
     { id: "cynes", label: "CyneScript", extensions: [".cynes"] },
+    { id: "dendra", label: "Dendra", extensions: [".dra"] },
     { id: "echo", label: "Echo", extensions: [".echo"] },
   ]);
   const r = await ex.run("one\ntwo", { grammar: "echo" });

@@ -1,0 +1,51 @@
+{
+  "engine": "tsuchi 0.1.0",
+  "recording": {
+    "name": "farm-gate.wav",
+    "sha256": "5f0c3a1e9b7d2c4a6e8f0b1d3c5e7a9b2d4f6a8c0e2b4d6f8a1c3e5b7d9f0a2c",
+    "rate_hz": 48000.0,
+    "channels": 2,
+    "duration_s": 62.0,
+    "codec": "pcm_s16le"
+  },
+  "findings": [
+    {
+      "signature": "mains_hum",
+      "lineage": ["periodic_tonal", "environment_imprint", "imprint"],
+      "system": "hum:demodulated-harmonics",
+      "outcome": "reading",
+      "reading": "present",
+      "measures": [
+        { "name": "nominal frequency", "band": { "lower": 50.0, "upper": 50.0 }, "unit": "Hz", "basis": "derived" },
+        { "name": "grid frequency", "band": { "lower": 49.962, "upper": 50.018 }, "unit": "Hz", "basis": "derived" },
+        { "name": "wander", "band": { "lower": 0.021, "upper": 0.041 }, "unit": "Hz", "basis": "derived" }
+      ],
+      "chain": ["microphone", "mains_supply"],
+      "depth": 2,
+      "detail": "50 Hz nominal, harmonic 2 (100 Hz), 58 of 59 frames read, continuity 0.97",
+      "also_from": []
+    },
+    {
+      "signature": "noise_floor",
+      "lineage": ["chain_imprint", "imprint"],
+      "system": "floor:block-quantile",
+      "outcome": "reading",
+      "reading": "present",
+      "measures": [
+        { "name": "floor", "band": { "lower": -71.2, "upper": -70.4 }, "unit": "dBFS", "basis": "derived" }
+      ],
+      "chain": ["microphone"],
+      "depth": 1,
+      "detail": "floor -70.8 dBFS",
+      "also_from": []
+    }
+  ],
+  "areas": [
+    { "name": "Germany", "nominal_hz": 50.0, "basis": "stated" },
+    { "name": "South Africa", "nominal_hz": 50.0, "basis": "stated" },
+    { "name": "Kenya", "nominal_hz": 50.0, "basis": "stated" }
+  ],
+  "claim": { "area": "Germany", "claim_status": "consistent", "detail": "Germany runs at 50 Hz, the hum's nominal frequency" },
+  "elements": [],
+  "scope": "Constructed from schema/tsuchi.yaml for the witness tests; not the output of a run."
+}

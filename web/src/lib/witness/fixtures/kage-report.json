@@ -1,0 +1,451 @@
+[
+  {
+    "engine": "kage 0.0.0",
+    "recording": {
+      "name": "two-shots.mkv",
+      "sha256": "167cb507b741a16c0bb1ed2da2b1469ca22ac035dcc94d343c0b166781fa58a9",
+      "width": 320,
+      "height": 240,
+      "frame_rate_hz": 25.0,
+      "duration_s": 4.0,
+      "frames_read": 100,
+      "codec": "ffv1",
+      "pixel_format": "yuv420p"
+    },
+    "findings": [
+      {
+        "signature": "sensor_noise",
+        "lineage": [
+          "chain_imprint",
+          "imprint"
+        ],
+        "system": "noise:halves-by-intensity",
+        "outcome": "reading",
+        "reading": "present",
+        "measures": [
+          {
+            "name": "lower-decile noise sigma at intensity 131",
+            "band": {
+              "lower": 2.2724573703372304,
+              "upper": 2.3741774891528222
+            },
+            "unit": "8-bit luma levels",
+            "basis": "derived"
+          },
+          {
+            "name": "intensity bins compared between halves",
+            "band": {
+              "lower": 19.0,
+              "upper": 19.0
+            },
+            "unit": "1",
+            "basis": "derived"
+          },
+          {
+            "name": "intensity bins where the halves' noise bands are disjoint and differ by more than 1.25x",
+            "band": {
+              "lower": 0.0,
+              "upper": 0.0
+            },
+            "unit": "1",
+            "basis": "derived"
+          }
+        ],
+        "chain": [
+          "image_sensor"
+        ],
+        "depth": 1,
+        "detail": "noise present (median lower-decile sigma 2.36); the halves agree in 19 of 19 intensity bins",
+        "also_from": [],
+        "floors": [
+          {
+            "name": "noise ratio between halves counted as a difference",
+            "value": 1.25,
+            "unit": "1",
+            "kind": "declared"
+          },
+          {
+            "name": "noise below which it is absent",
+            "value": 0.25,
+            "unit": "8-bit luma levels",
+            "kind": "declared"
+          },
+          {
+            "name": "narrowest rank band of a bin's sigma",
+            "value": 0.09643364436714696,
+            "unit": "8-bit luma levels",
+            "kind": "derived"
+          }
+        ],
+        "shot": 0
+      },
+      {
+        "signature": "sensor_noise",
+        "lineage": [
+          "chain_imprint",
+          "imprint"
+        ],
+        "system": "noise:halves-by-intensity",
+        "outcome": "reading",
+        "reading": "present",
+        "measures": [
+          {
+            "name": "lower-decile noise sigma at intensity 131",
+            "band": {
+              "lower": 7.6134075156281655,
+              "upper": 8.070329043878251
+            },
+            "unit": "8-bit luma levels",
+            "basis": "derived"
+          },
+          {
+            "name": "intensity bins compared between halves",
+            "band": {
+              "lower": 20.0,
+              "upper": 20.0
+            },
+            "unit": "1",
+            "basis": "derived"
+          },
+          {
+            "name": "intensity bins where the halves' noise bands are disjoint and differ by more than 1.25x",
+            "band": {
+              "lower": 0.0,
+              "upper": 0.0
+            },
+            "unit": "1",
+            "basis": "derived"
+          }
+        ],
+        "chain": [
+          "image_sensor"
+        ],
+        "depth": 1,
+        "detail": "noise present (median lower-decile sigma 7.72); the halves agree in 20 of 20 intensity bins",
+        "also_from": [],
+        "floors": [
+          {
+            "name": "noise ratio between halves counted as a difference",
+            "value": 1.25,
+            "unit": "1",
+            "kind": "declared"
+          },
+          {
+            "name": "noise below which it is absent",
+            "value": 0.25,
+            "unit": "8-bit luma levels",
+            "kind": "declared"
+          },
+          {
+            "name": "narrowest rank band of a bin's sigma",
+            "value": 0.3039866560768747,
+            "unit": "8-bit luma levels",
+            "kind": "derived"
+          }
+        ],
+        "shot": 1
+      },
+      {
+        "signature": "enf_flicker",
+        "lineage": [
+          "environment_imprint",
+          "imprint"
+        ],
+        "system": "flicker:frame-mean-alias",
+        "outcome": "below_resolution",
+        "reading": "open",
+        "measures": [],
+        "chain": [
+          "shutter",
+          "scene",
+          "mains_supply"
+        ],
+        "depth": 1,
+        "detail": "no shot is 8 s long, the length of one spectral window",
+        "also_from": [],
+        "floors": [
+          {
+            "name": "alias power over median spectral power read as flicker",
+            "value": 12.0,
+            "unit": "1",
+            "kind": "declared"
+          }
+        ]
+      },
+      {
+        "signature": "disc_drift",
+        "lineage": [
+          "diurnal_rotation",
+          "environment_imprint",
+          "imprint"
+        ],
+        "system": "sky:disc-diameters-per-second",
+        "outcome": "no_signal",
+        "reading": "open",
+        "measures": [],
+        "chain": [
+          "lens",
+          "scene"
+        ],
+        "depth": 2,
+        "detail": "no sun or moon disc in view",
+        "also_from": [],
+        "floors": [
+          {
+            "name": "relative uncertainty of the disc's edge",
+            "value": 0.05,
+            "unit": "1",
+            "kind": "declared"
+          },
+          {
+            "name": "coverage of rate bands",
+            "value": 3.0,
+            "unit": "standard errors",
+            "kind": "declared"
+          },
+          {
+            "name": "least track",
+            "value": 4.0,
+            "unit": "s",
+            "kind": "declared"
+          }
+        ]
+      },
+      {
+        "signature": "star_rotation",
+        "lineage": [
+          "diurnal_rotation",
+          "environment_imprint",
+          "imprint"
+        ],
+        "system": "sky:star-homography-angle",
+        "outcome": "no_signal",
+        "reading": "open",
+        "measures": [],
+        "chain": [
+          "lens",
+          "scene"
+        ],
+        "depth": 2,
+        "detail": "no star field: at most 0 point source(s) per frame",
+        "also_from": [],
+        "floors": [
+          {
+            "name": "lens distortion and refraction",
+            "value": 0.02,
+            "unit": "1",
+            "kind": "declared"
+          },
+          {
+            "name": "coverage of rate bands",
+            "value": 3.0,
+            "unit": "standard errors",
+            "kind": "declared"
+          },
+          {
+            "name": "least stars matched",
+            "value": 8.0,
+            "unit": "1",
+            "kind": "declared"
+          },
+          {
+            "name": "largest reprojection error",
+            "value": 1.0,
+            "unit": "px",
+            "kind": "declared"
+          }
+        ]
+      },
+      {
+        "signature": "disc_setting",
+        "lineage": [
+          "diurnal_rotation",
+          "environment_imprint",
+          "imprint"
+        ],
+        "system": "sky:setting-chord",
+        "outcome": "no_signal",
+        "reading": "open",
+        "measures": [],
+        "chain": [
+          "lens",
+          "scene"
+        ],
+        "depth": 2,
+        "detail": "no whole disc tracked before it meets a horizon",
+        "also_from": [],
+        "floors": [
+          {
+            "name": "refraction: apparent over true sinking rate, lowest",
+            "value": 0.75,
+            "unit": "1",
+            "kind": "declared"
+          },
+          {
+            "name": "refraction: apparent over true sinking rate, highest",
+            "value": 0.95,
+            "unit": "1",
+            "kind": "declared"
+          },
+          {
+            "name": "largest declination",
+            "value": 28.6,
+            "unit": "deg",
+            "kind": "declared"
+          },
+          {
+            "name": "coverage of rate bands",
+            "value": 3.0,
+            "unit": "standard errors",
+            "kind": "declared"
+          }
+        ]
+      }
+    ],
+    "elements": [],
+    "scope": "Findings compare the video with the physics of a camera and a scene at the floors given, not with records of a particular place or time. `present` is corroboration at those floors and `incoherent` a difference certified above them; neither reads how the video was made. A report with every imprint present does not show the video was recorded, and one with imprints absent or incoherent does not show it was generated: each such finding lists the processing that also produces it. Readings of one transducer by one method are one holder; a commitment is witnessed only by three independent holders. The ground is what the file states about itself, unverified.",
+    "floors": [
+      {
+        "name": "smallest histogram jump counted as a cut",
+        "value": 0.3,
+        "unit": "1",
+        "kind": "declared"
+      },
+      {
+        "name": "cut jump over local median jump",
+        "value": 3.0,
+        "unit": "1",
+        "kind": "declared"
+      },
+      {
+        "name": "shortest shot",
+        "value": 0.4,
+        "unit": "s",
+        "kind": "declared"
+      }
+    ],
+    "shots": [
+      {
+        "index": 0,
+        "start_frame": 0,
+        "end_frame": 50,
+        "start_s": 0.0,
+        "end_s": 2.0
+      },
+      {
+        "index": 1,
+        "start_frame": 50,
+        "end_frame": 100,
+        "start_s": 2.0,
+        "end_s": 4.0
+      }
+    ],
+    "comparisons": [
+      {
+        "signature": "sensor_noise",
+        "system": "noise:curves-by-intensity",
+        "left": "shot 0",
+        "right": "shot 1",
+        "relation": "distinct",
+        "measures": [
+          {
+            "name": "intensity bins populated in both",
+            "band": {
+              "lower": 19.0,
+              "upper": 19.0
+            },
+            "unit": "1",
+            "basis": "derived"
+          },
+          {
+            "name": "bins whose noise bands are disjoint and differ by more than 1.25x",
+            "band": {
+              "lower": 19.0,
+              "upper": 19.0
+            },
+            "unit": "1",
+            "basis": "derived"
+          }
+        ],
+        "floors": [
+          {
+            "name": "noise ratio counted as a difference",
+            "value": 1.25,
+            "unit": "1",
+            "kind": "declared"
+          }
+        ],
+        "detail": "noise differs in 19 of 19 common intensity bins: not one sensor at one gain"
+      }
+    ],
+    "commitments": [
+      {
+        "commitment": "one_camera",
+        "status": "open",
+        "holders": [
+          {
+            "transducer": "image_sensor",
+            "method": "noise:halves-by-intensity"
+          }
+        ],
+        "contested": [],
+        "detail": "1 independent holder(s) read it without contest; 3 are needed to witness it"
+      },
+      {
+        "commitment": "one_rigid_world",
+        "status": "open",
+        "holders": [],
+        "contested": [],
+        "detail": "no reading bears on it"
+      },
+      {
+        "commitment": "one_light",
+        "status": "open",
+        "holders": [],
+        "contested": [],
+        "detail": "no reading bears on it"
+      },
+      {
+        "commitment": "one_time_scale",
+        "status": "open",
+        "holders": [],
+        "contested": [],
+        "detail": "no reading bears on it"
+      },
+      {
+        "commitment": "one_grid",
+        "status": "open",
+        "holders": [],
+        "contested": [],
+        "detail": "no reading bears on it"
+      },
+      {
+        "commitment": "one_speed_of_sound",
+        "status": "open",
+        "holders": [],
+        "contested": [],
+        "detail": "no reading bears on it"
+      }
+    ],
+    "ground": {
+      "verdict": "collapsed",
+      "basis": "stated",
+      "statements": [
+        {
+          "key": "encoder",
+          "value": "Lavc62.28.101 ffv1",
+          "kind": "encoder"
+        }
+      ],
+      "detail": "stated by the file about itself and not verified: tags can be removed, kept through re-encoding or written by anyone"
+    },
+    "provenance": {
+      "activity": "kage inspect: a derivation from the recording",
+      "agent": "kage 0.0.0",
+      "used": [
+        "two-shots.mkv sha256:167cb507b741a16c0bb1ed2da2b1469ca22ac035dcc94d343c0b166781fa58a9"
+      ],
+      "config_sha256": "730346ac36c4216b2c2d324cb04036b2760111f6eaf9174fd52a2e18864f360d"
+    }
+  }
+]

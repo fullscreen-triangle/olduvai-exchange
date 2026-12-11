@@ -1,0 +1,195 @@
+{
+  "tool": "occurred",
+  "takes": [
+    "question",
+    "evidence"
+  ],
+  "gives": [
+    "occurred"
+  ],
+  "files": [
+    {
+      "path": "conventions.json",
+      "sha256": "19db99da7f5916b07465487ae89a39b8ae667b6cd1f483ddb899ab1272d52d3d"
+    }
+  ],
+  "records": [
+    {
+      "record": "example:occurred/two-gauges",
+      "inputs": {
+        "question": {
+          "phenomenon": "rain",
+          "latitude": 48.137,
+          "longitude": 11.575,
+          "radius": 5000.0,
+          "start": "2025-10-13T12:00:00+01:00",
+          "end": "2025-10-13T18:00:00+01:00"
+        },
+        "evidence": [
+          {
+            "id": "example:gauge/1",
+            "sensors": [
+              "example:gauge/1"
+            ],
+            "phenomenon": "rain",
+            "observed": true,
+            "latitude": 48.137,
+            "longitude": 11.575,
+            "radius": 100.0,
+            "start": "2025-10-13T14:00:00+01:00",
+            "end": "2025-10-13T15:00:00+01:00"
+          },
+          {
+            "id": "example:gauge/2",
+            "sensors": [
+              "example:gauge/2"
+            ],
+            "phenomenon": "rain",
+            "observed": true,
+            "latitude": 48.137,
+            "longitude": 11.575,
+            "radius": 100.0,
+            "start": "2025-10-13T14:10:00+01:00",
+            "end": "2025-10-13T14:50:00+01:00"
+          }
+        ]
+      }
+    },
+    {
+      "record": "example:occurred/two-radars",
+      "inputs": {
+        "question": {
+          "phenomenon": "rain",
+          "latitude": 48.137,
+          "longitude": 11.575,
+          "radius": 5000.0,
+          "start": "2025-10-13T12:00:00+01:00",
+          "end": "2025-10-13T18:00:00+01:00"
+        },
+        "evidence": [
+          {
+            "id": "example:radar/a",
+            "sensors": [
+              "example:radar/a"
+            ],
+            "phenomenon": "precipitation",
+            "observed": false,
+            "latitude": 48.137,
+            "longitude": 11.575,
+            "radius": 20000.0,
+            "start": "2025-10-13T11:00:00+01:00",
+            "end": "2025-10-13T19:00:00+01:00"
+          },
+          {
+            "id": "example:radar/b",
+            "sensors": [
+              "example:radar/b"
+            ],
+            "phenomenon": "precipitation",
+            "observed": false,
+            "latitude": 48.137,
+            "longitude": 11.575,
+            "radius": 20000.0,
+            "start": "2025-10-13T11:00:00+01:00",
+            "end": "2025-10-13T19:00:00+01:00"
+          }
+        ]
+      }
+    },
+    {
+      "record": "example:occurred/one-gauge",
+      "inputs": {
+        "question": {
+          "phenomenon": "rain",
+          "latitude": 48.137,
+          "longitude": 11.575,
+          "radius": 5000.0,
+          "start": "2025-10-13T12:00:00+01:00",
+          "end": "2025-10-13T18:00:00+01:00"
+        },
+        "evidence": [
+          {
+            "id": "example:gauge/1",
+            "sensors": [
+              "example:gauge/1"
+            ],
+            "phenomenon": "rain",
+            "observed": true,
+            "latitude": 48.137,
+            "longitude": 11.575,
+            "radius": 100.0,
+            "start": "2025-10-13T14:00:00+01:00",
+            "end": "2025-10-13T15:00:00+01:00"
+          }
+        ]
+      }
+    },
+    {
+      "record": "example:occurred/contradicted",
+      "inputs": {
+        "question": {
+          "phenomenon": "rain",
+          "latitude": 48.137,
+          "longitude": 11.575,
+          "radius": 5000.0,
+          "start": "2025-10-13T12:00:00+01:00",
+          "end": "2025-10-13T18:00:00+01:00"
+        },
+        "evidence": [
+          {
+            "id": "example:gauge/1",
+            "sensors": [
+              "example:gauge/1"
+            ],
+            "phenomenon": "rain",
+            "observed": true,
+            "latitude": 48.137,
+            "longitude": 11.575,
+            "radius": 100.0,
+            "start": "2025-10-13T14:00:00+01:00",
+            "end": "2025-10-13T15:00:00+01:00"
+          },
+          {
+            "id": "example:gauge/2",
+            "sensors": [
+              "example:gauge/2"
+            ],
+            "phenomenon": "rain",
+            "observed": true,
+            "latitude": 48.137,
+            "longitude": 11.575,
+            "radius": 100.0,
+            "start": "2025-10-13T14:10:00+01:00",
+            "end": "2025-10-13T14:50:00+01:00"
+          },
+          {
+            "id": "example:radar/a",
+            "sensors": [
+              "example:radar/a"
+            ],
+            "phenomenon": "precipitation",
+            "observed": false,
+            "latitude": 48.137,
+            "longitude": 11.575,
+            "radius": 20000.0,
+            "start": "2025-10-13T11:00:00+01:00",
+            "end": "2025-10-13T19:00:00+01:00"
+          },
+          {
+            "id": "example:radar/b",
+            "sensors": [
+              "example:radar/b"
+            ],
+            "phenomenon": "precipitation",
+            "observed": false,
+            "latitude": 48.137,
+            "longitude": 11.575,
+            "radius": 20000.0,
+            "start": "2025-10-13T11:00:00+01:00",
+            "end": "2025-10-13T19:00:00+01:00"
+          }
+        ]
+      }
+    }
+  ]
+}

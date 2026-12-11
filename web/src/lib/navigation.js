@@ -163,6 +163,23 @@ export const LEFT_RAIL = [
     // between this route and `lib/ai/sources.js`.
     blockedBy: "no-observations",
   },
+  /**
+   * ⭐ A grower's weather needs as a profile, and the forecast projected onto it.
+   *
+   * `kind: "context"`, beside Weather, for the reason Weather is context: the forecast is what
+   * Open-Meteo asserts, and nothing here enters a coalition. ⚠️ `api: null` and `blockedBy: null`
+   * for the reason Tracks gives: the engine runs in this tab (`lib/gdw/engine.js`), so there is
+   * no route to be blocked, and a gate named here would tell the assistant the page has no data
+   * when it may be showing a full report.
+   */
+  {
+    href: "/dashboard/crop-weather",
+    label: "Crop weather",
+    blurb: "What your crop needs from the weather, as a profile — and the forecast checked against it",
+    api: null,
+    kind: "context",
+    blockedBy: null,
+  },
   {
     href: "/dashboard/traffic",
     label: "Traffic",
@@ -253,6 +270,20 @@ export const RIGHT_RAIL = [
     href: "/dashboard/tracks",
     label: "Tracks",
     blurb: "Recorded journeys, read in your browser — a value is admitted only where two independent sensors agree",
+    api: null,
+    kind: "process",
+    blockedBy: null,
+  },
+  /**
+   * ⭐ Validation across graphs: a claim checked against the reports several extensions already
+   * wrote — weather, tracks, video (kage), audio (tsuchi) — by comparing their bands, not by
+   * running any engine again. Process, not context: it is a view onto evidence a participant
+   * brings about something that happened. ⚠️ `api: null`: every file is read in the tab.
+   */
+  {
+    href: "/dashboard/witness",
+    label: "Witness",
+    blurb: "Check a claim against the graphs other extensions wrote — agreement between independent sources, nothing recomputed",
     api: null,
     kind: "process",
     blockedBy: null,

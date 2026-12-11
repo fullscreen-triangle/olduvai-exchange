@@ -1,0 +1,9 @@
+{
+  "answers": [
+    { "record": "https://example.org/market/activity/growing", "refused": "underdetermined: corpus; the two sensors share the farm's telematics, so they are one source" },
+    { "record": "https://example.org/market/activity/workshop", "values": { "jurisdiction": "https://example.org/market/region/south" } },
+    { "record": "https://example.org/market/activity/baking", "refused": "underdetermined: corpus; the two sources disagree" },
+    { "record": "https://example.org/market/activity/catering", "values": { "jurisdiction": "https://example.org/market/region/south" } },
+    { "record": "https://example.org/market/activity/fair", "refused": "subfloor: corpus; the claimed point lies closer to the boundary than any fix resolves" }
+  ]
+}
