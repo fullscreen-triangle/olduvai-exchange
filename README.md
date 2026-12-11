@@ -120,6 +120,15 @@ the reports the other extensions wrote. See
 [`notes/48-weather-profiles.md`](notes/48-weather-profiles.md) and
 [`notes/49-one-tree.md`](notes/49-one-tree.md).
 
+Search does not jump it either. `/dashboard/search` (and Ctrl+K on every dashboard page)
+searches three things:
+- the exchange's own notes and module docs, with spraypaint compiled into `olduvai-server`;
+- the published literature, with folly;
+- the dashboard's pages.
+
+Each search says whether it covered the question. The fourth scope, participants, is shown as
+gated. See [`notes/50-search.md`](notes/50-search.md).
+
 ## Where AI is, and is not
 
 Nothing in `olduvai-core` calls a model, and nothing in it should. A model's output enters

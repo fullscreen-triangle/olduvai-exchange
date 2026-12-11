@@ -9,8 +9,9 @@ description = "HTTP surface over olduvai-core. Transport only — no business lo
 [dependencies]
 olduvai-core.workspace = true
 axum.workspace = true
-# `process` and `io-util` run dcat-ap-plus-finance (src/finance.rs); `time` bounds each run.
-tokio = { workspace = true, features = ["process", "io-util", "time"] }
+# `process` and `io-util` run dcat-ap-plus-finance (src/finance.rs) and folly (src/search.rs);
+# `time` bounds each run; `sync` holds the literature slots and the corpus built on first use.
+tokio = { workspace = true, features = ["process", "io-util", "time", "sync"] }
 tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -18,6 +19,10 @@ serde.workspace = true
 serde_json.workspace = true
 # The digests a finance request lists for each file, and a receipt keeps for its answer.
 sha2 = "0.10"
+# The exchange's own corpus is searched by spraypaint's library, compiled in, so the server
+# needs no separate binary (src/search.rs). Pinned to a commit: a search engine whose ranking
+# changes under a moving branch gives the same question different answers.
+spraypaint = { git = "https://github.com/fullscreen-triangle/graffiti", rev = "e828e13d1b73df3298bf63648a8a26f78511776b", default-features = false }
 
 [dev-dependencies]
 # ⚠️ Test-only. `ServiceExt::oneshot` drives the router as a plain function of a request,

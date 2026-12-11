@@ -38,6 +38,10 @@ mod participant;
 mod positions;
 mod record;
 mod routes;
+/// ⭐ Search over the exchange's own words (spraypaint, compiled in, over a copied list of
+/// files) and over the published literature (folly, an external command). Neither ranks a
+/// participant, and nothing either finds becomes evidence.
+mod search;
 mod seed;
 
 async fn health() -> Json<serde_json::Value> {
@@ -72,6 +76,7 @@ pub fn app(state: routes::AppState) -> Router {
         // ⭐ The foreman record, kept per participant and replayed after a restart when
         // `OLDUVAI_STATE_DIR` is set. See `record`.
         .merge(record::router(record::RecordState::from_env()))
+        .merge(search::router(search::SearchState::from_env()))
 }
 
 #[tokio::main]
