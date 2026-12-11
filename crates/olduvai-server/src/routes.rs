@@ -49,7 +49,7 @@ use axum::{
     Json,
 };
 use olduvai_core::fusion::{Estimate, Observation, MIN_SIGMA_M, UNINFORMED_SIGMA_M};
-use olduvai_core::orbit::{Geodetic, Utc};
+use olduvai_core::orbit::{Geodetic, Tle, Utc};
 use serde_json::{json, Value};
 
 use crate::participant::Participant;
@@ -345,9 +345,13 @@ fn seed_source(state: &AppState, participant: &Participant, source: &str) -> Opt
 
     match source {
         "satellites" => {
-            let passes = seed::overhead_now(centre, at, 10.0);
+            // ⭐ One propagation yields both the pass list and how those passes are arranged, so
+            // the geometry reported below is always the geometry of the satellites listed.
+            let sky = seed::sky_now(centre, at, MIN_ELEVATION_DEG);
+            let passes = &sky.passes;
+            let catalogue = seed::catalogue();
             if !already {
-                if let Some(obs) = seed::satellite_observation(centre, at, &passes) {
+                if let Some(obs) = seed::satellite_observation(centre, at, passes) {
                     state
                         .positions
                         .write()
@@ -362,7 +366,8 @@ fn seed_source(state: &AppState, participant: &Participant, source: &str) -> Opt
             Some(json!({
                 "kind": "overhead",
                 "at_julian": at.julian(),
-                "min_elevation_deg": 10.0,
+                "min_elevation_deg": MIN_ELEVATION_DEG,
+                "sky": sky_body(&sky, catalogue),
                 "passes": passes
                     .iter()
                     .map(|p| json!({
@@ -371,6 +376,11 @@ fn seed_source(state: &AppState, participant: &Participant, source: &str) -> Opt
                         "azimuth_deg": p.azimuth_deg,
                         "range_km": p.range_km,
                         "element_age_days": p.element_age_days,
+                        // ⚠️ Core's verdict, not a comparison made here. Past the useful age
+                        // `orbit::Position::precision` collapses to unknown — the elements "no
+                        // longer describe the orbit at all" — and a row drawn without this flag
+                        // looks exactly like one propagated from this morning's set.
+                        "elements_fresh": Tle::is_within_useful_age(p.element_age_days),
                     }))
                     .collect::<Vec<_>>(),
             }))
@@ -405,6 +415,72 @@ fn seed_source(state: &AppState, participant: &Participant, source: &str) -> Opt
         }
         _ => None,
     }
+}
+
+/// The elevation below which a satellite is not reported, degrees.
+///
+/// ⚠️ Authored, and previously an unnamed `10.0` written twice in `seed_source`. It is a
+/// reporting threshold rather than a quantity anything is derived from: `seed.rs` records why
+/// it was not lowered to fill an empty rail — a pass at 2° *"is behind the treeline and
+/// constrains nothing a farmer can use"*. Named so the pass list and the geometry below are
+/// visibly computed under one mask.
+const MIN_ELEVATION_DEG: f64 = 10.0;
+
+/// The sky's arrangement, read straight off what `olduvai_core::orbit` computed.
+///
+/// # ⚠️ Why `ranging` is on the wire, and why it is `false`
+///
+/// A dilution of precision reads as a statement about a GNSS fix, and here it is not one. The
+/// satellites this server propagates are low orbiters; every navigation satellite in the
+/// vendored file is beyond the near-earth propagator and refused — see `seed::sky_now`, which
+/// carries the full account, and the `catalogue` counts beside it. So the figures describe how
+/// the *listed* satellites are spread and nothing about any receiver, and the response says
+/// so in a field a client can branch on rather than in prose it would have to trust.
+///
+/// ⭐ `ranging` is derived, not typed: it is true only if no element set was refused as
+/// deep-space, which is the condition under which the navigation constellations could have
+/// been among the satellites the geometry was computed from. The day core gains the
+/// deep-space model this turns over by itself; nobody has to remember to edit a literal.
+///
+/// ⚠️ Same rule as the rest of this file: every number below is copied from a struct that
+/// core or `seed` produced. There is no `sigma` here because there is none to report — a DOP
+/// becomes metres only when multiplied by a ranging error, and that multiplication is
+/// arithmetic on a sigma, which lives in core and which nothing has a ranging error to feed.
+fn sky_body(sky: &seed::Sky, catalogue: seed::Catalogue) -> Value {
+    json!({
+        "mask_deg": sky.mask_deg,
+        "above_horizon": sky.above_horizon,
+        "above_mask": sky.passes.len(),
+        // ⚠️ How many of the satellites the geometry rests on were propagated from elements
+        // past `Tle::MAX_USEFUL_AGE_DAYS`. The element set is compiled into the binary, so it
+        // ages with the build: on a deployment older than a fortnight this equals `above_mask`,
+        // and the figures below describe an arrangement the real sky has since left. Reported
+        // rather than acted on here — whether a stale sky should yield no geometry at all is a
+        // rule about admissibility, and belongs in core beside `Position::precision`.
+        "stale_elements": sky
+            .passes
+            .iter()
+            .filter(|p| !Tle::is_within_useful_age(p.element_age_days))
+            .count(),
+        "max_useful_age_days": Tle::MAX_USEFUL_AGE_DAYS,
+        // ⚠️ `null`, not zeros and not a large sentinel, when there is no geometry: fewer than
+        // four satellites above the mask, or an arrangement core declined as degenerate.
+        "dop": sky.dop.map(|d| json!({
+            "gdop": d.gdop,
+            "pdop": d.pdop,
+            "hdop": d.hdop,
+            "vdop": d.vdop,
+            "tdop": d.tdop,
+            "used": d.used,
+            "visible": d.visible,
+        })),
+        "ranging": catalogue.deep_space == 0,
+        "catalogue": {
+            "parsed": catalogue.parsed,
+            "near_earth": catalogue.near_earth,
+            "deep_space_refused": catalogue.deep_space,
+        },
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -443,6 +519,83 @@ pub async fn foreman(
                      exchange.",
             "readings": [],
         },
+    })))
+}
+
+// ---------------------------------------------------------------------------
+// GET /v1/aerodromes
+// ---------------------------------------------------------------------------
+
+/// ⚠️ How many aerodromes the list carries. Authored, and it is a page length rather than a
+/// claim: eight is enough that a holding between two regional fields sees both and the
+/// international one behind them. The transport board asks for candidates, not for a ranking,
+/// and whatever is cut off here is further away than everything that is not.
+const AERODROME_COUNT: usize = 8;
+
+/// The aerodromes nearest the calling participant, nearest first.
+///
+/// # ⭐ Why this is its own route and not `GET /v1/observe/flights`
+///
+/// That route already reports the two nearest aerodromes — and **folds a corridor between them
+/// into the participant's log while doing so**. [`seed_source`] explains why an ingest happens
+/// on that GET and why it is not something to do casually. The transport rail needs the list
+/// and must not pay for it with a write: a participant opening a board of destinations has not
+/// asked *what does the flights source say about where I am*, and a corridor appearing in their
+/// log because they looked at a list of markets would be an observation nobody made.
+///
+/// So this reads [`seed::nearest_airports`] and touches nothing. It takes no write lock, and
+/// `the_aerodrome_list_folds_nothing` holds it to that.
+///
+/// # ⚠️ An aerodrome here is a destination, never a position
+///
+/// `notes/38-direction.md` §3.2: *"an aerodrome's coordinate is the aerodrome's position, not
+/// the participant's."* Nothing in this response is an [`Observation`] and none of it may be
+/// submitted as one. It is a catalogue lookup keyed on a place the participant was already
+/// known to be.
+///
+/// # ⚠️ An unlocated participant gets an empty list, and is told why
+///
+/// Same gate as [`seed_source`], for the same reason: with no observation folded, the estimate
+/// is the [`SEED`] constant, and the eight aerodromes nearest *that* would be a confident list
+/// about the wrong country. `located: false` beside an empty list says the list is empty because
+/// nothing is known, which is different from there being no aerodromes.
+pub async fn aerodromes(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let participant = require_participant(&headers)?;
+
+    let centre = {
+        let positions = state.positions.read().expect("positions lock");
+        positions
+            .estimate(participant.key())
+            .filter(|estimate| estimate.observation_count > 0)
+            .map(|estimate| estimate.at)
+    };
+
+    let near = match centre {
+        Some(centre) => seed::nearest_airports(centre, AERODROME_COUNT),
+        None => Vec::new(),
+    };
+
+    Ok(Json(json!({
+        "located": centre.is_some(),
+        // ⚠️ `third_party`, the ruling `observe/[source].js` already carries for this list:
+        // OpenFlights asserts where a runway is, and no device was read.
+        "source": "third_party",
+        "airports": near
+            .iter()
+            .map(|(a, km)| json!({
+                "icao": a.icao,
+                "iata": a.iata,
+                "name": a.name,
+                "latitude": a.at.latitude,
+                "longitude": a.at.longitude,
+                // Read off the selection rule unchanged. Great-circle, in km — a sort key
+                // for this list, not a driving distance.
+                "distance_km": km,
+            }))
+            .collect::<Vec<_>>(),
     })))
 }
 
@@ -622,7 +775,7 @@ mod tests {
 
     #[tokio::test]
     async fn every_route_requires_a_participant() {
-        for path in ["/v1/position", "/v1/observe/gps", "/v1/foreman"] {
+        for path in ["/v1/position", "/v1/observe/gps", "/v1/foreman", "/v1/aerodromes"] {
             let (status, body) = call(get(path, None)).await;
             assert_eq!(status, StatusCode::UNAUTHORIZED, "{path} answered anonymously");
             assert_eq!(body["reason"], "unauthenticated");
@@ -864,6 +1017,69 @@ mod tests {
         assert_eq!(second["detail"]["airports"].as_array().unwrap().len(), 2);
     }
 
+    /// ⭐ The satellites rail reports how the sky is arranged, and says what that is not.
+    ///
+    /// ⚠️ Asserted on shape and on the relations between fields, never on a DOP value: the
+    /// number is a fact about the sky at the instant the test runs, so on some runs there is
+    /// no geometry at all and `dop` is correctly `null`.
+    #[tokio::test]
+    async fn the_satellites_rail_reports_sky_geometry_without_claiming_a_fix() {
+        let app = crate::app(AppState::new());
+        send(app.clone(), post("/v1/observe/gps", Some("farm-1"), a_fix())).await;
+
+        let (status, body) = send(app, get("/v1/observe/satellites", Some("farm-1"))).await;
+        assert_eq!(status, StatusCode::OK);
+
+        let detail = &body["detail"];
+        assert_eq!(detail["kind"], "overhead");
+        let sky = &detail["sky"];
+        let listed = detail["passes"].as_array().unwrap().len() as u64;
+
+        assert_eq!(sky["mask_deg"], detail["min_elevation_deg"]);
+        assert_eq!(sky["above_mask"].as_u64().unwrap(), listed);
+        assert!(sky["above_horizon"].as_u64().unwrap() >= listed);
+
+        // ⚠️ Staleness is counted from the same per-row flag the page draws, so the summary
+        // and the rows cannot disagree about how much of the sky is out of date.
+        let stale_rows = detail["passes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|p| p["elements_fresh"] == false)
+            .count() as u64;
+        assert_eq!(sky["stale_elements"].as_u64().unwrap(), stale_rows);
+        assert_eq!(sky["max_useful_age_days"], Tle::MAX_USEFUL_AGE_DAYS);
+
+        // ⚠️ The claim that keeps the figure honest: nothing here is a ranging source, because
+        // the vendored navigation elements are all beyond the propagator.
+        assert_eq!(sky["ranging"], false);
+        assert!(sky["catalogue"]["deep_space_refused"].as_u64().unwrap() > 0);
+        assert_eq!(
+            sky["catalogue"]["near_earth"].as_u64().unwrap()
+                + sky["catalogue"]["deep_space_refused"].as_u64().unwrap(),
+            sky["catalogue"]["parsed"].as_u64().unwrap()
+        );
+
+        if sky["dop"].is_null() {
+            // No geometry is an answer, and it must not be dressed as a number.
+            assert!(sky.get("sigma_m").is_none());
+        } else {
+            let dop = &sky["dop"];
+            assert_eq!(dop["used"].as_u64().unwrap(), listed);
+            assert!(listed >= 4);
+            let figure = |k: &str| dop[k].as_f64().unwrap();
+            assert!(figure("gdop") >= figure("pdop"));
+            assert!(figure("pdop") >= figure("hdop"));
+            assert!(figure("pdop") >= figure("vdop"));
+            assert!(figure("hdop") > 0.0 && figure("tdop") > 0.0);
+        }
+
+        // ⚠️ No sigma in metres anywhere in the sky block. A DOP times an assumed ranging
+        // error would be an authored number wearing a derived one's clothes.
+        assert!(sky.get("sigma_m").is_none());
+        assert!(sky["dop"].get("sigma_m").is_none());
+    }
+
     /// ⚠️ The gate that stops a seeded reading being about the `SEED` constant.
     ///
     /// An unobserved participant's estimate is the uninformed prior, centred on a constant in
@@ -876,6 +1092,65 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["readings"].as_array().unwrap().len(), 0);
         assert!(body["detail"].is_null());
+    }
+
+    #[tokio::test]
+    async fn the_aerodrome_list_is_empty_for_an_unobserved_participant_and_says_why() {
+        // ⚠️ The failure this guards: eight aerodromes around the `SEED` constant, returned to
+        // someone the engine has never located, looking exactly like a real answer.
+        let (status, body) = call(get("/v1/aerodromes", Some("farm-1"))).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["located"], false);
+        assert_eq!(body["airports"].as_array().unwrap().len(), 0);
+    }
+
+    #[tokio::test]
+    async fn the_aerodrome_list_is_nearest_first_and_carries_what_a_reader_needs() {
+        let app = crate::app(AppState::new());
+        let (status, _) = send(app.clone(), post("/v1/observe/gps", Some("farm-1"), a_fix())).await;
+        assert_eq!(status, StatusCode::OK);
+
+        let (status, body) = send(app, get("/v1/aerodromes", Some("farm-1"))).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["located"], true);
+        assert_eq!(body["source"], "third_party");
+
+        let airports = body["airports"].as_array().unwrap();
+        assert_eq!(airports.len(), AERODROME_COUNT);
+        let km: Vec<f64> = airports
+            .iter()
+            .map(|a| a["distance_km"].as_f64().unwrap())
+            .collect();
+        assert!(km.windows(2).all(|w| w[0] <= w[1]), "not nearest-first: {km:?}");
+        for a in airports {
+            assert!(a["name"].as_str().is_some_and(|n| !n.is_empty()));
+            assert!(a["latitude"].is_number() && a["longitude"].is_number());
+        }
+        // ⚠️ Asserted on order and shape, not on which aerodromes — the list is vendored data
+        // and re-vendoring it must not break a test about a route.
+    }
+
+    #[tokio::test]
+    async fn the_aerodrome_list_folds_nothing() {
+        // ⭐ The reason this route exists apart from `/v1/observe/flights`, which folds a
+        // corridor on its first GET. Reading the list any number of times must leave the log
+        // and the estimate exactly as they were.
+        let app = crate::app(AppState::new());
+        send(app.clone(), post("/v1/observe/gps", Some("farm-1"), a_fix())).await;
+        let (_, before) = send(app.clone(), get("/v1/position", Some("farm-1"))).await;
+
+        for _ in 0..3 {
+            let (status, _) = send(app.clone(), get("/v1/aerodromes", Some("farm-1"))).await;
+            assert_eq!(status, StatusCode::OK);
+        }
+
+        let (_, after) = send(app.clone(), get("/v1/position", Some("farm-1"))).await;
+        assert_eq!(after["log_length"], before["log_length"]);
+        assert_eq!(after["estimate"], before["estimate"]);
+
+        // And the flights rail has still contributed nothing, because nobody asked it.
+        let (_, position) = send(app, get("/v1/position", Some("farm-1"))).await;
+        assert_eq!(position["log_length"], 1);
     }
 
     #[tokio::test]

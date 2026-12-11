@@ -263,6 +263,31 @@ impl Tle {
     pub fn period_minutes(&self) -> f64 {
         MIN_PER_DAY / self.mean_motion
     }
+
+    /// The period at and beyond which the near-earth model no longer applies, in minutes.
+    ///
+    /// Not authored here: 225 minutes is the boundary *Spacetrack Report No. 3* itself draws
+    /// between SGP4 and the deep-space model SDP4, which adds lunar and solar terms this crate
+    /// does not implement.
+    pub const DEEP_SPACE_PERIOD_MIN: f64 = 225.0;
+
+    /// Is this orbit beyond what [`propagate`] will compute?
+    ///
+    /// ⭐ Public so a caller can say *why* a satellite is missing from a sky rather than only
+    /// that it is. Every navigation constellation is on this side of the line — GPS at about
+    /// 718 minutes, Galileo at about 845 — and [`propagate`] refuses them with
+    /// [`OrbitError::NotConverged`] rather than returning a near-earth answer that is wrong by
+    /// thousands of kilometres. A catalogue that vendors their elements therefore still has
+    /// none of them overhead, and that absence is a fact about the propagator, not the sky.
+    ///
+    /// ⚠️ Written with the propagator's own expression — the period from the mean motion in
+    /// radians per minute — and called by it, so the boundary is defined once. A second
+    /// spelling (`period_minutes() >= 225.0`) could round the other way on an orbit sitting
+    /// exactly on the line, and the two would then disagree about whether it was refused.
+    pub fn is_deep_space(&self) -> bool {
+        let xno = self.mean_motion * TWO_PI / MIN_PER_DAY;
+        TWO_PI / xno >= Self::DEEP_SPACE_PERIOD_MIN
+    }
 }
 
 /// An instant, UTC, as a Julian date.
@@ -507,6 +532,286 @@ pub fn look_angles(observer: Geodetic, position: &Position, at: Utc) -> Look {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Dilution of precision: how well a sky is arranged, as a number.
+// ---------------------------------------------------------------------------
+
+/// The speed of light, m/s. Exact by definition of the metre.
+const C_M_PER_S: f64 = 299_792_458.0;
+
+/// How independent the four unknowns must be before an answer is given, as a fraction.
+///
+/// ⚠️ **A numerical boundary, not a quality threshold, and the difference is the point.** It is
+/// `2⁻²⁶`, the square root of `f64::EPSILON`: below it, fewer than half the digits of the
+/// inverse survive the subtraction that produced them, and what comes out is rounding noise
+/// with a decimal point in it. It says nothing about whether a geometry is *good* — a sky with
+/// a GDOP of 300 clears it comfortably and is reported as 300, because that is a true statement
+/// that the geometry is poor. What is declined is only the sky whose number would mean nothing.
+///
+/// Concretely: each unknown must have a component independent of the ones before it whose
+/// mean square per satellite exceeds this. For unit line-of-sight vectors that is a spread of
+/// about seven thousandths of a degree.
+const DOP_INDEPENDENCE_FLOOR: f64 = 1.490_116_119_384_765_6e-8;
+
+/// Dilution of precision: the factor by which a sky's geometry multiplies ranging error.
+///
+/// # ⭐ What this number is
+///
+/// A receiver that measures its distance to several satellites solves for four unknowns —
+/// east, north, up, and its own clock offset, which is the fourth because the receiver does
+/// not carry the satellites' clock and has to find the difference. How well that solve is
+/// conditioned depends only on **where the satellites are in the sky**. Spread around and
+/// overhead, a metre of ranging error becomes about a metre of position error; bunched in one
+/// patch, the same metre becomes ten. DOP is that multiplier, with one figure per subset of
+/// the unknowns.
+///
+/// # ⚠️ What it is not
+///
+/// - **Not a measurement of any receiver.** No device was read. It is computed from look
+///   angles, and it would be the same number for the best receiver ever built and for one
+///   that is switched off.
+/// - **Not a position, and not an error in metres.** It is dimensionless. It becomes metres
+///   only when multiplied by a ranging error, which is why [`Dop::position_sigma_m`] takes
+///   that error as an argument and this crate supplies no default for it — see there.
+/// - **Not about satellites that do not range.** The arithmetic is indifferent to what the
+///   satellites are: handed the look angles of weather satellites it returns the conditioning
+///   a ranging solve *would* have had on them. Whether the sky in question is one a receiver
+///   ranges against is the caller's fact to state, and it must state it.
+///
+/// `used` and `visible` travel with the figures because a DOP resting on four satellites and
+/// one resting on fourteen are different statements, and the bare number does not say which.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Dop {
+    /// Geometric: all four unknowns together.
+    pub gdop: f64,
+    /// Position: east, north and up.
+    pub pdop: f64,
+    /// Horizontal: east and north.
+    pub hdop: f64,
+    /// Vertical: up alone.
+    pub vdop: f64,
+    /// Time: the receiver clock offset alone, in units of range.
+    pub tdop: f64,
+    /// Satellites at or above the mask — the ones the figures rest on.
+    pub used: usize,
+    /// Satellites at or above the geometric horizon, whether or not the mask admitted them.
+    pub visible: usize,
+    /// The elevation mask applied, degrees. Never negative: see [`dilution_of_precision`].
+    pub mask_deg: f64,
+}
+
+impl Dop {
+    /// One-sigma position error implied by a stated one-sigma ranging error, in metres.
+    ///
+    /// ⚠️ **`range_error_m` has no default, and that is deliberate.** The donor this was merged
+    /// from (`silk/agents/ephemeris.js`) carried `const UERE_M = 5.0` and described the result
+    /// as *"measured… nothing is tuned"*. The geometry half of that product is computed; the
+    /// other half was a constant somebody typed. A DOP times an assumed ranging error is still
+    /// an authored number, and a default here would let a caller obtain a sigma in metres
+    /// without ever having stated the assumption that produced it.
+    ///
+    /// So the caller names the ranging error — a receiver's own reported figure, or an
+    /// assumption it marks as one — and this multiplies. `None` for an error that is not a
+    /// positive finite number, rather than a sigma of zero or NaN.
+    pub fn position_sigma_m(&self, range_error_m: f64) -> Option<f64> {
+        scaled(self.pdop, range_error_m)
+    }
+
+    /// One-sigma horizontal error for a stated ranging error, in metres.
+    pub fn horizontal_sigma_m(&self, range_error_m: f64) -> Option<f64> {
+        scaled(self.hdop, range_error_m)
+    }
+
+    /// One-sigma vertical error for a stated ranging error, in metres.
+    pub fn vertical_sigma_m(&self, range_error_m: f64) -> Option<f64> {
+        scaled(self.vdop, range_error_m)
+    }
+
+    /// One-sigma receiver clock error for a stated ranging error, in seconds.
+    ///
+    /// The donor's `receiverFloorFromGeometry`: `TDOP × range error / c`. Same caveat as
+    /// [`Dop::position_sigma_m`] — the ranging error is the caller's to state.
+    pub fn clock_sigma_s(&self, range_error_m: f64) -> Option<f64> {
+        scaled(self.tdop, range_error_m).map(|metres| metres / C_M_PER_S)
+    }
+}
+
+/// A dilution times a ranging error, or `None` when the error is not a usable number.
+fn scaled(dilution: f64, range_error_m: f64) -> Option<f64> {
+    // ⚠️ `!(x > 0.0)` rather than `x <= 0.0`, for the reason `Tle::parse` gives: NaN must fail
+    // here, and it is `false` on both sides of the comparison clippy would prefer.
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    if !(range_error_m > 0.0) || !range_error_m.is_finite() {
+        return None;
+    }
+    Some(dilution * range_error_m)
+}
+
+/// Dilution of precision for a set of look angles, or `None` when there is no solve to dilute.
+///
+/// Each satellite at or above `mask_deg` contributes one row to the design matrix `G` — its
+/// unit line of sight in the local east-north-up frame, and a `1` for the clock:
+///
+/// ```text
+/// [ cos(el)·sin(az),  cos(el)·cos(az),  sin(el),  1 ]
+/// ```
+///
+/// and the figures are square roots of sums of the diagonal of `(GᵀG)⁻¹`.
+///
+/// # ⚠️ When this declines
+///
+/// - **Fewer than four satellites above the mask.** Four unknowns need four equations. This
+///   is not a poor geometry, it is no geometry, and it is `None` rather than infinity.
+/// - **A degenerate sky.** Every satellite at one elevation puts them all on a cone about the
+///   zenith, where height and clock offset cannot be told apart; every satellite in one
+///   vertical plane leaves the direction across that plane unobserved. Both are singular, and
+///   in floating point "singular" does not arrive as an error: it arrives as a pivot that is
+///   rounding residue instead of zero, and an inverse that is enormous instead of undefined.
+///   That answer is declined, by `DOP_INDEPENDENCE_FLOOR`, because a number that large from
+///   a subtraction that small is noise — and a caller handed it would have to recognise that
+///   for themselves, every time.
+/// - **A mask that is not a finite number.**
+///
+/// ⚠️ A *merely bad* sky is not declined. Four satellites bunched within a few degrees return
+/// a GDOP in the hundreds, and that is the correct answer.
+///
+/// # Details that are choices
+///
+/// - **The mask is clamped at the horizon.** A negative `mask_deg` would admit satellites the
+///   ground is in the way of; it is treated as zero and reported as zero in [`Dop::mask_deg`].
+/// - **Looks that are not finite, or claim an elevation above 90°, are ignored** — counted
+///   neither as visible nor as used. A satellite with a NaN elevation is not a low satellite.
+/// - **Pure, and order-sensitive in the last bit only.** The same looks in the same order give
+///   the same bytes. A permutation changes the order of a floating-point sum and so may differ
+///   in the final digit, which is why the test for it uses a tolerance and the test for
+///   determinism does not.
+///
+/// # What was not carried from the donor, and what replaces it
+///
+/// The donor inverted the normal matrix by Gauss-Jordan and refused a pivot below an absolute
+/// `1e-12`. An absolute threshold on a pivot that has already been through elimination is hard
+/// to reason about: the east column of satellites at azimuths 0° and 180° is not zero but
+/// `sin(π) ≈ 1.2e-16`, and whether its residue lands above or below `1e-12` depends on the
+/// order the pivots were taken in. **Replaced by** a Cholesky factorisation, which exists
+/// exactly when the matrix is positive definite, with each pivot tested against the matrix's
+/// own natural scale — the number of satellites, since every line of sight is a unit vector.
+/// The donor also returned no HDOP or VDOP; both are here because the horizontal figure is the
+/// one that bears on where something is on a map.
+pub fn dilution_of_precision(looks: &[Look], mask_deg: f64) -> Option<Dop> {
+    if !mask_deg.is_finite() {
+        return None;
+    }
+    let mask = mask_deg.max(0.0);
+
+    let mut visible = 0_usize;
+    let mut used = 0_usize;
+    let mut normal = [[0.0_f64; 4]; 4];
+
+    for look in looks {
+        if !look.elevation.is_finite() || !look.azimuth.is_finite() {
+            continue;
+        }
+        if look.elevation < 0.0 || look.elevation > 90.0 {
+            continue;
+        }
+        visible += 1;
+        if look.elevation < mask {
+            continue;
+        }
+        used += 1;
+
+        let (sin_el, cos_el) = (look.elevation * DEG).sin_cos();
+        let (sin_az, cos_az) = (look.azimuth * DEG).sin_cos();
+        let row = [cos_el * sin_az, cos_el * cos_az, sin_el, 1.0];
+        for (i, gi) in row.iter().enumerate() {
+            for (j, gj) in row.iter().enumerate() {
+                normal[i][j] += gi * gj;
+            }
+        }
+    }
+
+    if used < 4 {
+        return None;
+    }
+
+    let [east, north, up, clock] = inverse_diagonal(&normal, used as f64)?;
+
+    Some(Dop {
+        gdop: (east + north + up + clock).sqrt(),
+        pdop: (east + north + up).sqrt(),
+        hdop: (east + north).sqrt(),
+        vdop: up.sqrt(),
+        tdop: clock.sqrt(),
+        used,
+        visible,
+        mask_deg: mask,
+    })
+}
+
+/// The diagonal of the inverse of a symmetric positive-definite 4×4, or `None` if it is not one.
+///
+/// `scale` is the size a healthy pivot is measured against — for a normal matrix built from
+/// unit lines of sight, the number of rows.
+///
+/// ⭐ Only the diagonal, because only the diagonal is used: `A = LLᵀ` gives `A⁻¹ = L⁻ᵀL⁻¹`, so
+/// entry `(j, j)` of the inverse is the sum of squares of column `j` of `L⁻¹`. A sum of squares
+/// cannot come out negative, which removes the donor's need to check afterwards that a variance
+/// was not below zero.
+///
+/// ⚠️ Written with explicit indices, against clippy's preference for iterators. The loops below
+/// are the Cholesky recurrence as it is printed in any numerical text, subscript for subscript,
+/// and a reader checking this function is checking it against that. An `enumerate().skip(j)`
+/// chain computes the same thing and hides which subscript is which.
+#[allow(clippy::needless_range_loop)]
+fn inverse_diagonal(a: &[[f64; 4]; 4], scale: f64) -> Option<[f64; 4]> {
+    let floor = DOP_INDEPENDENCE_FLOOR * scale;
+
+    let mut l = [[0.0_f64; 4]; 4];
+    for i in 0..4 {
+        for j in 0..=i {
+            let mut sum = a[i][j];
+            for k in 0..j {
+                sum -= l[i][k] * l[j][k];
+            }
+            if i == j {
+                // ⚠️ `!(sum > floor)`, so a NaN pivot declines instead of passing a `<=` test.
+                #[allow(clippy::neg_cmp_op_on_partial_ord)]
+                if !(sum > floor) {
+                    return None;
+                }
+                l[i][i] = sum.sqrt();
+            } else {
+                l[i][j] = sum / l[j][j];
+            }
+        }
+    }
+
+    // L⁻¹ by forward substitution; lower triangular like L.
+    let mut inv = [[0.0_f64; 4]; 4];
+    for i in 0..4 {
+        inv[i][i] = 1.0 / l[i][i];
+        for j in 0..i {
+            let mut sum = 0.0;
+            for k in j..i {
+                sum -= l[i][k] * inv[k][j];
+            }
+            inv[i][j] = sum / l[i][i];
+        }
+    }
+
+    let mut diagonal = [0.0_f64; 4];
+    for (j, entry) in diagonal.iter_mut().enumerate() {
+        for row in inv.iter().skip(j) {
+            *entry += row[j] * row[j];
+        }
+    }
+
+    if diagonal.iter().any(|v| !v.is_finite()) {
+        return None;
+    }
+    Some(diagonal)
+}
+
 /// A pass: the satellite is above the horizon from `rise` to `set`.
 ///
 /// ⭐ **This is what the module is for.** *"The next Sentinel-2 pass over your address is in
@@ -636,8 +941,7 @@ fn bisect_crossing(
 
 fn sgp4(tle: &Tle, tsince: f64) -> Result<([f64; 3], [f64; 3]), OrbitError> {
     let xno = tle.mean_motion * TWO_PI / MIN_PER_DAY;
-    let period = TWO_PI / xno;
-    if period >= 225.0 {
+    if tle.is_deep_space() {
         // Deep space. Not implemented, and not faked.
         return Err(OrbitError::NotConverged);
     }
@@ -1319,5 +1623,276 @@ mod tests {
     fn unix_and_julian_agree_on_the_epoch() {
         assert!((Utc::from_unix(0.0).julian() - 2440587.5).abs() < 1e-9);
         assert!(Utc::from_unix(1_609_459_200.0).unix() - 1_609_459_200.0 < 1e-6);
+    }
+
+    // -----------------------------------------------------------------------
+    // Dilution of precision
+    // -----------------------------------------------------------------------
+
+    fn look(elevation: f64, azimuth: f64) -> Look {
+        Look {
+            elevation,
+            azimuth,
+            // ⚠️ Deliberately absurd. DOP is a function of direction only, and a range that
+            // would be wrong for any real satellite is how the tests show it is never read.
+            range_km: 1.0,
+        }
+    }
+
+    /// One satellite at the zenith and `n` evenly spaced in azimuth at `elevation`.
+    fn crown(n: usize, elevation: f64) -> Vec<Look> {
+        let mut sky = vec![look(90.0, 0.0)];
+        for k in 0..n {
+            sky.push(look(elevation, 360.0 * k as f64 / n as f64));
+        }
+        sky
+    }
+
+    #[test]
+    fn a_symmetric_sky_gives_the_figures_derived_by_hand() {
+        // ⭐ The case with an answer that does not come from this file. A zenith satellite plus
+        // n evenly spaced at elevation e makes GᵀG block-diagonal: with s = sin e, c = cos e,
+        //
+        //   east = north = n·c²/2                      ⟹  HDOP² = 4 / (n·c²)
+        //   [up, clock] = [[n·s² + 1, n·s + 1],
+        //                  [n·s + 1,  n + 1 ]]          det = n·(1 − s)²
+        //                                              ⟹  VDOP² = (n + 1) / (n·(1 − s)²)
+        //                                                  TDOP² = (n·s² + 1) / (n·(1 − s)²)
+        //
+        // At n = 4, e = 30°: s = 1/2, c² = 3/4.
+        let d = dilution_of_precision(&crown(4, 30.0), 10.0).expect("five satellites, well spread");
+
+        let hdop2: f64 = 4.0 / 3.0;
+        let vdop2: f64 = 5.0;
+        let tdop2: f64 = 2.0;
+        assert!((d.hdop - hdop2.sqrt()).abs() < 1e-12, "hdop {}", d.hdop);
+        assert!((d.vdop - vdop2.sqrt()).abs() < 1e-12, "vdop {}", d.vdop);
+        assert!((d.tdop - tdop2.sqrt()).abs() < 1e-12, "tdop {}", d.tdop);
+        assert!(
+            (d.pdop - (hdop2 + vdop2).sqrt()).abs() < 1e-12,
+            "pdop {}",
+            d.pdop
+        );
+        assert!(
+            (d.gdop - (hdop2 + vdop2 + tdop2).sqrt()).abs() < 1e-12,
+            "gdop {}",
+            d.gdop
+        );
+        assert_eq!((d.used, d.visible), (5, 5));
+        assert_eq!(d.mask_deg, 10.0);
+    }
+
+    #[test]
+    fn the_hand_derivation_holds_at_other_sizes_and_elevations() {
+        // The same closed form, so a constant that happened to suit n = 4, e = 30° cannot hide.
+        for (n, e) in [(3_usize, 15.0_f64), (6, 45.0), (9, 20.0), (12, 60.0)] {
+            let (s, c) = (e * DEG).sin_cos();
+            let nf = n as f64;
+            let d = dilution_of_precision(&crown(n, e), 5.0).expect("a crown is solvable");
+            assert!(
+                (d.hdop - (4.0 / (nf * c * c)).sqrt()).abs() < 1e-10,
+                "hdop at n={n} e={e}"
+            );
+            assert!(
+                (d.vdop - ((nf + 1.0) / nf).sqrt() / (1.0 - s)).abs() < 1e-10,
+                "vdop at n={n} e={e}"
+            );
+            assert!(
+                (d.tdop - ((nf * s * s + 1.0) / nf).sqrt() / (1.0 - s)).abs() < 1e-10,
+                "tdop at n={n} e={e}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_figures_nest_the_way_their_definitions_say() {
+        let d = dilution_of_precision(&crown(7, 25.0), 10.0).unwrap();
+        assert!((d.pdop * d.pdop - (d.hdop * d.hdop + d.vdop * d.vdop)).abs() < 1e-12);
+        assert!((d.gdop * d.gdop - (d.pdop * d.pdop + d.tdop * d.tdop)).abs() < 1e-12);
+        assert!(d.hdop <= d.pdop && d.vdop <= d.pdop && d.pdop <= d.gdop && d.tdop <= d.gdop);
+    }
+
+    #[test]
+    fn fewer_than_four_satellites_is_no_geometry_rather_than_a_poor_one() {
+        assert_eq!(dilution_of_precision(&[], 10.0), None);
+        let three = [look(80.0, 0.0), look(30.0, 120.0), look(30.0, 240.0)];
+        assert_eq!(dilution_of_precision(&three, 10.0), None);
+    }
+
+    #[test]
+    fn the_mask_decides_what_is_used_and_the_horizon_what_is_visible() {
+        let mut sky = crown(3, 40.0); // four usable
+        sky.push(look(5.0, 77.0)); // up, but under a 10° mask
+        sky.push(look(-3.0, 200.0)); // behind the ground
+
+        let d = dilution_of_precision(&sky, 10.0).unwrap();
+        assert_eq!((d.used, d.visible), (4, 5));
+        // ⭐ And the figures are those of the four alone: the masked satellite did not leak in.
+        let alone = dilution_of_precision(&crown(3, 40.0), 10.0).unwrap();
+        assert_eq!((d.gdop, d.hdop), (alone.gdop, alone.hdop));
+
+        // Lowering the mask admits the fifth; raising it past the crown leaves one, which is none.
+        assert_eq!(dilution_of_precision(&sky, 0.0).unwrap().used, 5);
+        assert_eq!(dilution_of_precision(&sky, 45.0), None);
+    }
+
+    #[test]
+    fn a_mask_below_the_horizon_does_not_admit_what_the_ground_hides() {
+        let mut sky = crown(4, 30.0);
+        sky.push(look(-20.0, 10.0));
+        let d = dilution_of_precision(&sky, -45.0).unwrap();
+        assert_eq!((d.used, d.visible), (5, 5));
+        assert_eq!(d.mask_deg, 0.0, "the mask reported is the one applied");
+    }
+
+    #[test]
+    fn a_cone_of_satellites_is_declined_not_reported_as_a_very_large_number() {
+        // ⚠️ All at one elevation: sin(el) is the same in every row, so the up column is a
+        // multiple of the clock column and height cannot be told from clock offset. In exact
+        // arithmetic the matrix is singular; in floating point it inverts, to rounding noise.
+        let cone: Vec<Look> = (0..8).map(|k| look(35.0, 45.0 * k as f64)).collect();
+        assert_eq!(dilution_of_precision(&cone, 10.0), None);
+    }
+
+    #[test]
+    fn satellites_in_one_vertical_plane_are_declined() {
+        // ⚠️ The case where "is the pivot zero" is the wrong question: sin(180°) is 1.2e-16,
+        // not zero, so the east column is tiny rather than empty and nothing divides by zero.
+        let plane = [
+            look(20.0, 0.0),
+            look(50.0, 0.0),
+            look(80.0, 0.0),
+            look(60.0, 180.0),
+            look(30.0, 180.0),
+        ];
+        assert_eq!(dilution_of_precision(&plane, 10.0), None);
+    }
+
+    #[test]
+    fn a_bunched_sky_is_reported_as_bad_rather_than_declined() {
+        // ⭐ The other side of the line the two tests above draw. Four satellites within a few
+        // degrees of each other are a real, solvable, terrible geometry, and the honest answer
+        // is a large number — not `None`, which would say there was nothing to compute.
+        let bunched = [
+            look(40.0, 100.0),
+            look(44.0, 104.0),
+            look(41.0, 108.0),
+            look(47.0, 101.0),
+        ];
+        let d = dilution_of_precision(&bunched, 10.0).expect("poor is not the same as absent");
+        assert!(d.gdop > 50.0, "a bunched sky scored {}", d.gdop);
+        assert!(d.gdop.is_finite());
+    }
+
+    #[test]
+    fn adding_a_satellite_never_makes_the_geometry_worse() {
+        // GᵀG gains a positive semi-definite term with each row, so its inverse can only
+        // shrink. Checked for every figure, one satellite at a time.
+        let sky = [
+            look(62.0, 10.0),
+            look(18.0, 95.0),
+            look(33.0, 201.0),
+            look(47.0, 290.0),
+            look(12.0, 340.0),
+            look(75.0, 150.0),
+            look(25.0, 55.0),
+            look(15.0, 250.0),
+        ];
+        let mut previous = dilution_of_precision(&sky[..4], 10.0).expect("four spread satellites");
+        for n in 5..=sky.len() {
+            let next = dilution_of_precision(&sky[..n], 10.0).unwrap();
+            let slack = 1e-12;
+            assert!(next.gdop <= previous.gdop + slack, "gdop rose at {n}");
+            assert!(next.pdop <= previous.pdop + slack, "pdop rose at {n}");
+            assert!(next.hdop <= previous.hdop + slack, "hdop rose at {n}");
+            assert!(next.vdop <= previous.vdop + slack, "vdop rose at {n}");
+            assert!(next.tdop <= previous.tdop + slack, "tdop rose at {n}");
+            assert_eq!(next.used, n);
+            previous = next;
+        }
+    }
+
+    #[test]
+    fn dilution_is_deterministic_and_indifferent_to_order_and_range() {
+        let sky = [
+            look(62.0, 10.0),
+            look(18.0, 95.0),
+            look(33.0, 201.0),
+            look(47.0, 290.0),
+            look(12.0, 340.0),
+        ];
+        // The same input gives the same bytes — exact, no tolerance.
+        assert_eq!(
+            dilution_of_precision(&sky, 10.0),
+            dilution_of_precision(&sky, 10.0)
+        );
+
+        // ⚠️ A permutation reorders a floating-point sum, so this one has a tolerance.
+        let mut reversed = sky;
+        reversed.reverse();
+        let (a, b) = (
+            dilution_of_precision(&sky, 10.0).unwrap(),
+            dilution_of_precision(&reversed, 10.0).unwrap(),
+        );
+        assert!((a.gdop - b.gdop).abs() < 1e-12);
+        assert!((a.hdop - b.hdop).abs() < 1e-12);
+
+        // Range is not an input: moving every satellite a thousand times further changes nothing.
+        let far: Vec<Look> = sky
+            .iter()
+            .map(|l| Look {
+                range_km: 20_200.0,
+                ..*l
+            })
+            .collect();
+        assert_eq!(dilution_of_precision(&far, 10.0), Some(a));
+    }
+
+    #[test]
+    fn looks_that_are_not_numbers_are_ignored_rather_than_counted_low() {
+        let mut sky = crown(4, 30.0);
+        sky.push(look(f64::NAN, 40.0));
+        sky.push(look(30.0, f64::INFINITY));
+        sky.push(look(120.0, 40.0)); // no such elevation
+        let d = dilution_of_precision(&sky, 10.0).unwrap();
+        assert_eq!((d.used, d.visible), (5, 5));
+        assert_eq!(dilution_of_precision(&crown(4, 30.0), f64::NAN), None);
+    }
+
+    #[test]
+    fn a_sigma_needs_a_stated_ranging_error_and_scales_with_it() {
+        let d = dilution_of_precision(&crown(4, 30.0), 10.0).unwrap();
+
+        // ⭐ There is no default to fall back on: no ranging error, no metres.
+        for unusable in [0.0, -3.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(d.position_sigma_m(unusable), None);
+            assert_eq!(d.horizontal_sigma_m(unusable), None);
+            assert_eq!(d.vertical_sigma_m(unusable), None);
+            assert_eq!(d.clock_sigma_s(unusable), None);
+        }
+
+        assert_eq!(d.position_sigma_m(5.0), Some(d.pdop * 5.0));
+        assert_eq!(d.horizontal_sigma_m(5.0), Some(d.hdop * 5.0));
+        assert_eq!(d.vertical_sigma_m(5.0), Some(d.vdop * 5.0));
+        // TDOP is √2 here, so 5 m of ranging error is √2 × 5 m of clock error, as light-time.
+        let clock = d.clock_sigma_s(5.0).unwrap();
+        assert!((clock - 2.0_f64.sqrt() * 5.0 / 299_792_458.0).abs() < 1e-20);
+    }
+
+    #[test]
+    fn the_deep_space_boundary_is_the_one_the_propagator_refuses_at() {
+        // ⭐ One definition, two users: whatever `is_deep_space` says, `propagate` does.
+        let near = s2a();
+        assert!(!near.is_deep_space());
+        assert!(propagate(&near, Utc::from_julian(near.epoch_julian())).is_ok());
+
+        let geo1 = "1 41866U 16071A   21001.50000000 -.00000267  00000-0  00000-0 0  9995";
+        let geo2 = "2 41866   0.0175  92.1234 0001234 180.0000 180.0000  1.00270000 15005";
+        let far = Tle::parse(geo1, geo2).unwrap();
+        assert!(far.is_deep_space());
+        assert!(matches!(
+            propagate(&far, Utc::from_julian(far.epoch_julian())),
+            Err(OrbitError::NotConverged)
+        ));
     }
 }

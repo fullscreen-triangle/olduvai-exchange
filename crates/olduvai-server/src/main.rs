@@ -63,6 +63,10 @@ pub fn app(state: routes::AppState) -> Router {
             post(routes::observe).get(routes::readings),
         )
         .route("/v1/foreman", get(routes::foreman))
+        // ⭐ A read that reads. `/v1/observe/flights` reports aerodromes too, and folds a
+        // corridor while it does; this one is for a caller that wants the list and nothing
+        // written. See `routes::aerodromes`.
+        .route("/v1/aerodromes", get(routes::aerodromes))
         .with_state(state)
         .merge(finance::router(finance::FinanceState::from_env()))
 }

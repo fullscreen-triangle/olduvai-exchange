@@ -99,11 +99,30 @@ const SOURCES = {
     // the timestamp go in the ledger, the arithmetic is published, so anyone can redo it and
     // get our bytes. A third party's *retrieval* from the same satellite would be `asserted`.
     source: "instrument",
-    units: { elevation: "deg", azimuth: "deg", range: "km" },
+    // ⭐ `dop` is declared because the server now reports it, and a figure the page draws must
+    // be one the declaration has named. ⚠️ Its unit is the absence of one: a dilution of
+    // precision is a ratio — position error per unit of ranging error — and writing "m" here
+    // would be the exact misreading the note below exists to prevent.
+    units: { elevation: "deg", azimuth: "deg", range: "km", dop: "ratio" },
     envKey: null,
     sigma: "propagation error grows with age of the element set",
+    /**
+     * ⚠️ **The second half of this note is new, and it is a correction to a plan rather than a
+     * feature.** `notes/40` §3.1 scheduled *"DOP into the satellites rail — replaces the
+     * hardcoded sigma"*, expecting a satellite-positioning sigma of 25 m in `seed.rs`. There is
+     * none. The only 25 there is the 25 km across-track tolerance of the **flights** corridor,
+     * which no sky geometry bears on; and the satellites that would make a DOP a statement
+     * about a GNSS fix — GPS, Galileo — are vendored but never propagated, because their orbits
+     * are beyond the near-earth model `olduvai-core::orbit` implements and it refuses them
+     * rather than approximating.
+     *
+     * ⭐ So what is reported is the geometry of the satellites actually listed, labelled as
+     * that. The server sends `sky.ranging: false` and the count of element sets it refused, and
+     * `pages/dashboard/satellites.js` renders both next to the figure — the number is never
+     * shown without the sentence saying what it is not.
+     */
     note:
-      "What passes overhead, propagated from published two-line elements by olduvai-core::orbit. ⚠️ An overpass is not itself a position observation of the participant — it is the window in which a sensor could have seen them. It becomes an observation only when a reading is taken during that window, and that reading carries its own footprint.",
+      "What passes overhead, propagated from published two-line elements by olduvai-core::orbit. ⚠️ An overpass is not itself a position observation of the participant — it is the window in which a sensor could have seen them. It becomes an observation only when a reading is taken during that window, and that reading carries its own footprint. ⚠️ The dilution of precision shown with the pass list describes how those listed satellites are spread across the sky. It is not your receiver's DOP and implies no accuracy in metres: the satellites listed are low orbiters that broadcast no ranging signal, and the navigation constellations a receiver does range against are beyond the propagator and are not among them.",
   },
   /**
    * ⚠️ **Rewritten to describe what this source actually is now, which is not what it said.**

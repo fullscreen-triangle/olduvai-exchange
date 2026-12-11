@@ -48,7 +48,9 @@ use std::sync::OnceLock;
 
 use olduvai_core::footprint::Footprint;
 use olduvai_core::fusion::Observation;
-use olduvai_core::orbit::{look_angles, propagate, Geodetic, Tle, Utc};
+use olduvai_core::orbit::{
+    dilution_of_precision, look_angles, propagate, Dop, Geodetic, Look, Tle, Utc,
+};
 use olduvai_core::provenance::Source;
 
 /// The vendored element set, compiled in.
@@ -77,12 +79,18 @@ use olduvai_core::provenance::Source;
 /// York's was negative, so the threshold would have to go below the horizon to report anything,
 /// and a "pass" at 2° elevation is behind the treeline and constrains nothing a farmer can use.
 ///
-/// ⚠️ The catalogue is the variable, not the criterion. This is `visual` + `gps-ops` + `galileo`
-/// + `science` + `weather` + `stations`, deduplicated by catalog number: **358 satellites, 55 kB**.
+/// ⚠️ The catalogue is the variable, not the criterion. This is `visual` + `gps-ops` + `galileo` +
+/// `science` + `weather` + `stations`, deduplicated by catalog number: **358 satellites, 55 kB**.
 /// Those groups are chosen because they are *globally distributed by design* — navigation
 /// constellations exist to be visible from everywhere at once, and `visual` is the set bright
 /// enough to see by eye, which is the one claim on this page a participant can step outside and
 /// check for themselves.
+///
+/// ⚠️ **Half of that reasoning does not yet pay out.** The two navigation groups are in the file
+/// and are never overhead: their orbits are beyond the near-earth model and `propagate` refuses
+/// them. [`catalogue`] counts how many — 99 of the 358 as vendored — and [`sky_now`] records what
+/// that means for any geometry computed from this sky. The rail is populated by the other four
+/// groups alone.
 ///
 /// ⚠️ Deliberately **not** Celestrak's `active` group (16,062 satellites, 2.7 MB). Most of it is
 /// Starlink, so a pass list would become hundreds of near-identical entries — the rail would
@@ -215,6 +223,112 @@ pub fn overhead_now(observer: Geodetic, at: Utc, min_elevation_deg: f64) -> Vec<
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     out
+}
+
+/// The sky over one place at one instant: what is up, and how it is arranged.
+#[derive(Debug, Clone)]
+pub struct Sky {
+    /// Satellites at or above the mask, highest first. What [`overhead_now`] returns.
+    pub passes: Vec<Overhead>,
+    /// Satellites at or above the geometric horizon, including those the mask excluded.
+    pub above_horizon: usize,
+    /// The elevation mask `passes` and `dop` were computed under, degrees.
+    pub mask_deg: f64,
+    /// How the satellites above the mask are arranged — see [`sky_now`] for what this is
+    /// and is not a statement about. `None` when there are fewer than four, or they are
+    /// arranged so that the figure would be noise.
+    pub dop: Option<Dop>,
+}
+
+/// What is overhead at `at`, and the dilution of precision of that arrangement.
+///
+/// # ⚠️ What the DOP here describes, which is not what note 40 expected it to
+///
+/// `notes/40-framework-implementation.md` schedules *"DOP into the satellites rail — replaces
+/// the hardcoded sigma"*, on the reading that this file states a satellite-positioning sigma
+/// of 25 m as a constant. It does not, and the difference decides what this function may claim:
+///
+/// - **The only `25` in this file is `25_000.0` metres in [`flight_corridor`]** — the
+///   across-track tolerance of the lane between two aerodromes. It is about runways. No
+///   arrangement of satellites bears on it, and it is left exactly as it was.
+/// - **The satellite reading's width is the `Swath` in [`satellite_observation`]** — 120 km,
+///   the size of the region from which a pass is visible. That is a footprint, not a ranging
+///   error, and DOP does not derive it either.
+/// - ⭐ **And the satellites this server can see are not the ones a receiver ranges against.**
+///   `data/sky.tle` vendors `gps-ops` and `galileo`, but every navigation satellite orbits
+///   with a period far beyond the 225 minutes at which `olduvai_core::orbit` stops —
+///   [`Tle::is_deep_space`] — and `propagate` refuses them rather than approximating. So
+///   [`overhead_now`] has never returned one. What is overhead here is the `visual`, `science`,
+///   `weather` and `stations` groups: low orbiters that broadcast no ranging signal.
+///
+/// So the figure returned is **the geometry of the listed satellites**: how well conditioned a
+/// four-unknown solve on *those directions* would be. It is a true, recomputable property of
+/// that arrangement and a fair answer to "is what is overhead spread across the sky or bunched
+/// in one corner of it". ⚠️ It is not the DOP a handset is experiencing, it derives no sigma,
+/// and nothing here multiplies it by a ranging error — there is no ranging to have an error.
+/// [`Dop::position_sigma_m`] exists in core for the day a receiver reports its own satellites;
+/// calling it here would manufacture the very constant this was meant to retire.
+///
+/// ⭐ **What would make note 40's sentence true** is the deep-space model (SDP4) in core, after
+/// which the navigation elements already vendored would propagate and this same function,
+/// restricted to them, would be a real GNSS DOP. [`Catalogue`] reports how many element sets
+/// are waiting on that, so the gap is a number on the page rather than a comment in a file.
+///
+/// # Why one propagation pass
+///
+/// The pass list and the geometry are computed from the *same* looks at the *same* instant.
+/// Propagating twice — once for the list, once for the DOP — would be harmless today and would
+/// let the two drift the first time one call site changed its mask and the other did not.
+pub fn sky_now(observer: Geodetic, at: Utc, mask_deg: f64) -> Sky {
+    // The horizon, not the mask: `above_horizon` counts what the mask then excludes, and core
+    // applies the mask itself so the DOP and the list cannot disagree about who was admitted.
+    let up = overhead_now(observer, at, 0.0);
+    let looks: Vec<Look> = up
+        .iter()
+        .map(|p| Look {
+            elevation: p.elevation_deg,
+            azimuth: p.azimuth_deg,
+            range_km: p.range_km,
+        })
+        .collect();
+    let dop = dilution_of_precision(&looks, mask_deg);
+    let above_horizon = up.len();
+    let passes: Vec<Overhead> = up
+        .into_iter()
+        .filter(|p| p.elevation_deg >= mask_deg)
+        .collect();
+
+    Sky {
+        passes,
+        above_horizon,
+        mask_deg,
+        dop,
+    }
+}
+
+/// What the vendored element set contains, split by whether it can be propagated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Catalogue {
+    /// Element sets that parsed.
+    pub parsed: usize,
+    /// Those within the near-earth model, which [`overhead_now`] can place in the sky.
+    pub near_earth: usize,
+    /// Those beyond it, which are refused. ⚠️ Includes every navigation satellite in the file.
+    pub deep_space: usize,
+}
+
+/// Count the vendored elements on each side of the propagator's boundary.
+///
+/// ⭐ A fact about the compiled-in file and the propagator, not about any place or time — so it
+/// is computed from the elements alone, by the same predicate `propagate` refuses on.
+pub fn catalogue() -> Catalogue {
+    let parsed = elements().len();
+    let deep_space = elements().iter().filter(|t| t.is_deep_space()).count();
+    Catalogue {
+        parsed,
+        near_earth: parsed - deep_space,
+        deep_space,
+    }
 }
 
 /// The single observation a set of overhead passes supports.
@@ -362,6 +476,93 @@ mod tests {
         .characteristic_km()
             * 500.0
             > 1000.0);
+    }
+
+    #[test]
+    fn the_sky_and_its_geometry_come_from_one_propagation() {
+        // ⭐ The list and the DOP must be about the same satellites. Checked against the two
+        // functions they could otherwise have been computed from separately.
+        let at = Utc::from_ymd_hms(2026, 8, 24, 12, 0, 0.0);
+        for (la, lo) in [(-17.83, 31.05), (51.5, -0.13), (35.7, 139.7), (-33.9, 18.4)] {
+            let here = Geodetic::surface(la, lo);
+            let sky = sky_now(here, at, 10.0);
+
+            let listed: Vec<u32> = sky.passes.iter().map(|p| p.catalog_number).collect();
+            let direct: Vec<u32> = overhead_now(here, at, 10.0)
+                .iter()
+                .map(|p| p.catalog_number)
+                .collect();
+            assert_eq!(listed, direct, "the pass list changed meaning at {la},{lo}");
+            assert_eq!(sky.above_horizon, overhead_now(here, at, 0.0).len());
+            assert!(sky.above_horizon >= sky.passes.len());
+
+            match sky.dop {
+                // ⚠️ `used` is core's count and `passes.len()` is this file's. If they ever
+                // differ, the page is showing a DOP for a different sky than the one it lists.
+                Some(dop) => {
+                    assert_eq!(dop.used, sky.passes.len());
+                    assert_eq!(dop.visible, sky.above_horizon);
+                    assert!(dop.gdop.is_finite() && dop.gdop >= dop.pdop);
+                    assert!(dop.pdop >= dop.hdop && dop.hdop > 0.0);
+                }
+                // Declined: too few satellites, or four or more arranged degenerately. Both
+                // are legitimate skies, so there is nothing further to hold this branch to.
+                None => {}
+            }
+        }
+    }
+
+    #[test]
+    fn some_sky_somewhere_has_a_geometry_to_report() {
+        // ⚠️ Same caution as `propagation_produces_passes_over_somewhere`: whether four
+        // satellites clear ten degrees over one point at one second is astronomy, not something
+        // a test may assume. Over eight separated points and a day of hours, some must.
+        let observers = [
+            (-17.83, 31.05),
+            (51.5, -0.13),
+            (40.7, -74.0),
+            (35.7, 139.7),
+            (-33.9, 18.4),
+            (-23.5, -46.6),
+            (55.8, 37.6),
+            (1.35, 103.8),
+        ];
+        let solvable = (0..24)
+            .flat_map(|hour| {
+                let at = Utc::from_ymd_hms(2026, 8, 24, hour, 0, 0.0);
+                observers
+                    .iter()
+                    .map(move |&(la, lo)| sky_now(Geodetic::surface(la, lo), at, 10.0))
+            })
+            .filter(|sky| sky.dop.is_some())
+            .count();
+        assert!(solvable > 0, "no sky had four satellites above ten degrees");
+    }
+
+    #[test]
+    fn no_navigation_satellite_is_ever_overhead_and_the_catalogue_says_why() {
+        // ⭐ The finding the DOP's wording rests on, asserted so it cannot quietly stop being
+        // true. The file vendors navigation constellations; the near-earth propagator refuses
+        // every one of them; so nothing `overhead_now` returns is a ranging source.
+        let c = catalogue();
+        assert_eq!(c.parsed, elements().len());
+        assert_eq!(c.near_earth + c.deep_space, c.parsed);
+        assert!(
+            c.deep_space > 0,
+            "the vendored file is expected to carry GNSS elements"
+        );
+        assert!(c.near_earth > 0);
+
+        let at = Utc::from_ymd_hms(2026, 8, 24, 12, 0, 0.0);
+        let refused = elements()
+            .iter()
+            .filter(|t| t.is_deep_space())
+            .filter(|t| propagate(t, at).is_ok())
+            .count();
+        assert_eq!(
+            refused, 0,
+            "a deep-space element set propagated; the DOP note in `sky_now` is now out of date"
+        );
     }
 
     #[test]
