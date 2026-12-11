@@ -43,6 +43,14 @@ pkg/
 **/.env*
 !**/.env.example
 
+# ⚠️ Claude Code's local settings. The session writes its gateway address and request headers
+# into `env` here, so the file holds a credential whenever a session has run. It was tracked
+# from the first commit until 2026-12-11; the values committed before then are in history and
+# on the remote, and ignoring the file now does not recall them. `settings.json` (shared, no `env`) may be committed; `*.local.json` may not.
+.claude/settings.local.json
+.claude/*.local.json
+.claude/worktrees/
+
 # purpose index (local cache)
 .purpose/
 
