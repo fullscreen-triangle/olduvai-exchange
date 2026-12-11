@@ -37,6 +37,10 @@ mod participant;
 /// transport-only rule above.
 mod positions;
 mod routes;
+/// ⭐ Search over the exchange's own words (spraypaint, compiled in, over a copied list of
+/// files) and over the published literature (folly, an external command). Neither ranks a
+/// participant, and nothing either finds becomes evidence.
+mod search;
 mod seed;
 
 async fn health() -> Json<serde_json::Value> {
@@ -69,6 +73,7 @@ pub fn app(state: routes::AppState) -> Router {
         .route("/v1/aerodromes", get(routes::aerodromes))
         .with_state(state)
         .merge(finance::router(finance::FinanceState::from_env()))
+        .merge(search::router(search::SearchState::from_env()))
 }
 
 #[tokio::main]
