@@ -29,6 +29,7 @@ whole thing rests on is in
 | [`crates/olduvai-wasm/`](crates/olduvai-wasm/) | Rust | WASM bindings for the web client. |
 | [`analysis/`](analysis/) | Python | Coordinate design, calibration, the cohesion test. |
 | [`web/`](web/) | JS | Next.js client. |
+| [`web/public/gdc/`](web/public/gdc/), [`gdw/`](web/public/gdw/), [`spectacular/`](web/public/spectacular/) | built | Vendored builds from other repositories: the track engine, the weather engine and the chart runtime. Each loader records the commit and SHA-256 it was built from, and a test checks them. |
 
 ## Why the core is in Rust
 
@@ -47,7 +48,7 @@ reason.
 ## Build
 
 ```bash
-cargo test --workspace          # 105 unit tests + 5 doctests
+cargo test --workspace          # 293 unit tests + 7 doctests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
@@ -67,7 +68,11 @@ Web client:
 
 ```bash
 cd web && npm install && npm run dev
+node --test $(find src -name '*.test.mjs')    # from web/: 706 tests, no browser and no server
 ```
+
+The web tests need nothing running. The ones under `lib/gdw` start the vendored weather engine
+under Node, so the engine they test is the file the page loads.
 
 ## ⚠️ Current state: before the gate
 
@@ -105,6 +110,15 @@ The same tool settles a sale and collects it through Paynow: it computes the inv
 the seller's levy, checks the gateway's signed callback and keeps a chained payment ledger. All
 of it is on one page, `/dashboard/finance`, beside a foreman record that survives a restart; see
 [`notes/47-finance-workbench-and-payments.md`](notes/47-finance-workbench-and-payments.md).
+
+Five rails run in the browser and do not jump the gate either, because none of them places a
+participant in the trie. Tracks reads a recording with the vendored track engine. Transport
+ranks routes only where their bands separate. Sandbox runs scripts over what the other rails
+serve. Crop weather checks a forecast against a grower's profile. Witness holds a claim against
+the reports the other extensions wrote. See
+[`notes/45-sighthound-carry-over.md`](notes/45-sighthound-carry-over.md),
+[`notes/48-weather-profiles.md`](notes/48-weather-profiles.md) and
+[`notes/49-one-tree.md`](notes/49-one-tree.md).
 
 ## Where AI is, and is not
 
@@ -169,3 +183,8 @@ property the design is for.
 
 `.env*.local` files are gitignored and must never be committed. If you need to report on
 one, name the service and redact the value.
+
+`.claude/settings.local.json` is ignored for the same reason. A Claude Code session writes its
+gateway address and request headers into that file. ⚠️ The file was tracked until 2026-12-11, so
+the values committed before then are in this repository's history. Ignoring the file does not
+remove them; see [`notes/49-one-tree.md`](notes/49-one-tree.md) §2.
