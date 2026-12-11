@@ -1,4 +1,4 @@
-# 47 — Weather profiles: geodcat-ap-plus-weather inside the exchange
+# 48 — Weather profiles: geodcat-ap-plus-weather inside the exchange
 
 > *"its now possible for a farmer to generate a profile schema (say, weather for wheat production
 > in Botswana), and then get weather reports that fit his requirements."*
@@ -109,5 +109,5 @@ contradiction witness a claim, kage's rule. See `lib/witness/validate.js`.
 `web/public/gdw/` and `web/public/spectacular/` are built packages, recorded with their commit and
 SHA-256 in `ENGINE_BUILD` in `lib/gdw/engine.js` and `lib/spectacular/runtime.js`.
 `.gitattributes` marks them `-text`. Otherwise a Windows checkout with `core.autocrlf=true` would
-rewrite the JavaScript glue, and its hash would stop matching. `public/gdc/` predates the rule and
-is not covered by it.
+rewrite the JavaScript glue, and its hash would stop matching. `public/gdc/` predated the rule; it
+is covered since note 49 §3, and `web/src/lib/vendored.test.mjs` checks every recorded hash.

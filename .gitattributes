@@ -1,6 +1,8 @@
-# Vendored builds are byte-exact: their SHA-256 is recorded in web/src/lib/{gdw,spectacular}/…
-# (ENGINE_BUILD). A checkout with core.autocrlf=true would rewrite the JavaScript glue to CRLF and
+# Vendored builds are byte-exact: their SHA-256 is recorded in
+# web/src/lib/{gdc,gdw,spectacular}/… (ENGINE_BUILD), and web/src/lib/vendored.test.mjs checks
+# every one. A checkout with core.autocrlf=true would rewrite the JavaScript glue to CRLF and
 # the recorded hash would stop matching the file a reader checks.
+web/public/gdc/** -text
 web/public/gdw/** -text
 web/public/spectacular/** -text
 *.wasm binary
