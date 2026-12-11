@@ -188,15 +188,25 @@ export class Agent {
    *
    * ⭐ Dissolved probes still count. They are what the tree *paid*, and a spend trace that
    * forgot completed work would report a tree as cheaper the more of it had finished.
+   *
+   * ⚠️ **An answer is counted once, however many agents hold it.** `runProbe` records one
+   * evidence object on the probe and on its leg, so a sum over cells counted every answered
+   * call twice. The answer is one frozen object (`journey.js:evidence`), so it is counted by
+   * identity: two agents holding the same object hold one answer, and two calls that happened
+   * to return equal bands are still two answers. The split by tier is `JourneyCell.spend`'s.
    */
   spend() {
-    const own = this.cell.spend();
-    let tier0 = own.tier0;
-    let tier1 = own.tier1;
-    for (const c of this.children) {
-      const s = c.spend();
-      tier0 += s.tier0;
-      tier1 += s.tier1;
+    const answers = new Set();
+    const collect = (agent) => {
+      for (const e of agent.cell.evidence) answers.add(e);
+      for (const c of agent.children) collect(c);
+    };
+    collect(this);
+    let tier0 = 0;
+    let tier1 = 0;
+    for (const e of answers) {
+      if (e.tier === 0) tier0 += 1;
+      else tier1 += 1;
     }
     return { tier0, tier1, total: tier0 + tier1 };
   }

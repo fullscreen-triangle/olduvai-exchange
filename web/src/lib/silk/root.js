@@ -45,8 +45,8 @@
  *    route's own cell, but probes observe on *legs*, so that number was always zero and the
  *    heuristic could never conclude that free probes were exhausted: it re-ran the first free
  *    probe for ever and never escalated. `survey` here reports what the route's **legs** hold
- *    and how many (leg, probe) pairs are still worth asking. ⚠️ Not `Agent.spend`, which
- *    counts every answer twice — see `_spendOf`.
+ *    and how many (leg, probe) pairs are still worth asking. `Agent.spend` once counted every
+ *    answer twice and now counts each once — see `_spendOf`.
  * 3. **An attempt is remembered whether or not it answered.** A free probe that returns nothing
  *    leaves no evidence, so "which probes has this leg used" read off the evidence list — the
  *    donor's rule — retries a dead provider on every tick. Attempts are recorded here, and one
@@ -676,26 +676,17 @@ export class Orchestrator {
   }
 
   /**
-   * What one route has cost: its legs' evidence, plus anything observed on the route itself.
-   *
-   * ⚠️ **Not `route.spend()`.** `tree.js`'s `runProbe` folds an answer into the probe *and*
-   * into its leg, and `Agent.spend` sums both, so the tree's own count is two for every call
-   * that answered — `tree.test.mjs` pins `{ tier1: 2 }` after a single probe. That is harmless
-   * as a trace of who holds a copy and wrong as a number to decide on: a decider comparing it
-   * with "how many free probes exist" would conclude the free tier was exhausted at half way.
-   * A leg's evidence list has each answer exactly once, so that is what is counted, dissolved
+   * What one route has cost: every answer held anywhere under it, counted once, dissolved
    * legs included — a route that was killed still cost what it cost.
+   *
+   * ⭐ This is `route.spend()`. It was a separate sum over the legs' own evidence while
+   * `Agent.spend` counted an answered probe on the probe *and* on its leg; a decider comparing
+   * that doubled figure with "how many free probes exist" would have concluded the free tier
+   * was exhausted at half way. `tree.js` now counts an answer by identity, so the tree's
+   * figure, this one and the brackets `render()` prints are the same number.
    */
   _spendOf(route) {
-    let tier0 = 0;
-    let tier1 = 0;
-    const add = (s) => {
-      tier0 += s.tier0;
-      tier1 += s.tier1;
-    };
-    add(route.cell.spend());
-    for (const leg of route.children) if (leg.kind === KIND.LEG) add(leg.cell.spend());
-    return { tier0, tier1, total: tier0 + tier1 };
+    return route.spend();
   }
 
   /**

@@ -225,6 +225,17 @@ test("spend counts dissolved children, because they still cost money", () => {
   assert.deepEqual(root.spend(), { tier0: 1, tier1: 1, total: 2 });
 });
 
+test("two calls that return equal bands are two answers", async () => {
+  // ⚠️ Counting by identity must not turn into counting by value. A router asked twice that
+  // says the same thing twice was paid twice.
+  const { root, leg } = scaffold();
+  const same = async () => ({ timeCell: mins(30, 40), priceCell: money(9, 12), stamp: at() });
+  await runProbe(leg, "router", 1, same, {});
+  await runProbe(leg, "router", 1, same, {});
+  assert.deepEqual(leg.spend(), { tier0: 0, tier1: 2, total: 2 });
+  assert.deepEqual(root.spend(), { tier0: 0, tier1: 2, total: 2 });
+});
+
 test("spend aggregates up the whole tree", () => {
   const { root, route, leg } = scaffold();
   root.observe(evidence("r", null, null, { stamp: at(), tier: 0 }));
@@ -277,7 +288,10 @@ test("a probe folds its answer into both itself and its leg, then dissolves", ()
     assert.equal(probe.dissolved, true);
     // ⚠️ The probe keeps its own copy, so the spend trace survives its dissolution.
     assert.equal(probe.cell.evidence.length, 1);
-    assert.deepEqual(leg.spend(), { tier0: 0, tier1: 2, total: 2 });
+    // ⭐ One call answered, so one is spent. The probe and the leg hold the same evidence
+    // object, and this read `{ tier1: 2 }` while `spend` summed cells rather than answers.
+    assert.equal(probe.cell.evidence[0], leg.cell.evidence[0]);
+    assert.deepEqual(leg.spend(), { tier0: 0, tier1: 1, total: 1 });
   });
 });
 

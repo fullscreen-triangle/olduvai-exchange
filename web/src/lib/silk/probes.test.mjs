@@ -480,7 +480,7 @@ test("a probe plugs into runProbe without an adapter", async () => {
   assert.equal(r.ok, true);
   assert.equal(mid(leg.cell.time), 30);
   assert.equal(mid(leg.cell.price), 40);
-  assert.deepEqual(leg.spend(), { tier0: 2, tier1: 0, total: 2 });
+  assert.deepEqual(leg.spend(), { tier0: 1, tier1: 0, total: 1 });
 });
 
 test("a failed metered probe leaves the leg exactly as wide as it was", async () => {
@@ -500,7 +500,7 @@ test("a failed metered probe leaves the leg exactly as wide as it was", async ()
   assert.equal(r.ok, true, "an unavailable provider still reports honestly");
   assert.equal(width(leg.cell.time), before);
   assert.ok(isUnknown(leg.cell.weather));
-  assert.deepEqual(leg.spend(), { tier0: 2, tier1: 2, total: 4 }, "each probe is counted on its own cell and on the leg it folded into");
+  assert.deepEqual(leg.spend(), { tier0: 1, tier1: 1, total: 2 }, "two probes answered, so two are spent: the probe and its leg hold one answer between them");
 });
 
 test("an unrun tier-1 probe costs nothing and says nothing", async () => {
@@ -509,6 +509,6 @@ test("an unrun tier-1 probe costs nothing and says nothing", async () => {
   const root = createRoot("A", "C", at());
   const leg = spawnLeg(spawnRoute(root, ["A", "B", "C"]), "A", "B");
   await runProbe(leg, "gnss", TIER.FREE, gnssProbe(async () => null), ctx);
-  assert.deepEqual(leg.spend(), { tier0: 2, tier1: 0, total: 2 });
+  assert.deepEqual(leg.spend(), { tier0: 1, tier1: 0, total: 1 });
   assert.ok(isUnknown(leg.cell.price));
 });

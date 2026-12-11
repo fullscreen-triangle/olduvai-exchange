@@ -232,8 +232,10 @@ page have a control and a sentence beside them.
   99 of 358 sets are beyond the near-earth boundary and `propagate` refuses them. A DOP that
   means anything about a receiver needs the deep-space propagation model in core; `ranging`
   flips by itself when it lands.
-- ⬜ **`Agent.spend()` double-counts** each answered probe (`tree.test.mjs` pins it).
-  `root.js` counts from leg evidence instead; `render()` still prints the doubled figures.
+- ✅ **`Agent.spend()` double-counted** each answered probe, and `tree.test.mjs` pinned the
+  doubled figure. Fixed 2026-12-11: an answer is one frozen evidence object held by the probe
+  and its leg, and `spend` counts it by identity. `root.js` and `render()` now give the same
+  number; see note 49 §3.
 - ⬜ **The routing margin should come from Tracks.** A recorded haul over a lane is observed
   variance on that lane. Nothing yet carries one into the other.
 - ⬜ **The assistant on Tracks and Sandbox is not told what is on the page.** `ask.js` takes a

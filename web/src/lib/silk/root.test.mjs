@@ -549,9 +549,10 @@ test("the field reports what the whole route has spent, not what its own cell ha
   assert.deepEqual(after.spend, { tier0: 1, tier1: 1, total: 2 });
   assert.deepEqual([after.freeRemaining, after.meteredRemaining], [1, 1]);
   assert.equal(route.cell.spend().total, 0, "the route cell's own evidence stays empty");
-  // ⚠️ And each answer is counted once. The tree's own `Agent.spend` reports four here: the
-  // probe keeps a copy of what it folded into its leg, and both are summed.
-  assert.deepEqual(route.spend(), { tier0: 2, tier1: 2, total: 4 });
+  // ⚠️ And each answer is counted once, by the tree as well. `Agent.spend` reported four here
+  // while it summed the probe's copy and the leg's; it counts an answer by identity now, so
+  // the tree, the survey and the orchestrator give one figure.
+  assert.deepEqual(route.spend(), { tier0: 1, tier1: 1, total: 2 });
   assert.deepEqual(orch.spend(), { tier0: 1, tier1: 1, total: 2 });
 });
 
