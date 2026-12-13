@@ -76,7 +76,7 @@ export default function WeatherTools() {
 
       <div className="space-y-2">
         {fields.map((f, i) => (
-          <div key={f.slot.slot} className="grid items-center gap-2 text-[13px] sm:grid-cols-[12rem_1fr]">
+          <div key={f.slot.slot} className="grid grid-cols-1 items-center gap-2 text-[13px] sm:grid-cols-[12rem_1fr]">
             <span className="text-muted" title={f.slot.doc}>
               {f.slot.slot}
               {f.slot.unit && <span className="text-muted/60"> [{symbol(f.slot.unit)}]</span>}

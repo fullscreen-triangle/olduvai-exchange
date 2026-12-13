@@ -153,7 +153,7 @@ export default function HaulBoard({ data }) {
         <summary className="cursor-pointer px-4 py-2.5 text-[12px] text-muted">
           Four authored numbers this board rests on — none is a measurement, all are yours to change
         </summary>
-        <div className="grid gap-4 border-t border-border/60 p-4 text-[12px] text-muted md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 border-t border-border/60 p-4 text-[12px] text-muted md:grid-cols-2">
           <Setting
             label="Speed bracket, km/h"
             help="The free prior for every leg: straight-line distance at these two speeds. The fast end is a true lower bound on time; the slow end is not an upper bound, because roads wind."

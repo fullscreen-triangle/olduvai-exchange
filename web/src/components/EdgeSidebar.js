@@ -34,9 +34,9 @@ const CLOSE_DELAY_MS = 220;
  * edge that does something on hover and shows nothing otherwise is a feature only people
  * who already know about it can use.
  *
- * # Why this is not modal, unlike `Navbar`
+ * # Why this is not modal
  *
- * `Navbar` traps focus because it covers the page. These rails sit beside content that
+ * A drawer that covers the page traps focus. These rails sit beside content that
  * stays readable and usable, so trapping focus would be wrong — it would mean the panel
  * opening on a stray cursor movement could hold the keyboard hostage. `Esc` and clicking
  * out both work, and `Tab` is free to leave.
@@ -157,7 +157,9 @@ export default function EdgeSidebar({
           onFocus={open}
           aria-expanded={false}
           aria-label={`Open ${title.toLowerCase()}`}
-          className={`group fixed top-1/2 z-40 -translate-y-1/2 border border-border bg-surface/80 px-1.5 py-6 transition-colors hover:bg-surfaceHover ${
+          // ⚠️ Not on a phone. There the tab covered the first and last characters of every
+          // line of the page, and the top bar has a button for each rail (`TopBar.js`).
+          className={`group fixed top-1/2 z-40 hidden -translate-y-1/2 border border-border bg-surface/80 px-1.5 py-6 transition-colors hover:bg-surfaceHover sm:block ${
             isLeft
               ? "left-0 rounded-r-lg border-l-0"
               : "right-0 rounded-l-lg border-r-0"
@@ -171,6 +173,10 @@ export default function EdgeSidebar({
         </button>
       )}
 
+      {/* On a phone the open rail covers most of the screen, so what is left is dimmed to say
+          that a touch there closes the rail and does not reach the page. */}
+      {isOpen && <div aria-hidden="true" className="fixed inset-0 z-30 bg-dark/60 sm:hidden" />}
+
       <AnimatePresence>
         {isOpen && (
           <motion.aside
@@ -178,7 +184,7 @@ export default function EdgeSidebar({
             aria-label={title}
             onMouseEnter={cancelClose}
             onMouseLeave={scheduleClose}
-            className={`fixed ${edge} top-0 z-40 flex h-full w-72 max-w-[85vw] flex-col border-border bg-surface/95 px-4 pb-6 pt-20 backdrop-blur-sm ${
+            className={`fixed ${edge} top-0 z-40 flex h-full w-72 max-w-[85vw] flex-col border-border bg-surface/95 px-3 pb-6 pt-16 backdrop-blur-sm sm:px-4 sm:pt-20 ${
               isLeft ? "border-r" : "border-l"
             }`}
             initial={{ x: offscreen }}
@@ -225,7 +231,7 @@ export default function EdgeSidebar({
 
             <div className="mt-auto pt-6">
               {footer}
-              <p className="mt-3 px-3 text-[11px] text-muted/60">
+              <p className="mt-3 hidden px-3 text-[11px] text-muted/60 sm:block">
                 <kbd className="rounded border border-border px-1 py-0.5 font-sans">
                   {hotkey}
                 </kbd>{" "}

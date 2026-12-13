@@ -51,7 +51,7 @@ export default function SearchPage() {
 
   return (
     <DashboardLayout title="Search">
-      <div className="mx-auto max-w-3xl px-8 pb-24 pt-28">
+      <div className="mx-auto max-w-3xl px-4 pb-24 pt-24 sm:px-8 sm:pt-28">
         <h1 className="text-2xl font-normal tracking-tight text-light">Search</h1>
         <p className="mt-2 text-sm text-muted">
           What the exchange says about itself, what research says about a crop or a practice, and

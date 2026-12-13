@@ -81,37 +81,41 @@ function Sky({ detail }) {
           not a fault: the same request a few minutes on will usually list something.
         </p>
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-t border-border/60 text-left text-[11px] uppercase tracking-widest text-muted/60">
-              <th className="px-5 py-2 font-normal">Catalog</th>
-              <th className="px-2 py-2 text-right font-normal">Elevation</th>
-              <th className="px-2 py-2 text-right font-normal">Azimuth</th>
-              <th className="px-2 py-2 text-right font-normal">Range</th>
-              <th className="px-5 py-2 text-right font-normal">Elements</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border/60 tabular-nums text-muted">
-            {passes.map((p) => (
-              <tr key={p.catalog_number}>
-                {/* ⭐ The NORAD catalog number is the satellite's identity, and it is what a
-                    reader types into any almanac to check this row. */}
-                <td className="px-5 py-2 text-light/90">{p.catalog_number}</td>
-                <td className="px-2 py-2 text-right">{degrees(p.elevation_deg)}</td>
-                <td className="px-2 py-2 text-right">{degrees(p.azimuth_deg)}</td>
-                <td className="px-2 py-2 text-right">{kilometres(p.range_km)}</td>
-                {/* ⚠️ Marked from the server's `elements_fresh`, which is core's own rule — no
-                    age threshold is written in this file. */}
-                <td
-                  className={`px-5 py-2 text-right ${p.elements_fresh === false ? "text-primary" : ""}`}
-                >
-                  {age(p.element_age_days)}
-                  {p.elements_fresh === false ? " ⚠️" : ""}
-                </td>
+        // Five columns of figures do not fit a phone; the table scrolls sideways in its card
+        // and the page does not.
+        <div className="overflow-x-auto">
+          <table className="w-full text-[13px] sm:text-sm">
+            <thead>
+              <tr className="border-t border-border/60 text-left text-[11px] uppercase tracking-widest text-muted/60">
+                <th className="px-3 py-2 sm:px-5 font-normal">Catalog</th>
+                <th className="px-2 py-2 text-right font-normal">Elevation</th>
+                <th className="px-2 py-2 text-right font-normal">Azimuth</th>
+                <th className="px-2 py-2 text-right font-normal">Range</th>
+                <th className="px-3 py-2 sm:px-5 text-right font-normal">Elements</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-border/60 tabular-nums text-muted">
+              {passes.map((p) => (
+                <tr key={p.catalog_number}>
+                  {/* ⭐ The NORAD catalog number is the satellite's identity, and it is what a
+                      reader types into any almanac to check this row. */}
+                  <td className="px-3 py-2 sm:px-5 text-light/90">{p.catalog_number}</td>
+                  <td className="px-2 py-2 text-right">{degrees(p.elevation_deg)}</td>
+                  <td className="px-2 py-2 text-right">{degrees(p.azimuth_deg)}</td>
+                  <td className="px-2 py-2 text-right">{kilometres(p.range_km)}</td>
+                  {/* ⚠️ Marked from the server's `elements_fresh`, which is core's own rule — no
+                      age threshold is written in this file. */}
+                  <td
+                    className={`px-3 py-2 sm:px-5 text-right ${p.elements_fresh === false ? "text-primary" : ""}`}
+                  >
+                    {age(p.element_age_days)}
+                    {p.elements_fresh === false ? " ⚠️" : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
@@ -147,7 +151,7 @@ function Geometry({ sky }) {
       </p>
 
       {dop ? (
-        <dl className="mt-3 grid grid-cols-5 gap-2 text-center">
+        <dl className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-5">
           <Figure term="GDOP" value={dop.gdop} title="all four unknowns" />
           <Figure term="PDOP" value={dop.pdop} title="east, north and up" />
           <Figure term="HDOP" value={dop.hdop} title="east and north" />

@@ -47,10 +47,10 @@ export function SensorRows({ rows, setRows, declared }) {
         </p>
       )}
       {rows.map((d, i) => (
-        <div key={i} className="flex items-end gap-2">
-          <Field className="flex-1" label="Sensor" value={d.sensor} placeholder="buyer-terminal" onChange={(e) => setRows(update(rows, i, { sensor: e.target.value }))} />
+        <div key={i} className="flex flex-wrap items-end gap-2">
+          <Field className="min-w-[7rem] flex-1" label="Sensor" value={d.sensor} placeholder="buyer-terminal" onChange={(e) => setRows(update(rows, i, { sensor: e.target.value }))} />
           <span className="pb-2 text-muted/50">depends on</span>
-          <Field className="flex-1" label="Ancestor" value={d.depends_on} placeholder="buyer-account" onChange={(e) => setRows(update(rows, i, { depends_on: e.target.value }))} />
+          <Field className="min-w-[7rem] flex-1" label="Ancestor" value={d.depends_on} placeholder="buyer-account" onChange={(e) => setRows(update(rows, i, { depends_on: e.target.value }))} />
           <Button tone="quiet" onClick={() => setRows(remove(rows, i))}>remove</Button>
         </div>
       ))}

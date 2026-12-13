@@ -96,4 +96,8 @@ test("a category no paper has is not drawn as an empty bar, and a narrow panel g
   const narrow = papersSpec(paperRows(stage, documents), { columns: 2 });
   assert.equal(narrow.layout.columns, 2);
   assert.ok(narrow.views.every((v) => (v.span ?? 1) <= 2));
+  // On a phone the panel has one column, and no view may ask for more than there is.
+  const phone = papersSpec(paperRows(stage, documents), { columns: 1 });
+  assert.equal(phone.layout.columns, 1);
+  assert.ok(phone.views.every((v) => (v.span ?? 1) === 1));
 });

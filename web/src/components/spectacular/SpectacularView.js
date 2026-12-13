@@ -7,7 +7,7 @@ import { draw } from "@/lib/spectacular/runtime";
  *
  * Props:
  *   - `spec(columns)` — a function from the number of grid columns the panel has room for
- *     (4 at 900 px and wider, 2 below) to a spec. A function, not a value, because the layout
+ *     (4 at 900 px and wider, 2 below that, 1 under 520 px) to a spec. A function, not a value, because the layout
  *     is part of the spec and only the panel knows its width.
  *   - `columns` — wire columns (`lib/spectacular/wire.js`).
  *   - `onSelect(rows)` — the indices of the rows that pass every brush, as a `Set`, or `null`
@@ -58,7 +58,8 @@ export default function SpectacularView({ spec, columns, onSelect, onKeys, selec
   useLayoutEffect(() => {
     const o = new ResizeObserver(([e]) => {
       const width = e.contentRect.width;
-      if (width > 0) setGrid(width >= 900 ? 4 : 2);
+      // One column on a phone. Two charts side by side in 350 px are each too narrow to brush.
+      if (width > 0) setGrid(width >= 900 ? 4 : width >= 520 ? 2 : 1);
     });
     o.observe(el.current);
     return () => o.disconnect();

@@ -121,7 +121,7 @@ export default function CropWeather() {
       <Section title="1 · Say what you grow, and where">
         <form onSubmit={read} className="flex flex-wrap gap-2">
           <input
-            className={`${INPUT} min-w-[18rem] flex-1`}
+            className={`${INPUT} w-full flex-1 sm:w-auto sm:min-w-[18rem]`}
             value={request}
             onChange={(e) => setRequest(e.target.value)}
             placeholder="Weather for wheat production in Botswana"

@@ -115,16 +115,21 @@ export default function SearchPalette() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-surface/80 px-4 py-1.5 text-[12px] text-muted backdrop-blur transition-colors hover:border-muted/60 hover:text-light"
+        // On a phone it is a round button beside the account; from `sm` up it is the pill in
+        // the middle of the bar. In the middle of a phone's bar it sat on the rail buttons.
+        className="fixed right-14 top-2.5 z-30 flex h-9 w-9 items-center justify-center gap-3 rounded-full border border-border bg-surface/80 text-[12px] text-muted backdrop-blur transition-colors hover:border-muted/60 hover:text-light sm:left-1/2 sm:right-auto sm:top-3 sm:h-auto sm:w-auto sm:-translate-x-1/2 sm:px-4 sm:py-1.5"
         aria-label="Search"
       >
-        <span>Search</span>
-        <kbd className="rounded border border-border px-1.5 font-mono text-[10px] text-muted/70">Ctrl K</kbd>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" className="sm:hidden">
+          <path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zm9 3-4.3-4.3" />
+        </svg>
+        <span className="hidden sm:inline">Search</span>
+        <kbd className="hidden rounded border border-border px-1.5 font-mono text-[10px] text-muted/70 sm:inline">Ctrl K</kbd>
       </button>
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-dark/70 px-4 pt-[12vh] backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-dark/70 px-3 pt-16 backdrop-blur-sm sm:px-4 sm:pt-[12vh]"
           onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
           role="dialog"
           aria-modal="true"

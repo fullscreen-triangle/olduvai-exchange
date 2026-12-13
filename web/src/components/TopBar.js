@@ -12,6 +12,10 @@ import Link from "next/link";
  * an edge of the screen or knowing two keys. A bar gives the floating things a place that
  * nothing else draws in, names the product, and puts a visible button on each rail.
  *
+ * On a phone the rail buttons are the only way to the rails. There is no pointer to move to an
+ * edge and no key to press, and the edge tabs are hidden there because they sat on top of the
+ * page's own content (`EdgeSidebar.js`).
+ *
  * ⚠️ The rail buttons send the same key the rails already listen for (`[` and `]`,
  * `EdgeSidebar.js`). There is one way a rail opens, and this is another hand on it.
  *
@@ -35,10 +39,11 @@ function RailButton({ label, hotkey, side }) {
         press(hotkey);
       }}
       title={`${label}: pages on the ${side} rail (${hotkey})`}
-      className="hidden items-center gap-2 rounded-lg border border-transparent px-2.5 py-1.5 text-[12px] text-muted transition-colors hover:border-border hover:bg-surface hover:text-light sm:flex"
+      className="flex min-h-[36px] items-center gap-2 rounded-lg border border-transparent px-2.5 py-1.5 text-[13px] text-muted transition-colors hover:border-border hover:bg-surface hover:text-light sm:min-h-0 sm:text-[12px]"
     >
       {label}
-      <kbd className="rounded border border-border px-1 font-mono text-[10px] text-muted/70">{hotkey}</kbd>
+      {/* A phone has no `[` key to press, so the key is shown only where there is one. */}
+      <kbd className="hidden rounded border border-border px-1 font-mono text-[10px] text-muted/70 sm:inline">{hotkey}</kbd>
     </button>
   );
 }
@@ -46,10 +51,10 @@ function RailButton({ label, hotkey, side }) {
 export default function TopBar() {
   return (
     <header
-      className="fixed inset-x-0 top-0 z-20 flex items-center justify-between border-b border-border/70 bg-dark/85 px-5 backdrop-blur"
+      className="fixed inset-x-0 top-0 z-20 flex items-center justify-between border-b border-border/70 bg-dark/85 px-3 backdrop-blur sm:px-5"
       style={{ height: TOP_BAR_PX }}
     >
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 sm:gap-4">
         <Link href="/dashboard" className="flex items-center gap-2.5 text-light transition-opacity hover:opacity-80" aria-label="Olduvai Exchange: home">
           <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-[13px] font-semibold text-dark">
             O

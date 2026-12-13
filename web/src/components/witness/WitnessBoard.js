@@ -234,7 +234,7 @@ export default function WitnessBoard() {
             multiple
             accept=".json,application/json"
             onChange={(e) => addFiles(e.target.files)}
-            className="mt-3 text-[12px] text-muted file:mr-3 file:rounded-lg file:border file:border-border file:bg-dark file:px-3 file:py-1 file:text-light"
+            className="block w-full max-w-full mt-3 text-[12px] text-muted file:mr-3 file:rounded-lg file:border file:border-border file:bg-dark file:px-3 file:py-1 file:text-light"
           />
         </div>
 

@@ -212,7 +212,7 @@ export default function Sandbox() {
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">{tutorial.description}</p>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* ------------------------------------------------------------ editor */}
         <div>
           <Editor

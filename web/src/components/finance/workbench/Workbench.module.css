@@ -254,3 +254,84 @@
 .welcome { max-width: 720px; margin: 8vh auto; padding: 0 16px; }
 .welcome h1 { font-weight: 400; font-size: 22px; color: var(--fg-strong); }
 .welcome p { margin: 8px 0; }
+
+/* ── On a phone ──────────────────────────────────────────────────────────────────────────────
+   The desk layout is columns side by side, each scrolling on its own: an activity bar, a side
+   bar and up to three editors, with a panel under them. In 390 px that leaves each column a
+   sliver. So below 760 px the same parts are stacked into one page that scrolls as a whole:
+   the views across the top, then the side bar, then each editor at its own height, then the
+   panel. Nothing is hidden and nothing is a second implementation; only the arrangement and
+   the sizes of what a finger has to hit change.
+
+   ⚠️ A wide table still scrolls sideways inside its own editor (`.paneBody`). A row of eight
+   fields cannot be made to fit, and folding it would break the column headings it sits under. */
+@media (max-width: 760px) {
+  .wb { inset: 56px 0 0; font-size: 14px; }
+
+  .titlebar { height: 40px; gap: 8px; padding: 0 8px; }
+  .titlebar > span:nth-child(2) { display: none; }
+  .commandCenter { flex: 1; width: auto; height: 30px; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 10px !important; text-align: left; }
+  .titleButton { min-width: 36px; height: 36px; font-size: 16px; }
+
+  .main { display: block; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+
+  .activitybar { width: auto; flex-direction: row; overflow-x: auto; position: sticky; top: 0; z-index: 6; }
+  .activitybar button {
+    height: 44px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px !important;
+    font-size: 16px; border-left: 0 !important; border-bottom: 2px solid transparent !important;
+  }
+  .activitybar button.on { border-bottom-color: #ffffff !important; }
+  .activityLabel { display: inline !important; font-size: 13px; white-space: nowrap; }
+  .activityBadge { position: static; }
+
+  .sidebar { width: auto; max-height: 38vh; border-right: 0; border-bottom: 1px solid var(--border); }
+  /* `.wb button` resets padding with more weight than a single class, so these name `.wb`. */
+  .wb .item { padding: 8px 10px 8px 20px; }
+  .crumbs { height: auto; white-space: normal; line-height: 38px; padding: 2px 12px; }
+  .crumbs input { height: 32px !important; max-width: 40vw; }
+  .sectionHead { padding: 10px 8px 6px; }
+  .sideActions { gap: 8px; }
+
+  .workbench { display: block; }
+  .editors { display: block; }
+  .pane { display: block; border-right: 0; border-bottom: 1px solid var(--border); }
+  .paneBody { overflow-x: auto; overflow-y: visible; max-height: none; }
+  .tabs { height: 40px; }
+  .tab { padding: 0 12px !important; }
+  .maximize { display: none; }
+
+  .toolbar { gap: 8px; padding: 8px; }
+  .button { padding: 8px 14px !important; border-radius: 4px !important; }
+  .chips { gap: 6px; padding: 0 8px 8px; }
+  .chip { padding: 5px 10px !important; border-radius: 14px !important; font-size: 12px; }
+  .row { min-height: 40px; }
+  .row input, .row select { height: 34px; }
+  .x { min-width: 32px; min-height: 32px; }
+  .addRow { padding: 8px 8px 14px 18px; }
+  .link { font-size: 13px; padding: 6px 0 !important; }
+  .fieldRow { padding: 5px 12px; }
+  .fieldRow > input, .fieldRow > select { height: 36px; }
+  .groupHead { top: 0; padding: 8px; }
+  .code { font-size: 12px; }
+
+  .hsplitter { display: none; }
+  /* The panel's height is set inline for the desk, where it is dragged. Here it takes what it
+     needs, up to most of a screen. */
+  .workbench > div[style] { height: auto !important; max-height: 70vh; overflow: auto; border-top: 1px solid var(--border); }
+  .panelTabs { gap: 4px; padding: 0 8px; height: 42px; overflow-x: auto; }
+  .panelTabs button { padding: 0 8px !important; white-space: nowrap; flex: none; }
+  .panelBody { padding: 4px 12px 16px; }
+  .cols { grid-template-columns: 1fr; gap: 8px; }
+  .step { max-width: 100%; }
+
+  .statusbar { height: 28px; overflow-x: auto; overflow-y: hidden; gap: 12px; }
+  .statusbar > * { flex: none; }
+
+  .palette { top: 8px; width: 94%; }
+  .paletteItem { padding: 9px 6px; }
+  .welcome { margin: 24px auto; }
+}
+
+/* The name of a view beside its icon. Only a phone has room across the top for it; on a desk
+   the icons are a column and the name is the button's title. */
+.activityLabel { display: none; }

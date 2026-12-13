@@ -67,6 +67,34 @@
   }
 }
 
+/*
+ * On a phone.
+ *
+ * iOS Safari zooms the whole page in when a field whose text is under 16px takes focus, and
+ * does not zoom back out. Most fields here are 13–14px, which reads well on a desk and made
+ * every form jump on a phone. ⚠️ `!important` because the sizes are set by utility classes on
+ * the fields themselves, which a plain rule here would lose to.
+ */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* A long identifier, a URL or a digest has no place to break, and one of them is enough to
+     make a whole page scroll sideways. */
+  p,
+  li,
+  dd,
+  td,
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: anywhere;
+  }
+}
+
 @layer utilities {
   /* Respect a stated preference for reduced motion. The landing page is an animated
      model and a fade-in; neither should override someone's accessibility setting. */

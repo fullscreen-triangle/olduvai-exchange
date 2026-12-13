@@ -109,6 +109,11 @@ export default function TrackTrajectory({ session }) {
       const Y = (n) => h / 2 - (n - cn) * k;
 
       const step = niceStep(span);
+      // ⚠️ The step is chosen from the ground the track covers, not from the pixels it is
+      // drawn in. On a phone the same grid lines are 35 px apart and their numbers ran into
+      // one another, so every line is still drawn and only every `every`-th is numbered.
+      const every = Math.max(1, Math.ceil(48 / (step * k)));
+      const numbered = (v) => Math.round(v / step) % every === 0;
       ctx.strokeStyle = GRID;
       ctx.lineWidth = 1;
       ctx.fillStyle = MUTED;
@@ -117,14 +122,15 @@ export default function TrackTrajectory({ session }) {
         ctx.moveTo(X(e), 0);
         ctx.lineTo(X(e), h);
         ctx.stroke();
-        ctx.fillText(e.toFixed(0), X(e) + 2, h - 4);
+        // Not in the corner the northing numbers own, nor under the axis name.
+        if (numbered(e) && X(e) > 34 && X(e) < w - 64) ctx.fillText(e.toFixed(0), X(e) + 2, h - 4);
       }
       for (let n = Math.floor((cn - h / 2 / k) / step) * step; n <= cn + h / 2 / k; n += step) {
         ctx.beginPath();
         ctx.moveTo(0, Y(n));
         ctx.lineTo(w, Y(n));
         ctx.stroke();
-        ctx.fillText(n.toFixed(0), 2, Y(n) - 2);
+        if (numbered(n) && Y(n) > 26 && Y(n) < h - 16) ctx.fillText(n.toFixed(0), 2, Y(n) - 2);
       }
       ctx.fillText("E (m) →", w - 56, h - 16);
       ctx.fillText("↑ N (m)", 6, 14);

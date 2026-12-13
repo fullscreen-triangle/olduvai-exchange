@@ -21,10 +21,10 @@ export default function ProfileEditor({ profile, onChange }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Title">
           <input
-            className={INPUT}
+            className={`${INPUT} w-full`}
             value={profile.title}
             onChange={(e) => set((p) => (p.title = e.target.value))}
           />
@@ -32,7 +32,7 @@ export default function ProfileEditor({ profile, onChange }) {
         <Field label="Sown on">
           <input
             type="date"
-            className={INPUT}
+            className={`${INPUT} w-full`}
             value={profile.season.sowing}
             onChange={(e) => set((p) => (p.season.sowing = e.target.value))}
           />
@@ -42,7 +42,7 @@ export default function ProfileEditor({ profile, onChange }) {
             type="number"
             step="0.1"
             min="0.1"
-            className={INPUT}
+            className={`${INPUT} w-full`}
             value={profile.settings.crop_height_m}
             onChange={(e) => set((p) => (p.settings.crop_height_m = Number(e.target.value)))}
           />
@@ -55,7 +55,7 @@ export default function ProfileEditor({ profile, onChange }) {
                 type="number"
                 step="0.01"
                 min="0.001"
-                className={INPUT}
+                className={`${INPUT} w-full`}
                 value={profile.settings.roughness_length_m[k]}
                 onChange={(e) => set((p) => (p.settings.roughness_length_m[k] = Number(e.target.value)))}
               />
@@ -155,7 +155,7 @@ function Requirement({ r, stages, onEdit, onRemove }) {
     <li className="rounded-xl border border-border bg-surface/30 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <input
-          className={`${INPUT} min-w-[14rem] flex-1`}
+          className={`${INPUT} w-full flex-1 sm:w-auto sm:min-w-[14rem]`}
           value={r.label}
           onChange={(e) => onEdit((x) => (x.label = e.target.value))}
         />
@@ -165,7 +165,7 @@ function Requirement({ r, stages, onEdit, onRemove }) {
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]">
         <select
-          className={INPUT}
+          className={`${INPUT} w-full sm:w-auto`}
           value={r.measure}
           onChange={(e) =>
             onEdit((x) => {
@@ -262,7 +262,7 @@ function Field({ label, children }) {
 }
 
 export const INPUT =
-  "rounded-lg border border-border bg-dark px-2.5 py-1.5 text-[13px] text-light outline-none focus:border-primary/70";
+  "min-w-0 max-w-full rounded-lg border border-border bg-dark px-2.5 py-1.5 text-[13px] text-light outline-none focus:border-primary/70";
 export const BUTTON =
   "rounded-lg border border-border px-3 py-1.5 text-[12px] text-light transition-colors hover:bg-surfaceHover disabled:opacity-40";
 const H3 = "mb-2 text-[11px] uppercase tracking-widest text-muted/70";

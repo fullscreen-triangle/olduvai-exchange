@@ -83,7 +83,8 @@ export function paperColumns(rows) {
 }
 
 /**
- * The spec. `grid` is the layout width in grid columns (4 on a wide panel, 2 on a narrow one).
+ * The spec. `grid` is the layout width in grid columns (4 on a wide panel, 2 on a narrow one,
+ * 1 on a phone).
  *
  * ⚠️ `open` and `index` carry a `domain` only for the values the rows actually hold: a domain
  * naming a category no row has draws an empty bar that reads as "none of the papers", which is

@@ -104,7 +104,7 @@ export default function RailPage({ children }) {
       {/* Top-aligned rather than vertically centred: with the agent mounted below, the page
           is now taller than the viewport, and centring content that overflows pushes the
           heading off the top of the screen. */}
-      <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-8 pb-24 pt-32">
+      <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-4 pb-24 pt-24 sm:px-8 sm:pt-32">
         <div className="animate-fade-in">
           <h1 className="text-2xl font-normal tracking-tight text-light">
             {entry.label}

@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/DashboardLayout";
 export default function PageFrame({ title, blurb, children }) {
   return (
     <DashboardLayout title={title}>
-      <div className="mx-auto flex min-h-screen w-full max-w-4xl flex-col px-8 pb-24 pt-32">
+      <div className="mx-auto flex min-h-screen w-full max-w-4xl flex-col px-4 pb-24 pt-24 sm:px-8 sm:pt-32">
         <div className="animate-fade-in">
           <h1 className="text-2xl font-normal tracking-tight text-light">{title}</h1>
           {blurb && <p className="mt-1.5 text-sm text-muted">{blurb}</p>}

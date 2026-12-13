@@ -53,7 +53,7 @@ export default function Dashboard() {
 
   return (
     <DashboardLayout>
-      <div className="flex min-h-screen w-full flex-col items-center justify-center px-8 py-24">
+      <div className="flex min-h-screen w-full flex-col items-center justify-center px-4 py-24 sm:px-8">
         <div className="w-full max-w-2xl animate-fade-in">
           <h1 className="mb-8 text-center text-2xl font-normal tracking-tight text-light sm:text-3xl">
             What are you bringing to market?
@@ -137,7 +137,10 @@ export default function Dashboard() {
             </p>
           </div>
 
-          <p className="mt-10 text-center text-[11px] leading-relaxed text-muted/50">
+          <p className="mt-10 text-center text-[12px] leading-relaxed text-muted/60 sm:hidden">
+            The other pages are under Context and Process, at the top.
+          </p>
+          <p className="mt-10 hidden text-center text-[11px] leading-relaxed text-muted/50 sm:block">
             Context at the left edge, process at the right — hover, or press{" "}
             <kbd className="rounded border border-border px-1 py-0.5 font-sans">[</kbd>{" "}
             and{" "}

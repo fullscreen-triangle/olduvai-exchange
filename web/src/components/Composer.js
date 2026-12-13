@@ -79,7 +79,9 @@ export default function Composer({
         />
 
         <div className="flex items-center justify-between px-3 pb-3 pt-2">
-          <span className="pl-1 text-[11px] text-muted/70">
+          {/* A phone's keyboard has a return key that already makes a new line, and no shift
+              to hold with it. The hint is for a keyboard that has one. */}
+          <span className="invisible pl-1 text-[11px] text-muted/70 sm:visible">
             <kbd className="rounded border border-border px-1 py-0.5 font-sans">
               ⇧↵
             </kbd>{" "}

@@ -38,10 +38,10 @@ export default function AccountMenu() {
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join("");
-  const item = "block w-full rounded-lg px-3 py-2 text-left text-[13px] text-light/90 transition-colors hover:bg-surfaceHover";
+  const item = "block w-full rounded-lg px-3 py-2.5 text-left text-[13px] text-light/90 transition-colors hover:bg-surfaceHover";
 
   return (
-    <div ref={box} className="fixed right-5 top-2.5 z-40">
+    <div ref={box} className="fixed right-3 top-2.5 z-40 sm:right-5">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -53,7 +53,7 @@ export default function AccountMenu() {
         {initials || "·"}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 mt-2 w-60 rounded-xl border border-border bg-surface p-1.5 shadow-2xl shadow-black/60">
+        <div role="menu" className="absolute right-0 mt-2 w-60 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-surface p-1.5 shadow-2xl shadow-black/60">
           <div className="border-b border-border/70 px-3 pb-2.5 pt-2">
             <p className="truncate text-[13px] text-light">{account.name}</p>
             <p className="truncate text-[12px] text-muted">{account.email}</p>

@@ -226,6 +226,7 @@ export default function Workbench() {
           {VIEWS.map((v) => (
             <button key={v.id} className={cx(view === v.id && "on")} title={v.label} aria-label={v.label} onClick={() => (view === v.id ? setSidebar((x) => !x) : setView(v.id))}>
               {v.icon}
+              <span className={cx("activityLabel")}>{v.label.split(":")[0]}</span>
               {v.id === "sale" && (fin.payments?.payments?.length ?? 0) > 0 && <span className={cx("activityBadge")}>{fin.payments.payments.length}</span>}
               {v.id === "receipts" && fin.receipts.length > 0 && <span className={cx("activityBadge")}>{fin.receipts.length}</span>}
             </button>

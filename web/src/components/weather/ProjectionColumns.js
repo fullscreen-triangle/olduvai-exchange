@@ -96,7 +96,7 @@ export default function ProjectionColumns({ report, forecast, engine, scene, tur
         )}
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1.3fr)]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1.3fr)]">
         <Column title="A · source" note={`${forecast.source.provider}, ${forecast.source.model_label}`}>
           <SourceColumn
             forecast={forecast}
@@ -331,7 +331,7 @@ function Lineage({ statement: s, report, forecast, onClose }) {
           close
         </button>
       </header>
-      <ol className="grid gap-3 md:grid-cols-4">
+      <ol className="grid grid-cols-1 gap-3 md:grid-cols-4">
         <Step n="1" title="Forecast">
           {VARS.map(([v, l]) => {
             const b = hour?.inputs[v]?.display;

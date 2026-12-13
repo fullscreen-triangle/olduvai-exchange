@@ -20,7 +20,7 @@ export default function Page() {
 
   return (
     <DashboardLayout title={entry.label}>
-      <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-8 pb-24 pt-32">
+      <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 pb-24 pt-24 sm:px-8 sm:pt-32">
         <div className="animate-fade-in">
           <h1 className="text-2xl font-normal tracking-tight text-light">{entry.label}</h1>
           <p className="mt-1.5 text-sm text-muted">{entry.blurb}</p>

@@ -255,7 +255,7 @@ export default function ProfileTerrain({ place, forecastPoint = null, scene = nu
             Scene (.dra) — the profile as Dendra declarations
             {tokens && !tokens.ok && <span className="ml-2 text-primary">{tokens.diagnostics.length} lexing problems</span>}
           </summary>
-          <div className="grid gap-4 border-t border-border/60 p-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 border-t border-border/60 p-4 lg:grid-cols-2">
             <pre className="overflow-x-auto whitespace-pre text-[11.5px] leading-relaxed text-light/85">{scene}</pre>
             <pre className="max-h-96 overflow-auto whitespace-pre text-[11px] leading-relaxed text-muted">
               {tokens?.dump}

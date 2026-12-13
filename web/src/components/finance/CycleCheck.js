@@ -73,7 +73,7 @@ export default function CycleCheck() {
         <div className="mt-3 space-y-2">
           <Field label="Cycle" value={name} onChange={(e) => setName(e.target.value)} />
           {legs.map((l, i) => (
-            <div key={i} className="grid grid-cols-[1fr_0.8fr_1.2fr_0.8fr_1fr_auto] items-end gap-2">
+            <div key={i} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_0.8fr_1.2fr_0.8fr_1fr_auto]">
               <Field label="Leg" value={l.name} onChange={(e) => setLegs(update(legs, i, { name: e.target.value }))} />
               <Field label="Implies (t)" value={l.value} inputMode="decimal" onChange={(e) => setLegs(update(legs, i, { value: e.target.value }))} />
               <Select label="Source" value={l.source} options={SOURCES} onChange={(e) => setLegs(update(legs, i, { source: e.target.value }))} />
