@@ -133,7 +133,9 @@ export default function SpectacularView({ spec, columns, onSelect, onKeys, selec
   }, [selectKeys, state.kind]);
 
   return (
-    <div className="spectacular-view" style={{ minHeight }}>
+    // A view has a least width it can be drawn at. On the narrowest phones (320 px) that is
+    // wider than the panel, so the panel scrolls sideways and the page does not.
+    <div className="spectacular-view max-w-full overflow-x-auto" style={{ minHeight }}>
       {!columns ? (
         <p className="text-[12px] text-muted/70">No rows to draw.</p>
       ) : state.kind === "drawing" || state.kind === "waiting" ? (
