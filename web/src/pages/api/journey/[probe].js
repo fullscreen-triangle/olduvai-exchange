@@ -1,5 +1,5 @@
 import { fail, forward, methodNotAllowed, notImplemented } from "@/lib/api/upstream";
-import { authHeaders, requireSession } from "@/lib/api/session";
+import { authHeaders, requireAccount, requireSession } from "@/lib/api/session";
 import { locate } from "@/lib/api/locate";
 import { fetchPlaces, MAX_RADIUS_KM } from "@/lib/api/places";
 import { fetchPois } from "@/lib/api/poi";
@@ -83,6 +83,11 @@ const PROBES = { board, route, forecast, geocode: search };
 
 export default async function handler(req, res) {
   if (methodNotAllowed(req, res, "GET")) return;
+
+  // ⚠️ An account, for every probe. `forecast` and `geocode` ask outside services on the
+  // exchange's behalf and forward nothing to `olduvai-server`, so without this they answered
+  // anyone who knew the address.
+  if (!(await requireAccount(req, res))) return;
 
   const probe = PROBES[req.query.probe];
   if (!probe) {

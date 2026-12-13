@@ -2,6 +2,7 @@ import { agentFor } from "@/lib/ai/agents";
 import { gather } from "@/lib/ai/facts";
 import * as ollama from "@/lib/ai/ollama";
 import { run } from "@/lib/ai/pipeline";
+import { requireAccount } from "@/lib/api/session";
 import { fail, methodNotAllowed, notImplemented } from "@/lib/api/upstream";
 
 /**
@@ -67,6 +68,12 @@ function line(res, obj) {
 
 export default async function handler(req, res) {
   if (methodNotAllowed(req, res, "POST")) return;
+
+  // ⚠️ An account, confirmed by the server, before anything runs. This route spends what is
+  // the exchange's own: minutes of the one model the machine runs, and the operator's keys at
+  // the outside providers. A cookie being present is not enough, because nothing here forwards
+  // to `olduvai-server` before the model starts, so a made-up cookie was never refused.
+  if (!(await requireAccount(req, res))) return;
 
   const { message, agent: agentHref } = req.body ?? {};
 
