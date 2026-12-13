@@ -101,7 +101,8 @@ by programs the server starts (`folly`, `dcat-ap-plus-finance`). Their rows are 
   address and the country whose law governs are read from the environment at build time
   (`NEXT_PUBLIC_OPERATOR_NAME`, `_CONTACT`, `_PLACE`). Left empty, the pages name no company,
   give "the operator who sent your invitation" as the contact, and print no governing-law
-  clause. ⬜ They are empty on the deployment.
+  clause. ✅ Since 14 December 2026 the name and the country are set on the deployment
+  (§5). The contact address is not, so a request still goes to "the operator".
 - ⚠️ **There is no way to delete an account from inside the exchange**, and the privacy notice
   says so. Removal is by the operator, by hand. The accounts file is append-only by design
   (note 51 §1.4), so an erasure is a change to that design and not a button.
@@ -204,9 +205,27 @@ run again by hand. Nobody else's process was stopped: the pattern named the stag
 
 ### 3.5 The operator account
 
-There is none yet, deliberately. An operator is made by opening the first-run link, and
-whoever opens it chooses the name and the password; making it on someone's behalf would mean
-knowing their password.
+✅ **Made on 14 December 2026**, with one shared account for testers, on the owner's
+instruction. Until then there was none, deliberately: an operator is made by opening the
+first-run link, and whoever opens it chooses the name and the password, so making it on
+someone's behalf means knowing their password.
+
+How the two were made, so that the passwords were seen by nobody on the way:
+
+- A script run on the server took the first-run link from the engine's log, generated two
+  passwords, and accepted the link as the operator. As that operator it made one invitation
+  for a participant and accepted it as the testers' account. It then signed both sessions out.
+- The passwords went to one file that root alone reads, and from there to the owner's
+  machine. They were not printed, and they are not in this repository or in any log.
+- ⚠️ **The operator's password was chosen by a script, so it should be changed** by the person
+  it belongs to, under their name at the top right. The first-run link is spent, and the
+  engine prints no new one while an operator exists.
+- ⚠️ **A shared account is one password that several people know.** Any of them can change it
+  and lock the others out; the operator's People page makes a link that sets a new one. What
+  one tester does on the exchange cannot be told from what another does. It is a participant,
+  so it cannot invite anyone or see the People page.
+
+What follows is how an operator is made when there is none, on a fresh deployment.
 
 The engine prints the link when it starts while no operator exists (note 51 §1.3). ⚠️ The
 link is a credential until it is used. It is in the service's log on the server, which root
@@ -243,8 +262,11 @@ On the live site, from outside the server:
 
 ⚠️ **Not checked:**
 
-- **Nobody has signed in to the live site.** There is no account on it yet (§3.5). Everything
-  behind the sign-in was tested on the staging copy of the same commit, not on the live one.
+- **The pages behind the sign-in, on the live site.** Since 14 December 2026 both accounts
+  have signed in there through the proxy: the session cookie is `HttpOnly`, `Secure` and
+  `SameSite=Lax`, the dashboard and the position answer 200, the list of people answers 200
+  to the operator and 403 to the testers' account, a wrong password is refused, and signing
+  out closes the session. Each page with content on it was tested on the staging copy only.
 - **A real phone.** Every check ran in a desktop browser engine set to a phone's size and
   touch. iOS Safari's own behaviour, the zoom on focus in particular, was written for and
   not observed.
@@ -255,10 +277,17 @@ On the live site, from outside the server:
 
 ## 5. Open
 
-- ⬜ **Make the operator account** (§3.5). Until then nobody can sign in to the live site.
-- ⬜ **Name the operator.** `NEXT_PUBLIC_OPERATOR_NAME`, `_CONTACT` and `_PLACE` are empty on
-  the deployment, so the terms and the privacy notice name nobody (§2.2). Set them in
-  `/srv/olduvai/web/.env.production.local` and deploy.
+- ✅ **The operator account** and one shared account for testers exist since 14 December 2026
+  (§3.5). ⬜ The operator's password is the one a script chose; it is theirs to change.
+- ✅ **The operator is named**: the name and the country are set in
+  `/srv/olduvai/web/.env.production.local` since 14 December 2026, so the terms and the
+  privacy notice name the company and the terms carry the governing-law clause (§2.2).
+- ⬜ **A contact address.** `NEXT_PUBLIC_OPERATOR_CONTACT` is still empty, so neither page says
+  where a request about someone's data is sent.
+- ⬜ **A German company's site needs more than these two pages.** A provider identification
+  (Impressum: address, who represents the company, the register entry, a contact) is required
+  of a commercial site there, and a privacy notice has to give the controller's contact
+  details. Neither is on the site. The facts are the company's to give; none is invented here.
 - ⬜ **A lawyer's reading of the terms** before paying customers (§2.2).
 - ⬜ **Deleting an account** is not built, and the privacy notice says so (§2.2).
 - ⬜ **Rotate the gateway header value** that was committed (note 49 §2). Still the urgent one.
