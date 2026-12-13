@@ -68,7 +68,7 @@ Web client:
 
 ```bash
 cd web && npm install && npm run dev
-node --test $(find src -name '*.test.mjs')    # from web/: 723 tests, no browser and no server
+node --test $(find src -name '*.test.mjs')    # from web/: 728 tests, no browser and no server
 ```
 
 The web tests need nothing running. The ones under `lib/gdw` start the vendored weather engine
@@ -145,6 +145,23 @@ starts. Open it once to make the first operator, then invite people from `/dashb
 An email is a sign-in name: nothing sends mail, and a forgotten password is recovered with a
 link an operator makes. See
 [`notes/51-accounts-search-speed-and-the-public-face.md`](notes/51-accounts-search-speed-and-the-public-face.md).
+
+## Terms, privacy, and who runs a deployment
+
+`/terms` and `/privacy` are pages of the web app. They describe what the code does, and the
+privacy notice prints its list of outside services from `web/src/lib/legal.js`; a test fails
+when the source names a host that list does not have. Who operates a deployment is
+configuration, read when the web app is built:
+
+```bash
+NEXT_PUBLIC_OPERATOR_NAME=        # the person or company that runs this exchange
+NEXT_PUBLIC_OPERATOR_CONTACT=     # an address for questions and requests
+NEXT_PUBLIC_OPERATOR_PLACE=       # the country whose law governs the terms
+```
+
+Left empty, the pages name no company and print no governing-law clause. Every page is laid out
+for a phone as well as a desk. See
+[`notes/52-a-phone-terms-privacy-and-the-deployment.md`](notes/52-a-phone-terms-privacy-and-the-deployment.md).
 
 ## Where AI is, and is not
 

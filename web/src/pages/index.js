@@ -1,4 +1,5 @@
 import TransitionEffect from "@/components/TransitionEffect";
+import { SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
 import Head from "next/head";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -106,27 +107,14 @@ export default function Landing() {
       </Head>
       <TransitionEffect />
 
-      <header className="fixed inset-x-0 top-0 z-30 border-b border-border/60 bg-dark/80 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-          <Link href="/" className="flex items-center gap-2.5 text-light">
-            <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-[13px] font-semibold text-dark">
-              O
-            </span>
-            <span className="text-[14px] font-medium tracking-tight">Olduvai Exchange</span>
-          </Link>
-          <nav aria-label="Site" className="flex items-center gap-1 text-[13px]">
-            <a href="#what" className="hidden rounded-lg px-3 py-1.5 text-muted transition-colors hover:text-light sm:block">
-              What you can do
-            </a>
-            <a href="#how" className="hidden rounded-lg px-3 py-1.5 text-muted transition-colors hover:text-light sm:block">
-              How it works
-            </a>
-            <Link href="/signin" className="ml-2 rounded-lg bg-primary px-3.5 py-1.5 font-medium text-dark transition-opacity hover:opacity-90">
-              Sign in
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader>
+        <a href="#what" className="hidden rounded-lg px-3 py-1.5 text-muted transition-colors hover:text-light sm:block">
+          What you can do
+        </a>
+        <a href="#how" className="hidden rounded-lg px-3 py-1.5 text-muted transition-colors hover:text-light sm:block">
+          How it works
+        </a>
+      </SiteHeader>
 
       <div className="relative">
         {/* Hero */}
@@ -137,24 +125,24 @@ export default function Landing() {
             <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-dark to-transparent" />
           </div>
 
-          <div className="relative mx-auto w-full max-w-6xl px-6 pb-24 pt-32">
+          <div className="relative mx-auto w-full max-w-6xl px-4 pb-20 pt-28 sm:px-6 sm:pb-24 sm:pt-32">
             <div className="max-w-xl animate-fade-in">
               <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-muted">
                 <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Agricultural produce exchange
               </p>
-              <h1 className="text-4xl font-medium leading-[1.12] tracking-tight text-light sm:text-5xl">
+              <h1 className="text-[2rem] font-medium leading-[1.14] tracking-tight text-light sm:text-5xl sm:leading-[1.12]">
                 Know what every figure rests on before you move a tonne.
               </h1>
-              <p className="mt-6 text-[17px] leading-relaxed text-muted">
+              <p className="mt-5 text-base leading-relaxed text-muted sm:mt-6 sm:text-[17px]">
                 Olduvai Exchange is a working desk for growers, hauliers, millers and buyers. Costs, weather and routes
                 are shown as ranges with their sources, so you can see what was measured, what somebody stated, and
                 what nobody knows yet.
               </p>
-              <div className="mt-9 flex flex-wrap items-center gap-3">
-                <Link href="/signin" className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-dark transition-opacity hover:opacity-90">
+              <div className="mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center">
+                <Link href="/signin" className="rounded-lg bg-primary px-5 py-3 text-center text-sm font-medium text-dark transition-opacity hover:opacity-90 sm:py-2.5">
                   Sign in
                 </Link>
-                <Link href="/signup" className="rounded-lg border border-border px-5 py-2.5 text-sm text-light transition-colors hover:bg-surfaceHover">
+                <Link href="/signup" className="rounded-lg border border-border px-5 py-3 text-center text-sm text-light transition-colors hover:bg-surfaceHover sm:py-2.5">
                   How to get an account
                 </Link>
               </div>
@@ -165,14 +153,14 @@ export default function Landing() {
 
         {/* What you can do */}
         <section id="what" className="scroll-mt-20 border-t border-border/60 bg-dark">
-          <div className="mx-auto max-w-6xl px-6 py-24">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
             <h2 className="text-2xl font-medium tracking-tight text-light">What you can do today</h2>
             <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">
               Each of these is a page in the exchange, working now.
             </p>
-            <ul className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map((f) => (
-                <li key={f.title} className="rounded-2xl border border-border bg-surface/50 p-6 transition-colors hover:border-muted/40">
+                <li key={f.title} className="rounded-2xl border border-border bg-surface/50 p-5 transition-colors hover:border-muted/40">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-dark text-primary">
                     <Icon d={f.icon} />
                   </span>
@@ -182,7 +170,7 @@ export default function Landing() {
               ))}
             </ul>
 
-            <div className="mt-8 rounded-2xl border border-dashed border-border px-6 py-5">
+            <div className="mt-8 rounded-2xl border border-dashed border-border px-5 py-5">
               <h3 className="text-[13px] font-medium uppercase tracking-widest text-muted">Not open yet</h3>
               <p className="mt-2 max-w-3xl text-[14px] leading-relaxed text-muted">
                 Matching buyers and sellers by what each can do is the reason the exchange exists, and it is still
@@ -195,9 +183,9 @@ export default function Landing() {
 
         {/* How it works */}
         <section id="how" className="scroll-mt-20 border-t border-border/60">
-          <div className="mx-auto max-w-6xl px-6 py-24">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
             <h2 className="text-2xl font-medium tracking-tight text-light">How it works</h2>
-            <ol className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-3">
+            <ol className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-3">
               {STEPS.map(([title, text], i) => (
                 <li key={title}>
                   <span className="text-[12px] font-medium tabular-nums text-primary">0{i + 1}</span>
@@ -211,9 +199,9 @@ export default function Landing() {
 
         {/* Principles */}
         <section className="border-t border-border/60 bg-surface/30">
-          <div className="mx-auto max-w-6xl px-6 py-24">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
             <h2 className="text-2xl font-medium tracking-tight text-light">What you can count on</h2>
-            <div className="mt-12 grid grid-cols-1 gap-10 md:grid-cols-3">
+            <div className="mt-8 grid grid-cols-1 gap-10 md:grid-cols-3">
               {PRINCIPLES.map((p) => (
                 <div key={p.title} className="border-l border-primary/50 pl-5">
                   <h3 className="text-[15px] font-medium text-light">{p.title}</h3>
@@ -226,7 +214,7 @@ export default function Landing() {
 
         {/* Closing call */}
         <section className="border-t border-border/60">
-          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-6 py-20 md:flex-row md:items-center">
+          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-16 sm:px-6 sm:py-20 md:flex-row md:items-center">
             <div>
               <h2 className="text-xl font-medium tracking-tight text-light">Have an invitation?</h2>
               <p className="mt-2 text-[14px] text-muted">Open the link you were sent. If you already have an account, sign in.</p>
@@ -237,19 +225,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <footer className="border-t border-border/60">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-[12px] text-muted/70">
-            <p>© {new Date().getFullYear()} Olduvai Exchange</p>
-            <nav aria-label="Footer" className="flex items-center gap-5">
-              <Link href="/signin" className="transition-colors hover:text-light">
-                Sign in
-              </Link>
-              <Link href="/signup" className="transition-colors hover:text-light">
-                Accounts are by invitation
-              </Link>
-            </nav>
-          </div>
-        </footer>
+        <SiteFooter />
       </div>
     </>
   );

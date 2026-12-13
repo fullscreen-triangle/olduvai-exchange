@@ -1,0 +1,116 @@
+/**
+ * Who runs this exchange, for the terms and the privacy notice.
+ *
+ * # ⚠️ These three are facts about a deployment, so they are configuration
+ *
+ * The code cannot know who operates a copy of it, how to write to them, or which country's
+ * law they answer to. They are read from the environment at build time
+ * (`web/.env.production.local`, see `.env.example`):
+ *
+ *   - `NEXT_PUBLIC_OPERATOR_NAME`: the person or company that runs this exchange;
+ *   - `NEXT_PUBLIC_OPERATOR_CONTACT`: an email address for questions and requests;
+ *   - `NEXT_PUBLIC_OPERATOR_PLACE`: the country whose law governs the terms.
+ *
+ * ⚠️ Where one is not set, the pages say what is still true without it and invent nothing: the
+ * operator is whoever's invitation brought the reader here, a request goes to that operator,
+ * and no governing law is named. A made-up company name or address on a legal
+ * page would be worse than a plain one.
+ */
+const env = (name) => (name || "").trim();
+
+export const OPERATOR = {
+  name: env(process.env.NEXT_PUBLIC_OPERATOR_NAME),
+  contact: env(process.env.NEXT_PUBLIC_OPERATOR_CONTACT),
+  place: env(process.env.NEXT_PUBLIC_OPERATOR_PLACE),
+};
+
+/** The day the terms and the privacy notice last changed. Change it when either does. */
+export const LEGAL_UPDATED = "13 December 2026";
+
+/** Whether an address is one a `mailto:` link can carry. */
+export function isEmail(text) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text || "");
+}
+
+/**
+ * The outside services the exchange asks on a person's behalf, and what each one is sent.
+ *
+ * ⚠️ Kept beside the code, not in the page's prose, so that adding a provider and telling
+ * people about it are one change. `legal.test.mjs` checks that every outside host named in
+ * `src/lib` and `src/pages/api` has a row here.
+ *
+ * `by` is who makes the request: `server` (the provider sees the exchange's address, not
+ * yours) or `browser` (the provider sees your device's address).
+ */
+export const PROCESSORS = [
+  {
+    name: "Open-Meteo",
+    hosts: ["api.open-meteo.com", "ensemble-api.open-meteo.com", "geocoding-api.open-meteo.com"],
+    purpose: "Weather forecasts, ground elevation, and finding a place by its name",
+    sent: "The coordinates of your position or of the place you chose, and the place name you typed",
+    by: "server and browser",
+  },
+  {
+    name: "TomTom",
+    hosts: ["api.tomtom.com"],
+    purpose: "Traffic incidents, places along a road, and routes with their travel times",
+    sent: "Your position and the destination of a route",
+    by: "server",
+  },
+  {
+    name: "OpenStreetMap (Overpass)",
+    hosts: ["overpass-api.de"],
+    purpose: "Markets, depots and other places near you",
+    sent: "Your position, rounded to about five kilometres",
+    by: "server",
+  },
+  {
+    name: "Mapbox",
+    hosts: ["api.mapbox.com"],
+    purpose: "The maps and the terrain drawn under your position",
+    sent: "Requests for the map of the area shown. Your browser asks Mapbox directly",
+    by: "browser",
+  },
+  {
+    name: "ipwho.is",
+    hosts: ["ipwho.is"],
+    purpose: "An approximate position, only when your browser cannot give one",
+    sent: "Your device's internet address",
+    by: "server",
+  },
+  {
+    name: "OpenCelliD",
+    hosts: ["opencellid.org"],
+    purpose: "A position from a mobile mast, when mast identifiers are submitted",
+    sent: "The identifiers of the mast",
+    by: "server",
+  },
+  {
+    name: "Research indexes: OpenAlex, Europe PMC, Crossref, PubMed, arXiv and CORE",
+    hosts: [],
+    purpose: "Literature search",
+    sent: "The words of your search",
+    by: "server",
+  },
+  {
+    name: "Wikipedia, the World Bank, UN Comtrade, PubChem and Nasdaq Data Link",
+    hosts: ["en.wikipedia.org", "api.worldbank.org", "comtradeapi.un.org", "pubchem.ncbi.nlm.nih.gov", "data.nasdaq.com"],
+    purpose: "Background facts for the assistant: a subject, a country, a commodity, a price series",
+    sent: "The subject, country or commodity named in your question",
+    by: "server",
+  },
+  {
+    name: "Google (Gemini) and Hugging Face",
+    hosts: ["generativelanguage.googleapis.com", "api-inference.huggingface.co"],
+    purpose: "Parts of an assistant answer, where the operator has switched them on",
+    sent: "The text of your question. Your position is not sent to them",
+    by: "server",
+  },
+  {
+    name: "Paynow",
+    hosts: [],
+    purpose: "Taking a payment for a sale",
+    sent: "The amount, a reference, the invoice's name, the email you give for the payment and, for a mobile wallet, the phone number",
+    by: "server",
+  },
+];

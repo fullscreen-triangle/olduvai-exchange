@@ -1,4 +1,5 @@
 import TransitionEffect from "@/components/TransitionEffect";
+import { LegalLinks, SiteHeader } from "@/components/site/SiteChrome";
 import Head from "next/head";
 import Link from "next/link";
 
@@ -10,7 +11,8 @@ export default function NotFound() {
       </Head>
       <TransitionEffect />
 
-      <div className="flex min-h-screen w-full flex-col items-center justify-center px-6 text-center">
+      <SiteHeader />
+      <div className="flex min-h-screen w-full flex-col items-center justify-center px-4 text-center sm:px-6">
         <p className="text-xs uppercase tracking-[0.3em] text-muted">404</p>
         <h1 className="mt-4 text-2xl font-normal tracking-tight text-light">
           There is nothing at this address.
@@ -21,6 +23,7 @@ export default function NotFound() {
         >
           Back to the exchange
         </Link>
+        <LegalLinks className="mt-10" />
       </div>
     </>
   );

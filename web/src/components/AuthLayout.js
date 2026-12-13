@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LegalLinks, SiteHeader } from "@/components/site/SiteChrome";
 
 /**
  * The frame both auth pages share, so they cannot drift apart visually.
@@ -8,15 +8,9 @@ import Link from "next/link";
  */
 export default function AuthLayout({ title, subtitle, children, footer }) {
   return (
-    <div className="flex min-h-screen w-full flex-col items-center justify-center px-6 py-24">
+    <div className="flex min-h-screen w-full flex-col items-center justify-center px-4 pb-16 pt-24 sm:px-6 sm:py-24">
+      <SiteHeader signIn={false} />
       <div className="w-full max-w-sm animate-fade-in">
-        <Link
-          href="/"
-          className="mb-10 block text-center text-xs uppercase tracking-[0.2em] text-muted transition-colors hover:text-light"
-        >
-          Olduvai Exchange
-        </Link>
-
         <h1 className="text-center text-2xl font-normal tracking-tight text-light">
           {title}
         </h1>
@@ -29,6 +23,7 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
         {footer && (
           <p className="mt-8 text-center text-sm text-muted">{footer}</p>
         )}
+        <LegalLinks className="mt-8" newTab />
       </div>
     </div>
   );

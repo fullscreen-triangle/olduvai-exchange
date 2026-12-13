@@ -1,4 +1,3 @@
-import Navbar from "@/components/Navbar";
 import "@/styles/globals.css";
 import { AnimatePresence } from "framer-motion";
 import { Montserrat } from "next/font/google";
@@ -17,11 +16,6 @@ const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-mont" });
 export default function App({ Component, pageProps }) {
   const router = useRouter();
 
-  // The dashboard carries its own navigation — the two edge rails. Mounting the overlay
-  // navbar there too would put a third trigger on the same screen, and its top-left button
-  // would sit directly over the left rail's tab.
-  const isDashboard = router.pathname.startsWith("/dashboard");
-
   return (
     <>
       <Head>
@@ -32,8 +26,9 @@ export default function App({ Component, pageProps }) {
       <main
         className={`${montserrat.variable} min-h-screen w-full bg-dark font-mont text-light`}
       >
-        {/* The landing page has its own header; the hamburger would be a second navigation. */}
-        {!isDashboard && router.pathname !== "/" && <Navbar />}
+        {/* No navigation is mounted here. The dashboard has its bar and two rails
+            (`DashboardLayout`), and every public page has the site header and footer
+            (`components/site/SiteChrome.js`). */}
         <AnimatePresence initial={false} mode="wait">
           <Component key={router.asPath} {...pageProps} />
         </AnimatePresence>

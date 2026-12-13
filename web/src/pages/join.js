@@ -169,6 +169,21 @@ export default function Join() {
               hint={mismatch ? "The two do not match yet." : undefined}
             />
             {error && <Notice tone="bad">{error}</Notice>}
+            {!reset && (
+              // ⚠️ Both open in a new tab. The invitation is held in this page's memory and
+              // was taken out of the address bar, so leaving the page would lose it.
+              <p className="mb-1 mt-1 text-[12px] leading-relaxed text-muted">
+                By creating an account you agree to the{" "}
+                <a href="/terms" target="_blank" rel="noopener" className="text-light underline underline-offset-4 transition-opacity hover:opacity-70">
+                  terms of use
+                </a>{" "}
+                and have read the{" "}
+                <a href="/privacy" target="_blank" rel="noopener" className="text-light underline underline-offset-4 transition-opacity hover:opacity-70">
+                  privacy notice
+                </a>
+                .
+              </p>
+            )}
             <SubmitButton disabled={busy || mismatch || password.length < PASSWORD_MIN}>
               {busy
                 ? reset
