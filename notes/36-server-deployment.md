@@ -4,6 +4,11 @@
 > created as `36-server-deployment.md` because that is the filename that was asked for; one of
 > the two should be renumbered to 37 before either is referenced by number elsewhere.
 
+> ⭐ **How a deploy goes today is in note 52 §3**, not here: `scripts/deploy.sh stage`, then
+> `scripts/deploy.sh live`. Two things below no longer hold. §1.1's unverified bearer token was
+> replaced by accounts (note 51 §1), and §6.5's invite phrase is gone with it. The network
+> shape of §4 and the machine of §3 are as described.
+
 ## What this note is
 
 Everything the server administrator needs to stand this framework up on a VM, plus the one

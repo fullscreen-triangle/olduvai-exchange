@@ -243,7 +243,8 @@ In a headless browser, against a local server and web app with an empty state di
   site could not be fetched with the tool at hand. The live exchange was fetched and returned
   its title and nothing else, which is the old landing page.
 - **The full-text depth** was timed with one full text a stage (22 s), not the three it uses.
-- **A phone-sized screen.** Every check ran at 1440 px wide.
+- **A phone-sized screen.** Every check ran at 1440 px wide. ✅ Since done at 320, 390 and
+  768 px: note 52 §1.
 
 ## 5. Deploying it
 
@@ -261,12 +262,12 @@ was a session token, and there is no account to move its record to.
 
 ## 6. Open
 
-- ⬜ **Deploy** (§5). It needs the server's shell and is the user's to start.
+- ✅ **Deploy.** Done on 2026-12-13; note 52 §3 records how, and how the next one goes.
 - ⬜ **Rotate the gateway header value** that was committed (note 49 §2). Still the urgent one.
 - ⬜ **Email.** With no mail there is no self-service password recovery and no proof an email
   reaches its owner. Both need an outgoing mail service, which is a choice of provider.
 - ⬜ **The assistant's 86–92 s** (§2.3).
 - ⬜ **An operator cannot change a role** or remove an account, only disable it.
-- ⬜ **Terms and a privacy notice.** The landing page links to neither, because neither is
-  written, and a site that holds accounts and takes payments needs both.
+- ✅ **Terms and a privacy notice.** Written; note 52 §2. ⬜ They name no operator yet and have
+  not been read by a lawyer.
 - ⬜ **The licence question** of note 47 §6 stands.
