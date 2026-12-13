@@ -9,6 +9,13 @@
 #
 # ⚠️ The staging copy has its own accounts (state/ in the staging directory). It never reads or
 # writes the live state directory, and `stage` never touches the live services.
+#
+# ⚠️ The staging copy runs as two transient systemd units, so stopping one stops every process
+# it started. The first live deploy went out broken because it did not: a staging web server
+# had been stopped by killing the process that held its port, its worker processes lived on,
+# and one of them rewrote the finished build's page list. Every page of the live site answered
+# 404 for eight minutes (notes/52 §3.4). `live` now also checks the build against the stamp
+# taken when it was built, and puts the previous copy back if the new one does not answer.
 set -eu
 
 MODE=$1
@@ -20,18 +27,40 @@ ENGINE_PORT=8081
 WEB_PORT=3010
 export PATH="$HOME/.cargo/bin:$PATH"
 
+ENGINE_UNIT=olduvai-staging-engine
+WEB_UNIT=olduvai-staging-web
+
 listening() { ss -ltnp 2>/dev/null | grep "127.0.0.1:$1 " | sed -E 's/.*pid=([0-9]+).*/\1/' | head -1; }
-stop_port() {
-  PID=$(listening "$1")
-  if [ -n "$PID" ]; then
-    kill "$PID"
-    sleep 1
-  fi
-}
 
 stop_staging() {
-  stop_port "$WEB_PORT"
-  stop_port "$ENGINE_PORT"
+  systemctl stop "$WEB_UNIT" "$ENGINE_UNIT" 2>/dev/null || true
+  systemctl reset-failed "$WEB_UNIT" "$ENGINE_UNIT" 2>/dev/null || true
+  for PORT in "$WEB_PORT" "$ENGINE_PORT"; do
+    PID=$(listening "$PORT")
+    if [ -n "$PID" ]; then
+      echo "port $PORT is still held by process $PID, which this script did not start. Stop it and run again." >&2
+      exit 1
+    fi
+  done
+}
+
+# What a finished web build is, as one line. Taken when it is built and compared before it
+# goes live, so a build that changed on disk in between is refused.
+build_stamp() {
+  (cd "$1" && cat BUILD_ID server/pages-manifest.json build-manifest.json routes-manifest.json | sha256sum | cut -d' ' -f1)
+}
+
+code() { curl -s -o /dev/null -m 10 -w '%{http_code}' "$1" || true; }
+
+# Wait for an address to answer 200, for up to about 30 seconds.
+answers() {
+  N=0
+  while [ "$N" -lt 15 ]; do
+    [ "$(code "$1")" = 200 ] && return 0
+    N=$((N + 1))
+    sleep 2
+  done
+  return 1
 }
 
 if [ "$MODE" = stop ]; then
@@ -77,22 +106,27 @@ if [ "$MODE" = stage ]; then
   rm -rf .next
   npx next build > /tmp/olduvai-stage-build.log 2>&1 || { tail -25 /tmp/olduvai-stage-build.log; exit 1; }
   grep -E "Compiled" /tmp/olduvai-stage-build.log | head -1
+  build_stamp "$STAGE/web/.next" > "$STAGE/.web-build-stamp"
 
-  cd "$STAGE"
-  OLDUVAI_SERVER_BIND=127.0.0.1:$ENGINE_PORT \
-    OLDUVAI_STATE_DIR=$STAGE/state \
-    OLDUVAI_PUBLIC_ORIGIN=http://127.0.0.1:$WEB_PORT \
-    OLDUVAI_REPO_DIR=$STAGE \
-    OLDUVAI_SEARCH_DIR=$STAGE/state/search-corpus \
-    OLDUVAI_LITERATURE_DIR=$STAGE/state/literature \
-    OLDUVAI_FINANCE_CMD=/opt/dcat-ap-plus-finance/bin/dcat-ap-plus-finance \
-    OLDUVAI_FINANCE_DIR=$STAGE/crates/olduvai-server/data/finance \
-    setsid nohup ./target/release/olduvai-server > /tmp/olduvai-stage-engine.log 2>&1 < /dev/null &
-  cd "$STAGE/web"
-  OLDUVAI_SERVER_URL=http://127.0.0.1:$ENGINE_PORT NODE_ENV=production \
-    setsid nohup npx next start -p "$WEB_PORT" -H 127.0.0.1 > /tmp/olduvai-stage-web.log 2>&1 < /dev/null &
-  sleep 6
-  echo "staged $REV: engine $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$ENGINE_PORT/health"), web $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$WEB_PORT/")"
+  systemd-run --quiet --collect --unit="$ENGINE_UNIT" --working-directory="$STAGE" \
+    --setenv=OLDUVAI_SERVER_BIND="127.0.0.1:$ENGINE_PORT" \
+    --setenv=OLDUVAI_STATE_DIR="$STAGE/state" \
+    --setenv=OLDUVAI_PUBLIC_ORIGIN="http://127.0.0.1:$WEB_PORT" \
+    --setenv=OLDUVAI_REPO_DIR="$STAGE" \
+    --setenv=OLDUVAI_SEARCH_DIR="$STAGE/state/search-corpus" \
+    --setenv=OLDUVAI_LITERATURE_DIR="$STAGE/state/literature" \
+    --setenv=OLDUVAI_FOLLY_CMD=/usr/local/bin/folly \
+    --setenv=OLDUVAI_FINANCE_CMD=/opt/dcat-ap-plus-finance/bin/dcat-ap-plus-finance \
+    --setenv=OLDUVAI_FINANCE_DIR="$STAGE/crates/olduvai-server/data/finance" \
+    "$STAGE/target/release/olduvai-server"
+  systemd-run --quiet --collect --unit="$WEB_UNIT" --working-directory="$STAGE/web" \
+    --setenv=OLDUVAI_SERVER_URL="http://127.0.0.1:$ENGINE_PORT" \
+    --setenv=NODE_ENV=production \
+    /usr/bin/npx next start -p "$WEB_PORT" -H 127.0.0.1
+
+  answers "http://127.0.0.1:$ENGINE_PORT/health" || { echo "the staged engine does not answer: journalctl -u $ENGINE_UNIT" >&2; exit 1; }
+  answers "http://127.0.0.1:$WEB_PORT/terms" || { echo "the staged web app does not answer: journalctl -u $WEB_UNIT" >&2; exit 1; }
+  echo "staged $REV: engine $(code "http://127.0.0.1:$ENGINE_PORT/health"), web $(code "http://127.0.0.1:$WEB_PORT/terms")"
   exit 0
 fi
 
@@ -100,29 +134,52 @@ if [ "$MODE" = live ]; then
   STAGED=$(cat "$STAGE/.deployed-rev" 2>/dev/null || true)
   [ "$STAGED" = "$REV" ] || { echo "staged is '$STAGED', HEAD is '$REV': run 'deploy.sh stage' first" >&2; exit 1; }
   [ -x "$STAGE/target/release/olduvai-server" ] && [ -f "$STAGE/web/.next/BUILD_ID" ] || { echo "the staged build is incomplete" >&2; exit 1; }
+  [ "$(build_stamp "$STAGE/web/.next")" = "$(cat "$STAGE/.web-build-stamp" 2>/dev/null)" ] || {
+    echo "the staged web build is not the one that was built: something wrote to it since. Run 'deploy.sh stage' again." >&2
+    exit 1
+  }
+  answers "http://127.0.0.1:$WEB_PORT/terms" || { echo "the staged copy is not answering, so it was not tested: run 'deploy.sh stage' again" >&2; exit 1; }
+
+  # Copy one tree over another, leaving the engine's build directory, the staging copy's
+  # accounts and the web build cache where they are. ⚠️ The patterns start at the root of
+  # the tree: an unanchored `target/` would also skip a directory of that name in a package.
+  copy_tree() {
+    rsync -a --delete --exclude '/target/' --exclude '/state/' --exclude '/web/.next/cache/' --exclude '/web/.lock-stamp' --exclude '/.web-build-stamp' "$1/" "$2/"
+    mkdir -p "$2/target/release"
+    [ -f "$1/target/release/olduvai-server" ] && install -m 755 "$1/target/release/olduvai-server" "$2/target/release/olduvai-server"
+    return 0
+  }
+  healthy() {
+    answers http://127.0.0.1:8080/health && answers http://127.0.0.1:3000/terms && answers http://127.0.0.1:3000/api/health
+  }
 
   systemctl stop olduvai-web olduvai-server
-
-  # The copy to go back to: the live directory as it was, without the build cache.
-  rsync -a --delete --exclude 'target/' --exclude 'web/.next/cache/' "$LIVE/" "$PREV/"
-  mkdir -p "$PREV/target/release"
-  cp -p "$LIVE/target/release/olduvai-server" "$PREV/target/release/olduvai-server" 2>/dev/null || true
-
-  rsync -a --delete --exclude 'target/' --exclude 'state/' --exclude 'web/.next/cache/' --exclude 'web/.lock-stamp' "$STAGE/" "$LIVE/"
-  mkdir -p "$LIVE/target/release"
-  install -m 755 "$STAGE/target/release/olduvai-server" "$LIVE/target/release/olduvai-server"
-
+  copy_tree "$LIVE" "$PREV" # the copy to go back to
+  copy_tree "$STAGE" "$LIVE"
   systemctl start olduvai-server
-  sleep 3
+  sleep 2
   systemctl start olduvai-web
-  sleep 6
-  echo "live $REV: engine $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health), web $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)"
-  systemctl is-active olduvai-server olduvai-web | tr '\n' ' '
-  echo
+
+  if ! healthy; then
+    echo "live $REV does not answer: engine $(code http://127.0.0.1:8080/health), web $(code http://127.0.0.1:3000/terms). Putting the previous copy back." >&2
+    journalctl -u olduvai-web --since '-1min' --no-pager | grep -iE 'error|cannot' | grep -v 'join#' | tail -3 >&2 || true
+    systemctl stop olduvai-web olduvai-server
+    copy_tree "$PREV" "$LIVE"
+    systemctl start olduvai-server
+    sleep 2
+    systemctl start olduvai-web
+    if healthy; then
+      echo "the previous copy ($(cat "$LIVE/.deployed-rev" 2>/dev/null || echo 'unnamed')) is live again" >&2
+    else
+      echo "the previous copy does not answer either. The site is down: look at 'journalctl -u olduvai-web -u olduvai-server'." >&2
+    fi
+    exit 1
+  fi
+
+  echo "live $REV: engine $(code http://127.0.0.1:8080/health), web $(code http://127.0.0.1:3000/terms), through the proxy $(code https://exchange.groupbench.com/terms)"
   # ⚠️ Counted, never printed: the line holds a link that makes an operator.
-  if [ "$(journalctl -u olduvai-server --since '-1min' --no-pager 2>/dev/null | grep -c 'join#')" -gt 0 ]; then
-    echo "No operator account exists. The engine printed a first-run link; read it with:"
-    echo "  ssh olduvai \"journalctl -u olduvai-server --since '-5min' --no-pager | grep 'join#' | tail -1\""
+  if [ "$(journalctl -u olduvai-server --since '-2min' --no-pager 2>/dev/null | grep -c 'join#')" -gt 0 ]; then
+    echo "No operator account exists yet. The engine printed a first-run link; see notes/52 §3.5 for how to open it."
   fi
   exit 0
 fi
