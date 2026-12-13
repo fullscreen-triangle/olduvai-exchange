@@ -59,7 +59,7 @@ export default function TopBar() {
           <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-[13px] font-semibold text-dark">
             O
           </span>
-          <span className="hidden text-[13px] font-medium tracking-tight md:inline">Olduvai Exchange</span>
+          <span className="hidden text-[13px] font-medium tracking-tight lg:inline">Olduvai Exchange</span>
         </Link>
         <nav aria-label="Rails" className="flex items-center gap-1">
           <RailButton label="Context" hotkey="[" side="left" />

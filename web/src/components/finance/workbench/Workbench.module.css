@@ -258,15 +258,22 @@
 /* ── On a phone ──────────────────────────────────────────────────────────────────────────────
    The desk layout is columns side by side, each scrolling on its own: an activity bar, a side
    bar and up to three editors, with a panel under them. In 390 px that leaves each column a
-   sliver. So below 760 px the same parts are stacked into one page that scrolls as a whole:
+   sliver, and on a tablet held upright (768 px) the three editors are still too narrow to read:
+   a sentence wrapped at one word a line. So below 1024 px the same parts are stacked into one
+   page that scrolls as a whole:
    the views across the top, then the side bar, then each editor at its own height, then the
    panel. Nothing is hidden and nothing is a second implementation; only the arrangement and
    the sizes of what a finger has to hit change.
 
    ⚠️ A wide table still scrolls sideways inside its own editor (`.paneBody`). A row of eight
    fields cannot be made to fit, and folding it would break the column headings it sits under. */
-@media (max-width: 760px) {
-  .wb { inset: 56px 0 0; font-size: 14px; }
+@media (max-width: 639px) {
+  /* Edge to edge on a phone; a tablet keeps the margin the dashboard's edge tabs sit in. */
+  .wb { inset: 56px 0 0; }
+}
+
+@media (max-width: 1023px) {
+  .wb { font-size: 14px; }
 
   .titlebar { height: 40px; gap: 8px; padding: 0 8px; }
   .titlebar > span:nth-child(2) { display: none; }
