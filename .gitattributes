@@ -6,3 +6,6 @@ web/public/gdc/** -text
 web/public/gdw/** -text
 web/public/spectacular/** -text
 *.wasm binary
+
+# The deploy scripts are run by sh, here and on the server, and a CR in one is a syntax error.
+scripts/*.sh text eol=lf
