@@ -74,6 +74,35 @@ export function Strong({ children }) {
   return <strong className="font-medium text-light/90">{children}</strong>;
 }
 
+/** The operator's name, linked to its own site when one is configured. */
+export function OperatorName() {
+  if (!OPERATOR.name) return null;
+  return OPERATOR.url ? (
+    <a href={OPERATOR.url} target="_blank" rel="noopener" className="text-light underline underline-offset-4 transition-opacity hover:opacity-70">
+      {OPERATOR.name}
+    </a>
+  ) : (
+    <span className="text-light/90">{OPERATOR.name}</span>
+  );
+}
+
+/**
+ * Where the operator's postal address, its representative and its register entry are.
+ * Nothing when no legal notice is configured: the page does not point at one that is not there.
+ */
+export function OperatorNotice() {
+  if (!OPERATOR.notice) return null;
+  return (
+    <p>
+      Its postal address, who represents it and its register entry are in{" "}
+      <a href={OPERATOR.notice} target="_blank" rel="noopener" className="text-light underline underline-offset-4 transition-opacity hover:opacity-70">
+        its legal notice (Impressum)
+      </a>
+      .
+    </p>
+  );
+}
+
 /**
  * How to reach the operator, as a sentence.
  *

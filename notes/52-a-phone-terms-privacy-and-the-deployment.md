@@ -237,6 +237,41 @@ the development machine, in PowerShell:
 Start-Process (ssh olduvai "journalctl -u olduvai-server --no-pager | grep -o 'https://[^ ]*join#[A-Za-z0-9_-]*' | tail -1")
 ```
 
+### 3.6 ⚠️ Payments are built and switched off: the gateway's credentials are missing
+
+Asked on 17 December 2026 why payments were not activated. Measured on the live site, signed
+in as the testers' account:
+
+| Asked | Answer |
+|---|---|
+| The finance tool's setup | 200 |
+| A sample sale settled (10 t of maize at 250) | 200: total 2500.00 USD, collectable, with a receipt |
+| Whether a payment can be taken | `ledger: true`, `gateway: false`, missing `PAYNOW_INTEGRATION_ID` and `PAYNOW_INTEGRATION_KEY` |
+| The gateway's callback address, with no session and a made-up status | 503 `no_payment_gateway`: reached, not refused as signed out |
+| The payment ledger | 0 entries, chain intact |
+
+So everything is in place except the two values that say whose Paynow account receives the
+money. `/etc/olduvai/paynow.env` was made on 11 December with comments in it and no value;
+the engine's unit already carries the result address, the return address and the currency.
+Nothing in the accounts work or the deployment turned payments off: they have never been on.
+
+⚠️ **The two values cannot be made here.** They come from a Paynow merchant account: Paynow
+issues an integration ID and key to a registered merchant, per integration, and decides
+whether that integration is in test or live mode. `sh scripts/paynow.sh set` asks for them at
+the keyboard and puts them on the server without passing them through a file, an argument
+or this repository; it was tried against a trial file with made-up values. ⬜ Not tried: a
+payment, in either mode. Nobody has collected money through this deployment.
+
+⚠️ What a first real sale still meets (note 47 §6), none of it code that is missing:
+
+- **Paynow pays the merchant, and has no payout interface.** The seller's share and the levy
+  leave the merchant's account by a transfer made outside the exchange; the ledger records
+  that it happened.
+- **The levy tables are illustrative**, so no levy computed here is owed to anyone.
+- **Holding a buyer's money before paying a seller** may need a licence where the exchange
+  trades. That is a question for a lawyer.
+- **The gateway collects one currency**, USD as configured.
+
 ## 4. What was checked
 
 On the commit that is live, against a production build on the server's staging ports:
@@ -282,12 +317,16 @@ On the live site, from outside the server:
 - ✅ **The operator is named**: the name and the country are set in
   `/srv/olduvai/web/.env.production.local` since 14 December 2026, so the terms and the
   privacy notice name the company and the terms carry the governing-law clause (§2.2).
-- ⬜ **A contact address.** `NEXT_PUBLIC_OPERATOR_CONTACT` is still empty, so neither page says
-  where a request about someone's data is sent.
-- ⬜ **A German company's site needs more than these two pages.** A provider identification
-  (Impressum: address, who represents the company, the register entry, a contact) is required
-  of a commercial site there, and a privacy notice has to give the controller's contact
-  details. Neither is on the site. The facts are the company's to give; none is invented here.
+- ⬜ **Payments: the Paynow integration ID and key** are not on the server, so an invoice is
+  settled and cannot be collected (§3.6). `sh scripts/paynow.sh set` puts them there.
+- ✅ **A contact address and a legal notice**, since 17 December 2026. The owner named the
+  company's site as the source. Its legal page gives the company's contact address, which is
+  now `NEXT_PUBLIC_OPERATOR_CONTACT`; the company's name links to the site
+  (`NEXT_PUBLIC_OPERATOR_URL`); and every public page and form links to that legal page as
+  "Legal notice (Impressum)" (`NEXT_PUBLIC_OPERATOR_NOTICE`). ⚠️ Linked, not copied: the
+  postal address, the representative and the register entry stay on the page the company
+  keeps. ⬜ Whether a link to a notice on the company's other site is enough for this one is
+  for the lawyer who reads the terms.
 - ⬜ **A lawyer's reading of the terms** before paying customers (§2.2).
 - ⬜ **Deleting an account** is not built, and the privacy notice says so (§2.2).
 - ⬜ **Rotate the gateway header value** that was committed (note 49 §2). Still the urgent one.

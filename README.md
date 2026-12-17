@@ -68,7 +68,7 @@ Web client:
 
 ```bash
 cd web && npm install && npm run dev
-node --test $(find src -name '*.test.mjs')    # from web/: 728 tests, no browser and no server
+node --test $(find src -name '*.test.mjs')    # from web/: 729 tests, no browser and no server
 ```
 
 The web tests need nothing running. The ones under `lib/gdw` start the vendored weather engine
@@ -110,6 +110,10 @@ The same tool settles a sale and collects it through Paynow: it computes the inv
 the seller's levy, checks the gateway's signed callback and keeps a chained payment ledger. All
 of it is on one page, `/dashboard/finance`, beside a foreman record that survives a restart; see
 [`notes/47-finance-workbench-and-payments.md`](notes/47-finance-workbench-and-payments.md).
+
+Collecting needs the merchant's two Paynow credentials on the server; without them an invoice
+is settled and not collected. `sh scripts/paynow.sh status` says which gateway settings the
+running engine has, and `sh scripts/paynow.sh set` asks for the two and puts them there.
 
 Five rails run in the browser and do not jump the gate either, because none of them places a
 participant in the trie. Tracks reads a recording with the vendored track engine. Transport
@@ -157,6 +161,8 @@ configuration, read when the web app is built:
 NEXT_PUBLIC_OPERATOR_NAME=        # the person or company that runs this exchange
 NEXT_PUBLIC_OPERATOR_CONTACT=     # an address for questions and requests
 NEXT_PUBLIC_OPERATOR_PLACE=       # the country whose law governs the terms
+NEXT_PUBLIC_OPERATOR_URL=         # the operator's own site; its name links there
+NEXT_PUBLIC_OPERATOR_NOTICE=      # the address of its legal notice (Impressum), linked from every public page
 ```
 
 Left empty, the pages name no company and print no governing-law clause. Every page is laid out

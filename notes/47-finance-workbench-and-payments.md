@@ -89,7 +89,10 @@ time. A tree built in one place and moved to another would otherwise read its ta
 a path that no longer exists.
 
 Until both credentials are set, the Sale view shows the `no-payment-gateway` gate and
-takes no money. Paynow decides between test and live mode per integration. In test mode
+takes no money. ⚠️ **They are not set on the deployment** (measured 17 December 2026, note 52
+§3.6): the file holds comments only. `sh scripts/paynow.sh status` says which settings the
+running engine has, and `sh scripts/paynow.sh set` asks for the two values, puts them in that
+file and restarts the engine. Paynow decides between test and live mode per integration. In test mode
 only the merchant's own account can pay, and the test wallet numbers in Paynow's
 developer documentation give fixed outcomes.
 

@@ -1,4 +1,4 @@
-import LegalPage, { Contact, Items, Strong } from "@/components/site/LegalPage";
+import LegalPage, { Contact, Items, OperatorName, OperatorNotice, Strong } from "@/components/site/LegalPage";
 import { OPERATOR, PROCESSORS } from "@/lib/legal";
 
 /**
@@ -29,11 +29,16 @@ const SECTIONS = [
     body: (
       <>
         <p>
-          {OPERATOR.name
-            ? `This exchange is run by ${OPERATOR.name}, called “the operator” below.`
-            : "This exchange is run by its operator: the person or organisation whose invitation brought you here."}{" "}
+          {OPERATOR.name ? (
+            <>
+              This exchange is run by <OperatorName />, called “the operator” below.
+            </>
+          ) : (
+            "This exchange is run by its operator: the person or organisation whose invitation brought you here."
+          )}{" "}
           The operator decides who is invited, and answers for what is kept about you here.
         </p>
+        <OperatorNotice />
         <p>
           Questions and requests about your information go to <Contact />.
         </p>

@@ -1,4 +1,4 @@
-import LegalPage, { Contact, Items, Strong } from "@/components/site/LegalPage";
+import LegalPage, { Contact, Items, OperatorName, OperatorNotice, Strong } from "@/components/site/LegalPage";
 import { OPERATOR } from "@/lib/legal";
 
 /**
@@ -31,11 +31,16 @@ const SECTIONS = [
           journeys, checks a claim against independent reports, and searches its own notes and published research.
         </p>
         <p>
-          {OPERATOR.name
-            ? `It is run by ${OPERATOR.name} (“the operator”).`
-            : "It is run by its operator: the person or organisation whose invitation brought you here."}{" "}
+          {OPERATOR.name ? (
+            <>
+              It is run by <OperatorName /> (“the operator”).
+            </>
+          ) : (
+            "It is run by its operator: the person or organisation whose invitation brought you here."
+          )}{" "}
           These terms are the agreement between you and the operator for your use of it.
         </p>
+        <OperatorNotice />
         <p>
           <Strong>What it is not, yet.</Strong> The exchange does not match buyers with sellers, rank anyone, or set
           a price. It is not a party to any sale you make, and it does not act as your broker or agent.

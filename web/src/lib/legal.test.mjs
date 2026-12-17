@@ -17,7 +17,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
-import { LEGAL_UPDATED, OPERATOR, PROCESSORS, isEmail } from "./legal.js";
+import { LEGAL_UPDATED, OPERATOR, PROCESSORS, isEmail, webAddress } from "./legal.js";
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
 
@@ -64,10 +64,17 @@ test("every row says what is sent and who sends it", () => {
   }
 });
 
-test("an operator that is not configured is three empty strings, and nothing is invented", () => {
+test("an operator that is not configured is empty strings, and nothing is invented", () => {
   // In a test run nothing is configured. The pages test each for emptiness, so `undefined`
   // or a placeholder name here would print on a legal page.
-  for (const key of ["name", "contact", "place"]) assert.equal(OPERATOR[key], "");
+  for (const key of ["name", "contact", "place", "url", "notice"]) assert.equal(OPERATOR[key], "");
+});
+
+test("an operator's address is linked only when it is an https address", () => {
+  assert.equal(webAddress("https://example.com/legal"), "https://example.com/legal");
+  for (const bad of ["", "example.com", "http://example.com", "javascript:alert(1)", "mailto:a@example.com"]) {
+    assert.equal(webAddress(bad), "", bad);
+  }
 });
 
 test("a contact is linked only when it is an email address", () => {

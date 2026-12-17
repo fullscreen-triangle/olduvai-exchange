@@ -1,7 +1,7 @@
 /**
  * Who runs this exchange, for the terms and the privacy notice.
  *
- * # ⚠️ These three are facts about a deployment, so they are configuration
+ * # ⚠️ These are facts about a deployment, so they are configuration
  *
  * The code cannot know who operates a copy of it, how to write to them, or which country's
  * law they answer to. They are read from the environment at build time
@@ -9,7 +9,14 @@
  *
  *   - `NEXT_PUBLIC_OPERATOR_NAME`: the person or company that runs this exchange;
  *   - `NEXT_PUBLIC_OPERATOR_CONTACT`: an email address for questions and requests;
- *   - `NEXT_PUBLIC_OPERATOR_PLACE`: the country whose law governs the terms.
+ *   - `NEXT_PUBLIC_OPERATOR_PLACE`: the country whose law governs the terms;
+ *   - `NEXT_PUBLIC_OPERATOR_URL`: the operator's own site, which its name links to;
+ *   - `NEXT_PUBLIC_OPERATOR_NOTICE`: the address of the operator's legal notice (in Germany
+ *     the Impressum: its postal address, who represents it, its register entry).
+ *
+ * ⚠️ The legal notice is linked, not copied. An address or a director's name copied here
+ * would go on saying it after the company changed it; the company's own page is the one it
+ * keeps true.
  *
  * ⚠️ Where one is not set, the pages say what is still true without it and invent nothing: the
  * operator is whoever's invitation brought the reader here, a request goes to that operator,
@@ -18,14 +25,28 @@
  */
 const env = (name) => (name || "").trim();
 
+/**
+ * An address a link may carry, or nothing. ⚠️ Only `https:`: a setting is typed by a person,
+ * and a `javascript:` address in one would run on a legal page.
+ */
+export function webAddress(text) {
+  try {
+    return new URL(text).protocol === "https:" ? text : "";
+  } catch {
+    return "";
+  }
+}
+
 export const OPERATOR = {
   name: env(process.env.NEXT_PUBLIC_OPERATOR_NAME),
   contact: env(process.env.NEXT_PUBLIC_OPERATOR_CONTACT),
   place: env(process.env.NEXT_PUBLIC_OPERATOR_PLACE),
+  url: webAddress(env(process.env.NEXT_PUBLIC_OPERATOR_URL)),
+  notice: webAddress(env(process.env.NEXT_PUBLIC_OPERATOR_NOTICE)),
 };
 
 /** The day the terms and the privacy notice last changed. Change it when either does. */
-export const LEGAL_UPDATED = "13 December 2026";
+export const LEGAL_UPDATED = "17 December 2026";
 
 /** Whether an address is one a `mailto:` link can carry. */
 export function isEmail(text) {

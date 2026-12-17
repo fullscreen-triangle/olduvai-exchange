@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { OPERATOR } from "@/lib/legal";
+
 /**
  * The header and the footer of the pages a visitor sees before signing in.
  *
@@ -42,6 +44,21 @@ export function SiteHeader({ children, signIn = true }) {
   );
 }
 
+/**
+ * The link to the operator's legal notice, where one is configured.
+ *
+ * ⚠️ On every public page and under every form, in the same place as the terms: a notice a
+ * visitor has to look for does not do what it is for.
+ */
+function Notice({ className }) {
+  if (!OPERATOR.notice) return null;
+  return (
+    <a href={OPERATOR.notice} target="_blank" rel="noopener" className={className}>
+      Legal notice (Impressum)
+    </a>
+  );
+}
+
 const FOOTER_LINKS = [
   ["/terms", "Terms"],
   ["/privacy", "Privacy"],
@@ -53,13 +70,28 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-border/60">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-[12px] text-muted/70 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>© {new Date().getFullYear()} Olduvai Exchange</p>
+        <p>
+          © {new Date().getFullYear()} Olduvai Exchange
+          {OPERATOR.name && (
+            <>
+              , run by{" "}
+              {OPERATOR.url ? (
+                <a href={OPERATOR.url} target="_blank" rel="noopener" className="transition-colors hover:text-light">
+                  {OPERATOR.name}
+                </a>
+              ) : (
+                OPERATOR.name
+              )}
+            </>
+          )}
+        </p>
         <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {FOOTER_LINKS.map(([href, label]) => (
             <Link key={href} href={href} className="py-1 transition-colors hover:text-light">
               {label}
             </Link>
           ))}
+          <Notice className="py-1 transition-colors hover:text-light" />
         </nav>
       </div>
     </footer>
@@ -91,6 +123,14 @@ export function LegalLinks({ className = "", newTab = false }) {
         ·
       </span>
       <A href="/privacy">Privacy</A>
+      {OPERATOR.notice && (
+        <>
+          <span aria-hidden="true" className="mx-2">
+            ·
+          </span>
+          <Notice className={link} />
+        </>
+      )}
     </p>
   );
 }
