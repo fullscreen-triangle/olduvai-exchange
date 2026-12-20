@@ -147,7 +147,7 @@ react-three-fiber, where those are layers over the profile's ground.
 
 The interface is the one the DCAT-AP-PLUS extensions use (the weather explorer and GeoDCAT
 Studio): a bar, a list of families, and a page that is a question with its inputs on the left
-and its answer on the right. Light or dark follows the reader's system. See
+and its answer on the right. The colours are the exchange's own near-black. See
 [`notes/54-items-by-profile-and-the-extensions-interface.md`](notes/54-items-by-profile-and-the-extensions-interface.md).
 
 ## Accounts

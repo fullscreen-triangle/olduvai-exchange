@@ -120,7 +120,7 @@
 .x-app button.x-btn:hover, .x-app a.x-btn:hover, .x-app label.x-btn:hover { border-color: var(--accent); }
 .x-app button.x-btn:disabled { opacity: 0.5; cursor: default; }
 .x-app button.x-btn.on { background: var(--accent-wash); border-color: var(--accent); color: var(--accent); }
-.x-app button.x-btn.x-primary, .x-app a.x-btn.x-primary { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+.x-app button.x-btn.x-primary, .x-app a.x-btn.x-primary { background: var(--accent); border-color: var(--accent); color: var(--wash); font-weight: 500; }
 .x-seg { display: inline-flex; }
 .x-seg .x-btn { border-radius: 0; margin-left: -1px; }
 .x-seg .x-btn:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }

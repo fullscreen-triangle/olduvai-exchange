@@ -94,16 +94,15 @@ unreadable coordinate is `422`, never the sky over somewhere else.
 |---|---|
 | the weather explorer, `geodcat-ap-plus-weather/ui/src/app` | the bar; the list of families with their tools; the tool page: heading and badges, question, method, inputs on the left and the answer on the right; a quantity as a band with its width; a refusal as `label`, `blocker`, `needs` |
 | GeoDCAT Studio, `geodcat-ap-plus-consumer/studio/src` | the workspace chosen in the bar (here, the profile); tabs under a heading; panels, tables, tags, buttons |
-| both | the palette, the system's own type, and light or dark by the reader's system |
+| both | the system's own type. ⚠️ Their palette was copied too and taken out again: §2.4 |
 
-It replaces a permanently dark theme with a rust accent, a fixed bar, and two edge rails.
+It replaces a fixed bar and two edge rails. The colours are the exchange's own (§2.4).
 
 ### 2.2 How
 
-- **The palette is variables** in `web/src/styles/globals.css`, light and dark under
-  `prefers-color-scheme`. Tailwind's colour names (`dark`, `surface`, `light`, `primary`) now
-  read those variables, so every existing component changed theme without being edited.
-  ⚠️ The names kept their old words: in a light system `bg-dark` is pale.
+- **The palette is variables** in `web/src/styles/globals.css`. Tailwind's colour names
+  (`dark`, `surface`, `light`, `primary`) read those variables, and so do the extensions'
+  classes, so the two kinds of component share one set of colours.
 - **The classes are in `web/src/styles/ext.css`, each with an `x-` in front.** The originals
   are called `.grid`, `.body` and `.top`. Loaded beside Tailwind, `.grid` would have restyled
   the forty components that use that utility.
@@ -118,12 +117,28 @@ It replaces a permanently dark theme with a rust accent, a fixed bar, and two ed
 
 ### 2.3 What was not restyled
 
-- ⚠️ **The finance workbench keeps its own editor-like interface.** It now starts in the
-  system's light or dark, and sits in the page's column with the list closed.
+- ⚠️ **The finance workbench keeps its own editor-like interface.** It sits in the
+  page's column with the list closed.
 - **Components drawn in Tailwind classes were not rewritten.** The editor of a profile, the
-  track workbench, the witness board and the sandbox took the new palette and type through the
+  track workbench, the witness board and the sandbox took the new type through the
   variables. Their layout is their own.
-- **The satellite photograph under the terrain samples** stays a photograph in both themes.
+- **The satellite photograph under the terrain samples** stays a photograph.
+
+### 2.4 ⚠️ The colours were changed, and put back
+
+This work first took the extensions' colours with their layout: a pale page or a dark one by
+the reader's system, and a blue accent in place of the rust. That was a reading of "copy the
+ui" that went further than what was asked. The owner asked why the colour had changed and
+had the black restored: *"i want the old colour black but you can change the font and
+everything else."*
+
+So since 20 December 2026 the exchange is near-black at every system setting, with the seven
+colours it had before (`#0a0a0b` page, `#141416` panel, `#c2703f` accent, and the rest), and
+nothing follows `prefers-color-scheme`. The layout and the system type stay. The maps, the
+charts and the two workbenches are dark by default again.
+
+⚠️ The lesson is about scope: a request to copy an interface is a request about arrangement
+until its owner says it is about colour.
 
 ---
 
@@ -178,13 +193,13 @@ with two profiles in the browser (maize at Gaborone; Nürnberg as a place only):
 
 | Check | Result |
 |---|---|
-| 18 page states at 1280 px, 18 at 390 px, light; 5 of each again dark | nothing past the screen, no console error |
+| 18 page states at 1280 px and 18 at 390 px in the pale palette since removed (§2.4), 5 of each in a dark one | nothing past the screen, no console error |
 | Conditions, Terrain, Satellites for Gaborone | answered, each with `declared place` |
 | Traffic for Nürnberg | 82 incidents, drawn in the scene |
 | Requirements for the maize profile | 2,304 statements from 384 hours |
 | Requirements for a place only | refused: nothing is required |
 | An item with no profile | refused: needs a profile |
-| The scene with all four layers on, district scale | drawn, at both widths and in both themes |
+| The scene with all four layers on, district scale | drawn, at both widths |
 | Lint and the production build | clean |
 | The engine's tests, with the new route's | 94 pass |
 | Web tests of this work (`lib/profile`, `lib/scene`) | 16 pass |
@@ -198,7 +213,8 @@ with two profiles in the browser (maize at Gaborone; Nürnberg as a place only):
   answered every time.
 - **Writing a profile through the form** in the browser pass. The two profiles were put in
   the browser's storage directly; the form's parts are the old Crop weather page's.
-- **Every dark-theme page.** Five were looked at in dark; the rest in light.
+- **Every page in the restored colours.** After §2.4 a handful were looked at again on the
+  staging copy, not all forty-six.
 
 ## 5. Open
 

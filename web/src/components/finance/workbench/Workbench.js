@@ -67,11 +67,7 @@ export default function Workbench() {
     if (!router.isReady) return;
     if (VIEWS.some((v) => v.id === router.query.view)) setView(router.query.view);
     setSelection(parseSel(router.query.sel));
-    // The reader's own choice if they made one; otherwise their system's, as the rest of the
-    // exchange follows it (`styles/globals.css`).
-    const t =
-      window.localStorage.getItem("olduvai:finance:theme") ??
-      (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    const t = window.localStorage.getItem("olduvai:finance:theme");
     if (t === "light" || t === "dark") setTheme(t);
     // Only on arrival; afterwards the state writes the address, not the reverse.
     // eslint-disable-next-line react-hooks/exhaustive-deps

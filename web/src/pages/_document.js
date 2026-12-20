@@ -9,19 +9,17 @@ import { Html, Head, Main, NextScript } from "next/document";
  * earlier visit would still strip the class, half-rendering the site against light-theme
  * styles that no longer exist.
  *
- * The theme is the reader's system setting, light or dark, and it is expressed once: the
- * colour variables in `globals.css` change under `prefers-color-scheme`. `color-scheme` is the
- * part CSS variables cannot do: it tells the browser to render scrollbars, form controls and
- * the canvas before first paint in the matching scheme, which is what removes the flash of the
- * other theme on first load.
+ * Dark is the only theme, expressed in `globals.css` as colour variables that never change.
+ * `color-scheme` is the part CSS cannot do on its own: it tells the browser to render
+ * scrollbars, form controls and the canvas before first paint dark, which is what removes the
+ * white flash on first load.
  */
 export default function Document() {
   return (
-    <Html lang="en">
+    <Html lang="en" style={{ colorScheme: "dark" }}>
       <Head>
-        <meta name="color-scheme" content="light dark" />
-        <meta name="theme-color" content="#f5f7f9" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+        <meta name="color-scheme" content="dark" />
+        <meta name="theme-color" content="#0a0a0b" />
       </Head>
       <body>
         <Main />

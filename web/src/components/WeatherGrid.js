@@ -176,8 +176,7 @@ export default function WeatherGrid({ data }) {
       try {
         instance = new mapboxgl.Map({
           container: holder.current,
-          // The map follows the reader's light or dark setting, as the page round it does.
-          style: `mapbox://styles/mapbox/${window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"}-v11`,
+          style: "mapbox://styles/mapbox/dark-v11",
           bounds,
           fitBoundsOptions: { padding: 24 },
           // ⚠️ Mercator, not globe — the globe projection re-projects polygons while the camera

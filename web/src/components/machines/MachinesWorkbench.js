@@ -88,9 +88,8 @@ export default function MachinesWorkbench() {
     setFleet(kept.fleet);
     setNote(kept.note);
     setToday(localDay());
-    // The reader's own choice if they made one; otherwise their system's, as the rest of the
-    // exchange follows it (`styles/globals.css`).
-    const t = window.localStorage.getItem("olduvai:machines:theme") ?? (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    // The reader's own choice if they made one; otherwise dark, as the rest of the exchange is.
+    const t = window.localStorage.getItem("olduvai:machines:theme") ?? "dark";
     if (t === "light" || t === "dark") setTheme(t);
     if (window.matchMedia?.("(max-width: 900px)").matches) setPanelOpen(false);
     const handed = readInbox(window.sessionStorage);

@@ -6,11 +6,10 @@ module.exports = {
 
   // ⭐ Not "class", and not "media": the `dark:` variant is switched off entirely.
   //
-  // The site follows the system's light or dark setting, and it does so in one place: the
-  // colour variables in `styles/globals.css` change under `prefers-color-scheme`. A component
-  // never names a theme. If the variant still existed, `dark:` classes would be a second way
-  // to say it, and the two would disagree. Disabling it makes any `dark:` an unknown-variant
-  // build error instead.
+  // The site has one theme, near-black (`styles/globals.css`). If the variant still existed,
+  // `dark:` classes would be authorable and would silently never match: styles that look
+  // intentional in the source and do nothing in the browser. Disabling it makes any `dark:`
+  // an unknown-variant build error instead.
   darkMode: [],
 
   theme: {
@@ -22,8 +21,8 @@ module.exports = {
         mono: ["ui-monospace", "Cascadia Code", "Consolas", ...fontFamily.mono],
       },
       colors: {
-        // The extensions' palette, from the variables in `styles/globals.css`. The names are
-        // the old theme's: `dark` is the page, `surface` a panel, `light` the text.
+        // The site's own near-black palette, from the variables in `styles/globals.css`:
+        // `dark` is the page, `surface` a panel, `light` the text, `primary` the accent.
         dark: "rgb(var(--wash-rgb) / <alpha-value>)",
         surface: "rgb(var(--paper-rgb) / <alpha-value>)",
         surfaceHover: "rgb(var(--raise-rgb) / <alpha-value>)",

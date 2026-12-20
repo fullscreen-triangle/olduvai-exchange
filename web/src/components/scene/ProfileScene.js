@@ -346,13 +346,8 @@ function useTheme() {
       hold: colour("--hold-rgb"),
     };
   };
-  const [theme, setTheme] = useState(read);
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const change = () => setTheme(read());
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
-  }, []);
+  // Read once: the site has one theme, so the colours do not change under the page.
+  const [theme] = useState(read);
   return theme;
 }
 

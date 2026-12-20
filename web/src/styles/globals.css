@@ -3,34 +3,37 @@
 @tailwind utilities;
 
 /*
- * One palette, the one the DCAT-AP-PLUS extensions use.
+ * One palette, and it is the exchange's own: near-black, permanently.
  *
- * The exchange had a theme of its own: permanently dark, a rust accent, Montserrat. The
- * extensions it mounts (geodcat-ap-plus-weather, geodcat-ap-plus-consumer) share another: the
- * system's own type, a paper surface on a wash, one blue accent, and light or dark as the
- * reader's system asks. The exchange now takes theirs, so a tool reads the same here as in the
- * explorer it came from. The values are the weather explorer's (`ui/src/app/style.css`).
+ * ⚠️ Note 54 took the interface of the DCAT-AP-PLUS extensions (the bar, the list of
+ * families, the inputs and the answer) and, with it, their colours: a pale page or a dark one
+ * by the reader's system, and a blue accent. The owner asked for the layout, not the colours,
+ * and had the black put back. So the *arrangement* and the type are the extensions' and the
+ * colours are the ones this site had before: the same seven values `tailwind.config.js`
+ * carried, now as variables so the extensions' classes (`styles/ext.css`) read them too.
+ *
+ * There is no light theme and nothing here follows `prefers-color-scheme`. A near-black
+ * rather than pure #000: on OLED, pure black against dim text makes the smearing on scroll
+ * much more visible, and it leaves no room for a surface that reads as *behind* the page.
  *
  * ⚠️ Each colour is written twice: as `r g b` for Tailwind, which needs the channels apart to
- * apply an opacity (`bg-dark/80`), and as a colour for plain CSS (`var(--ink)`). The Tailwind
- * names kept their old words. `dark` is the page, `surface` a panel, `light` the text,
- * `primary` the accent; in a light system `bg-dark` is therefore pale. Renaming them would
- * have been a change to every component for no change on the screen.
+ * apply an opacity (`bg-dark/80`), and as a colour for plain CSS (`var(--ink)`).
  */
 :root {
-  color-scheme: light dark;
-  --ink-rgb: 29 35 43;
-  --muted-rgb: 95 107 120;
-  --line-rgb: 221 227 233;
-  --paper-rgb: 255 255 255;
-  --wash-rgb: 245 247 249;
-  --raise-rgb: 236 240 244;
-  --accent-rgb: 31 111 235;
-  --accent-wash-rgb: 232 240 254;
-  --warn-rgb: 179 38 30;
-  --warn-wash-rgb: 253 236 234;
-  --ok-rgb: 26 127 55;
-  --hold-rgb: 154 103 0;
+  color-scheme: dark;
+  --ink-rgb: 236 236 238; /* #ececee */
+  --muted-rgb: 138 138 148; /* #8a8a94 */
+  --line-rgb: 38 38 43; /* #26262b */
+  --paper-rgb: 20 20 22; /* #141416, a panel */
+  --wash-rgb: 10 10 11; /* #0a0a0b, the page */
+  --raise-rgb: 28 28 32; /* #1c1c20 */
+  --accent-rgb: 194 112 63; /* #c2703f */
+  /* The accent at about a sixth over a panel: what a selected row or tab is filled with. */
+  --accent-wash-rgb: 46 34 28;
+  --warn-rgb: 208 96 74; /* #d0604a, the red the pages already used */
+  --warn-wash-rgb: 44 24 20;
+  --ok-rgb: 110 168 122; /* #6ea87a */
+  --hold-rgb: 210 153 34;
   --ink: rgb(var(--ink-rgb));
   --muted: rgb(var(--muted-rgb));
   --line: rgb(var(--line-rgb));
@@ -45,23 +48,6 @@
   --hold: rgb(var(--hold-rgb));
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink-rgb: 230 233 237;
-    --muted-rgb: 154 165 177;
-    --line-rgb: 46 54 64;
-    --paper-rgb: 22 27 34;
-    --wash-rgb: 13 17 23;
-    --raise-rgb: 28 35 46;
-    --accent-rgb: 88 166 255;
-    --accent-wash-rgb: 19 35 57;
-    --warn-rgb: 255 123 114;
-    --warn-wash-rgb: 45 21 23;
-    --ok-rgb: 63 185 80;
-    --hold-rgb: 210 153 34;
-  }
 }
 
 @layer base {
