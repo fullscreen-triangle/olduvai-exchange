@@ -26,15 +26,17 @@ import { isGdwReport, isK1Answer, isK1Request, readGdwK1, readGdwReport } from "
 import { isFinanceRequest, readFinanceK1 } from "./finance.js";
 import { isKageAlign, isKageReport, readKage } from "./kage.js";
 import { isTsuchiReport, readTsuchi } from "./tsuchi.js";
+import { isPhmReport, readPhm } from "./phm.js";
 
 const EXPECTED =
-  "kage inspect/align JSON, tsuchi inspect JSON, a geodcat-ap-plus-consumer container.json or submission.json, a crop-weather report, or a K1 request with its answer (geodcat-ap-plus-weather, dcat-ap-plus-finance)";
+  "kage inspect/align JSON, tsuchi inspect JSON, a geodcat-ap-plus-consumer container.json or submission.json, a crop-weather report, a machine report from the Machines page, or a K1 request with its answer (geodcat-ap-plus-weather, dcat-ap-plus-finance)";
 
 function readSingle(json, name) {
   if (isKageReport(json) || isKageAlign(json)) return readKage(json, name);
   if (isTsuchiReport(json)) return readTsuchi(json, name);
   if (isGdcContainer(json) || isGdcSubmission(json)) return readGdc(json, name);
   if (isGdwReport(json)) return readGdwReport(json, name);
+  if (isPhmReport(json)) return readPhm(json, name);
   throw new ShapeError(`${name}: not a shape any adapter reads; expected ${EXPECTED}`);
 }
 

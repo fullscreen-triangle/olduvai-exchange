@@ -275,6 +275,30 @@ export const RIGHT_RAIL = [
     blockedBy: null,
   },
   /**
+   * ⭐ The machine that does the work, which no other rail holds (`notes/53`).
+   *
+   * Philharmonic's core is vendored (`lib/phm/engine.js`) and stands each wearing part of a
+   * tractor, a lorry or a pump from the life it has had: what its dials showed, the work
+   * recorded since, the service carried out. A recording analysed on Tracks can be handed over
+   * and is counted as that machine's work, so service follows what the machine did and not the
+   * calendar. `api: null` and `blockedBy: null` for the reason Tracks gives: the engine runs in
+   * this tab on a record that no route sees.
+   *
+   * ⚠️ Directly under Tracks on purpose. Tracks reads a journey; this page asks what the journey
+   * cost the machine that made it.
+   *
+   * ⚠️ `kind: "process"` describes whose record it is, not what it proves. A dial read by the
+   * keeper is the keeper's word, and the page marks it so.
+   */
+  {
+    href: "/dashboard/machines",
+    label: "Machines",
+    blurb: "What each of your machines needs now, counted from the work it has done — a part is due only when every figure says so",
+    api: null,
+    kind: "process",
+    blockedBy: null,
+  },
+  /**
    * ⭐ Validation across graphs: a claim checked against the reports several extensions already
    * wrote — weather, tracks, video (kage), audio (tsuchi) — by comparing their bands, not by
    * running any engine again. Process, not context: it is a view onto evidence a participant

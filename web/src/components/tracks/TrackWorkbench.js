@@ -12,6 +12,7 @@ import { summarise } from "@/lib/silk/track";
 import { MAX_HANDED_POINTS, handTrack } from "@/lib/script/handoff";
 import { useRouter } from "next/router";
 import useToWitness from "@/components/witness/useToWitness";
+import { handRecording } from "@/lib/machines/handoff";
 import TrackSummary from "@/components/tracks/TrackSummary";
 import TrackNodes from "@/components/tracks/TrackNodes";
 import TrackTrajectory from "@/components/tracks/TrackTrajectory";
@@ -337,6 +338,7 @@ export default function TrackWorkbench() {
                 <Exports json={analysis.json} sessionId={session.id} onError={setStatus} />
                 <ToSandbox session={session} />
                 <ToWitness json={analysis.json} sessionId={session.id} />
+                <ToMachines json={analysis.json} sessionId={session.id} />
               </Section>
             </div>
           )}
@@ -447,6 +449,47 @@ function ToWitness({ json, sessionId }) {
       </button>
       <p className="text-[12px] leading-relaxed text-muted/60">
         {note ?? "Hands container.json to the Witness page, inside this tab."}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Hand the container to the Machines page, where the journey is counted as the work of the
+ * machine that made it.
+ *
+ * ⭐ `notes/53` §3: a recorded haul is observed wear. What is handed is `container.json` as the
+ * engine produced it, as to Witness, and the Machines page reads the distance and the hours from
+ * it with `lib/machines/work.js`. It keeps those two bands and the sensors' names, and not the
+ * coordinates.
+ *
+ * ⚠️ A container too large for the hand-off is refused whole, with the way round it: save the
+ * file here and open it there.
+ */
+function ToMachines({ json, sessionId }) {
+  const router = useRouter();
+  const [note, setNote] = useState(null);
+  const hand = async () => {
+    try {
+      const file = (await exportsFor(json, sessionId)).container;
+      const handed = handRecording(window.sessionStorage, { name: file.name, text: file.text() });
+      if (!handed.ok) return setNote(`Not handed to Machines: ${handed.reason}.`);
+      router.push("/dashboard/machines");
+    } catch (err) {
+      setNote(`Not handed to Machines: ${String(err?.message ?? err)}.`);
+    }
+  };
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        onClick={hand}
+        className="rounded-lg border border-border px-3 py-1.5 text-[12px] text-light transition-colors hover:bg-surfaceHover"
+      >
+        Count this journey as a machine&apos;s work
+      </button>
+      <p className="text-[12px] leading-relaxed text-muted/60">
+        {note ?? "Hands container.json to the Machines page, inside this tab. Service is then counted from what the machine did."}
       </p>
     </div>
   );

@@ -68,6 +68,10 @@ const DOMAINS = {
   // instrument. A logistics specialist would answer about haulage and this page is about
   // measurement.
   "/dashboard/tracks": "scientific",
+  // What is asked here is haulage and upkeep: when a service falls, what a busy season does to
+  // it, why a lorry's brakes wear faster loaded. The measurement questions (why a band is wide)
+  // are answered on the page itself, in the lineage of each figure.
+  "/dashboard/machines": "logistics",
   // Same reasoning as Tracks: what is asked here is what a line of script measured or why it was
   // declined, which is a question about measurement.
   "/dashboard/sandbox": "scientific",

@@ -29,7 +29,7 @@ whole thing rests on is in
 | [`crates/olduvai-wasm/`](crates/olduvai-wasm/) | Rust | WASM bindings for the web client. |
 | [`analysis/`](analysis/) | Python | Coordinate design, calibration, the cohesion test. |
 | [`web/`](web/) | JS | Next.js client. |
-| [`web/public/gdc/`](web/public/gdc/), [`gdw/`](web/public/gdw/), [`spectacular/`](web/public/spectacular/) | built | Vendored builds from other repositories: the track engine, the weather engine and the chart runtime. Each loader records the commit and SHA-256 it was built from, and a test checks them. |
+| [`web/public/gdc/`](web/public/gdc/), [`gdw/`](web/public/gdw/), [`phm/`](web/public/phm/), [`spectacular/`](web/public/spectacular/) | built | Vendored builds from other repositories: the track engine, the weather engine, the machine engine and the chart runtime. Each loader records the commit and SHA-256 it was built from, and a test checks them. |
 
 ## Why the core is in Rust
 
@@ -68,11 +68,12 @@ Web client:
 
 ```bash
 cd web && npm install && npm run dev
-node --test $(find src -name '*.test.mjs')    # from web/: 729 tests, no browser and no server
+node --test $(find src -name '*.test.mjs')    # from web/: 765 tests, no browser and no server
 ```
 
-The web tests need nothing running. The ones under `lib/gdw` start the vendored weather engine
-under Node, so the engine they test is the file the page loads.
+The web tests need nothing running. The ones under `lib/gdw` and `lib/machines` start the
+vendored weather and machine engines under Node, so the engine they test is the file the page
+loads.
 
 ## ⚠️ Current state: before the gate
 
@@ -115,14 +116,17 @@ Collecting needs the merchant's two Paynow credentials on the server; without th
 is settled and not collected. `sh scripts/paynow.sh status` says which gateway settings the
 running engine has, and `sh scripts/paynow.sh set` asks for the two and puts them there.
 
-Five rails run in the browser and do not jump the gate either, because none of them places a
+Six rails run in the browser and do not jump the gate either, because none of them places a
 participant in the trie. Tracks reads a recording with the vendored track engine. Transport
 ranks routes only where their bands separate. Sandbox runs scripts over what the other rails
 serve. Crop weather checks a forecast against a grower's profile. Witness holds a claim against
-the reports the other extensions wrote. See
+the reports the other extensions wrote. Machines says what each wearing part of a tractor, a
+lorry or a pump needs now. It counts from the dials and from journeys recorded on Tracks, with
+Philharmonic's core vendored as built. See
 [`notes/45-sighthound-carry-over.md`](notes/45-sighthound-carry-over.md),
-[`notes/48-weather-profiles.md`](notes/48-weather-profiles.md) and
-[`notes/49-one-tree.md`](notes/49-one-tree.md).
+[`notes/48-weather-profiles.md`](notes/48-weather-profiles.md),
+[`notes/49-one-tree.md`](notes/49-one-tree.md) and
+[`notes/53-machines.md`](notes/53-machines.md).
 
 Search does not jump it either. `/dashboard/search` (and Ctrl+K on every dashboard page)
 searches three things:

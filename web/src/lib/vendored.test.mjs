@@ -1,14 +1,14 @@
 /**
  * Every vendored build is the file its `ENGINE_BUILD` names.
  *
- * `web/public/{gdc,gdw,spectacular}/` hold packages built in other repositories. Each loader
+ * `web/public/{gdc,gdw,phm,spectacular}/` hold packages built in other repositories. Each loader
  * records the commit and the SHA-256 of what was vendored, and until this file only one of the
  * six hashes was checked by anything (the weather engine's `.wasm`, in `gdw/report.test.mjs`).
  * `notes/45` §2.1 said of the track engine that a stale artifact "can be detected by a reader,
  * since nothing detects it mechanically". This is the mechanical check.
  *
  * ⚠️ It reads the bytes on disk, so it also fails when a checkout rewrote a JavaScript glue file
- * to CRLF. `.gitattributes` marks all three directories `-text` to prevent that; a failure here
+ * to CRLF. `.gitattributes` marks all four directories `-text` to prevent that; a failure here
  * with the right content and the wrong line endings means that rule was lost.
  *
  * ⚠️ A pass says the file is the one that was recorded. It does not say the recorded commit is
@@ -23,11 +23,13 @@ import { fileURLToPath } from "node:url";
 
 import { ENGINE_BUILD as GDC } from "./gdc/engine.js";
 import { ENGINE_BUILD as GDW } from "./gdw/engine.js";
+import { ENGINE_BUILD as PHM } from "./phm/engine.js";
 import { ENGINE_BUILD as SPECTACULAR } from "./spectacular/runtime.js";
 
 const VENDORED = [
   ["gdc", GDC],
   ["gdw", GDW],
+  ["phm", PHM],
   ["spectacular", SPECTACULAR],
 ];
 
