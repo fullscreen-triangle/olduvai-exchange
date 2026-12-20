@@ -79,6 +79,8 @@ fn app_with(state: routes::AppState, search: search::SearchState) -> Router {
         // corridor while it does; this one is for a caller that wants the list and nothing
         // written. See `routes::aerodromes`.
         .route("/v1/aerodromes", get(routes::aerodromes))
+        // The sky over a declared place (a profile's). Computes, and folds nothing.
+        .route("/v1/sky", get(routes::sky))
         .with_state(state)
         .merge(finance::router(finance::FinanceState::from_env()))
         // ⭐ The foreman record, kept per participant and replayed after a restart when

@@ -44,7 +44,7 @@
 use std::sync::{Arc, RwLock};
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     Json,
 };
@@ -375,21 +375,7 @@ fn seed_source(state: &AppState, participant: &Participant, source: &str) -> Opt
                 "at_julian": at.julian(),
                 "min_elevation_deg": MIN_ELEVATION_DEG,
                 "sky": sky_body(&sky, catalogue),
-                "passes": passes
-                    .iter()
-                    .map(|p| json!({
-                        "catalog_number": p.catalog_number,
-                        "elevation_deg": p.elevation_deg,
-                        "azimuth_deg": p.azimuth_deg,
-                        "range_km": p.range_km,
-                        "element_age_days": p.element_age_days,
-                        // ⚠️ Core's verdict, not a comparison made here. Past the useful age
-                        // `orbit::Position::precision` collapses to unknown — the elements "no
-                        // longer describe the orbit at all" — and a row drawn without this flag
-                        // looks exactly like one propagated from this morning's set.
-                        "elements_fresh": Tle::is_within_useful_age(p.element_age_days),
-                    }))
-                    .collect::<Vec<_>>(),
+                "passes": passes_body(passes),
             }))
         }
         "flights" => {
@@ -488,6 +474,104 @@ fn sky_body(sky: &seed::Sky, catalogue: seed::Catalogue) -> Value {
             "deep_space_refused": catalogue.deep_space,
         },
     })
+}
+
+/// The pass list as it goes on the wire, one row per satellite above the mask.
+fn passes_body(passes: &[seed::Overhead]) -> Vec<Value> {
+    passes
+        .iter()
+        .map(|p| {
+            json!({
+                "catalog_number": p.catalog_number,
+                "elevation_deg": p.elevation_deg,
+                "azimuth_deg": p.azimuth_deg,
+                "range_km": p.range_km,
+                "element_age_days": p.element_age_days,
+                // ⚠️ Core's verdict, not a comparison made here. Past the useful age
+                // `orbit::Position::precision` collapses to unknown — the elements "no
+                // longer describe the orbit at all" — and a row drawn without this flag
+                // looks exactly like one propagated from this morning's set.
+                "elements_fresh": Tle::is_within_useful_age(p.element_age_days),
+            })
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// GET /v1/sky?lat=&lon=
+// ---------------------------------------------------------------------------
+
+/// What is above a **declared** place now: the same pass list and sky geometry the satellites
+/// rail reports, for an observer standing where the caller says.
+///
+/// # ⭐ Why this is its own route and not a parameter of `GET /v1/observe/satellites`
+///
+/// That route answers *what does this source say about where I am*: it is centred on the
+/// participant's folded position and, on its first call, folds a region into their log
+/// ([`seed_source`]). A profile (notes 48 and 54) names a place the participant **declared**:
+/// a field they farm, a depot, a market. It may be in another country from where they are
+/// sitting. Asking the sky above it is a computation about that place and says nothing about
+/// where the participant is, so it must not touch their log. Same reasoning as
+/// [`aerodromes`], and `the_sky_over_a_declared_place_folds_nothing` holds it to that.
+///
+/// # ⚠️ What is and is not checked about the place
+///
+/// A latitude within ±90 and a longitude within ±180, both finite. The altitude is taken as
+/// zero: the caller has none to give that this server could check, and at the ranges of a low
+/// orbiter a few hundred metres of ground move an elevation angle by hundredths of a degree.
+/// Anything else is `422`, with the reason. There is no default place: an absent or unreadable
+/// coordinate answered with the sky over [`SEED`] would be a confident list about a country
+/// nobody asked for.
+///
+/// The body is `detail` of the satellites rail without the fold: `kind`, `at_julian`,
+/// `min_elevation_deg`, `sky`, `passes`, plus the `observer` it was computed for and
+/// `declared: true`, so a client cannot mistake it for the observed one.
+pub async fn sky(
+    headers: HeaderMap,
+    Query(query): Query<std::collections::HashMap<String, String>>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_participant(&headers)?;
+
+    let read = |name: &str, limit: f64| -> Result<f64, (StatusCode, Json<Value>)> {
+        query
+            .get(name)
+            .and_then(|v| v.trim().parse::<f64>().ok())
+            .filter(|v| v.is_finite() && v.abs() <= limit)
+            .ok_or_else(|| {
+                error(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "invalid_place",
+                    &format!("`{name}` must be a number of degrees within ±{limit}."),
+                )
+            })
+    };
+    let observer = Geodetic {
+        latitude: read("lat", 90.0)?,
+        longitude: read("lon", 180.0)?,
+        altitude_km: 0.0,
+    };
+
+    let at = now_utc();
+    let sky = seed::sky_now(observer, at, MIN_ELEVATION_DEG);
+    Ok(Json(json!({
+        "kind": "overhead",
+        "declared": true,
+        "observer": { "latitude": observer.latitude, "longitude": observer.longitude },
+        "at_julian": at.julian(),
+        "min_elevation_deg": MIN_ELEVATION_DEG,
+        "sky": sky_body(&sky, seed::catalogue()),
+        "passes": passes_body(&sky.passes),
+    })))
+}
+
+/// The wall clock as the propagator takes it.
+fn now_utc() -> Utc {
+    Utc::from_unix(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -1135,6 +1219,57 @@ mod tests {
         }
         // ⚠️ Asserted on order and shape, not on which aerodromes — the list is vendored data
         // and re-vendoring it must not break a test about a route.
+    }
+
+    /// ⭐ The sky over a profile's place: computed for the place asked, and nothing folded.
+    #[tokio::test]
+    async fn the_sky_over_a_declared_place_folds_nothing() {
+        let app = crate::app(AppState::new());
+        send(
+            app.clone(),
+            post("/v1/observe/gps", Some("farm-1"), a_fix()),
+        )
+        .await;
+        let (_, before) = send(app.clone(), get("/v1/position", Some("farm-1"))).await;
+
+        // Gaborone: a place the participant declared, not where their fix is.
+        let (status, body) = send(
+            app.clone(),
+            get("/v1/sky?lat=-24.6545&lon=25.9086", Some("farm-1")),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["kind"], "overhead");
+        assert_eq!(body["declared"], true);
+        assert_eq!(body["observer"]["latitude"], -24.6545);
+        assert_eq!(body["observer"]["longitude"], 25.9086);
+        let listed = body["passes"].as_array().unwrap().len() as u64;
+        assert_eq!(body["sky"]["above_mask"].as_u64().unwrap(), listed);
+        assert_eq!(body["sky"]["mask_deg"], body["min_elevation_deg"]);
+        assert_eq!(body["sky"]["ranging"], false);
+
+        let (_, after) = send(app.clone(), get("/v1/position", Some("farm-1"))).await;
+        assert_eq!(after["log_length"], before["log_length"]);
+        assert_eq!(after["estimate"], before["estimate"]);
+
+        // ⚠️ No default place: a missing or unreadable coordinate is refused, never answered
+        // with the sky over somewhere else.
+        for bad in [
+            "/v1/sky",
+            "/v1/sky?lat=-24.6",
+            "/v1/sky?lat=91&lon=0",
+            "/v1/sky?lat=0&lon=181",
+            "/v1/sky?lat=north&lon=0",
+            "/v1/sky?lat=NaN&lon=0",
+        ] {
+            let (status, body) = send(app.clone(), get(bad, Some("farm-1"))).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {body}");
+            assert_eq!(body["reason"], "invalid_place", "{bad}");
+        }
+
+        // And it is for participants, like every other route.
+        let (status, _) = send(app, get("/v1/sky?lat=0&lon=0", None)).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]
