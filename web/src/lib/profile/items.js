@@ -123,7 +123,6 @@ export const FAMILIES = Object.freeze([
       "/dashboard/foreman",
       "/dashboard/transport",
       "/dashboard/tracks",
-      "/dashboard/machines",
       "/dashboard/witness",
       "/dashboard/finance",
       "/dashboard/ledger",
