@@ -636,7 +636,7 @@ export default function TerrainGrid({ data }) {
         {data.distinct} distinct heights over {data.relief_m} m of relief. Nothing is drawn between
         samples. ⚠️ No slope is computed from this grid: a gradient across two of its cells would
         describe {demStepM * 2} m of ground. Any slope in a popup comes from the finer second DEM
-        below and is labelled with its own step. The dot is your position.
+        below and is labelled with its own step. {data.declaration?.centre?.declared ? "The dot is the profile\u2019s place, as declared." : "The dot is your position."}
       </p>
     </div>
   );

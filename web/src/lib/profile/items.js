@@ -1,0 +1,171 @@
+/**
+ * What is reported for a profile, grouped the way the extensions group their tools.
+ *
+ * # ⭐ Items are reported by profile
+ *
+ * The exchange listed its pages by where the data came from: a weather page, a terrain page,
+ * a satellites page, each drawn around the participant's folded position. A profile (note 48)
+ * turns that round. It names a place and what matters there, and the question a participant
+ * brings is *what is true for this profile*: its weather, its ground, its sky, its roads.
+ *
+ * So the pages that describe a place are **items of the selected profile**. Each is asked for
+ * the profile's place and reads as the extensions' tools do: a question, the profile's values
+ * it reads on the left, the answer on the right, a refusal as a sentence.
+ *
+ * # The families
+ *
+ * The weather explorer lists families and, under each, tools. Here a family is what a profile
+ * is asked about, and `of` names what answers it, so a reader can tell an engine's derivation
+ * from a provider's assertion before opening the page.
+ *
+ * ⚠️ Three families are not about the profile, and are listed apart so they are not read as
+ * if they were: **You** (observations of where the participant is, which a declared place
+ * cannot stand in for) and **Exchange** (the exchange's own record), and the profile pages
+ * themselves. `profile.test.mjs` checks that the list covers every page of the two rails and
+ * names none twice (`listedFamilies`).
+ */
+
+import { LEFT_RAIL, RIGHT_RAIL } from "../navigation.js";
+
+/**
+ * A profile's items.
+ *
+ * - `band`: what kind of answer it is, as the weather extension badges its tools: a `decision`
+ *   (verdicts against thresholds), `asserted` (a provider says so), `computed` (derived here
+ *   from published inputs), or `none` (nothing answers it yet).
+ * - `reads`: which of the profile's values the item reads. They are the page's inputs.
+ * - `layer`: the layer of the profile's scene the item is drawn in, if any.
+ */
+export const ITEMS = Object.freeze({
+  "/dashboard/crop-weather": {
+    key: "requirements",
+    label: "Requirements",
+    band: "decision",
+    question: "Does the forecast keep to what this profile requires, hour by hour?",
+    method:
+      "Each requirement is crossed with every hour of an ensemble forecast for the profile's place. An hour's band is the spread of the ensemble's members; a requirement is met in an hour only when the whole band keeps to the threshold. Derived measures (dew point, wet-bulb, wind at crop height) are answered by the weather engine.",
+    reads: ["place", "season", "stages", "requirements", "settings"],
+    layer: null,
+  },
+  "/dashboard/weather": {
+    key: "conditions",
+    label: "Conditions",
+    band: "asserted",
+    question: "What does the forecast provider report around the profile's place now?",
+    method:
+      "The provider's own grid cells around the place: temperature, humidity, rain and wind, each at the coordinate the provider snapped to. A cell is about 7.8 km tall. Nothing is drawn or computed between cells.",
+    reads: ["place"],
+    layer: "weather",
+  },
+  "/dashboard/terrain": {
+    key: "terrain",
+    label: "Terrain",
+    band: "asserted",
+    question: "What is the ground doing at the profile's place?",
+    method:
+      "Elevation sampled on the provider's 90 m model around the place, then narrowed against a second, finer model in the browser. Two models that agree give a narrower band; two that disagree are shown as disagreeing.",
+    reads: ["place"],
+    layer: "terrain",
+  },
+  "/dashboard/satellites": {
+    key: "satellites",
+    label: "Satellites",
+    band: "computed",
+    question: "What is above the profile's place now, and how is it spread across the sky?",
+    method:
+      "Published orbital elements are propagated to this instant for an observer standing at the place. The list is every propagated satellite above ten degrees; the dilution of precision describes how those listed are arranged, and is not a receiver's.",
+    reads: ["place"],
+    layer: "satellites",
+  },
+  "/dashboard/traffic": {
+    key: "traffic",
+    label: "Traffic",
+    band: "asserted",
+    question: "What do the roads around the profile's place report now?",
+    method:
+      "Road incidents the traffic provider reports inside a box around the place: what, where along the road, how long and how much delay. No incident is a stated result, with the box it was looked for in.",
+    reads: ["place"],
+    layer: "traffic",
+  },
+  "/dashboard/prices": {
+    key: "prices",
+    label: "Economics",
+    band: "none",
+    question: "What do outside markets quote for what this profile grows?",
+    method: "Reference prices from markets outside the exchange. They are context: the exchange's own price comes from assembled coalitions.",
+    reads: ["crop"],
+    layer: null,
+  },
+  "/dashboard/advisories": {
+    key: "advisories",
+    label: "Advisories",
+    band: "none",
+    question: "Which agronomic or phytosanitary notices cover the profile's place?",
+    method: "Notices as their issuing body states them. The exchange does not verify them.",
+    reads: ["place", "crop"],
+    layer: null,
+  },
+});
+
+export const FAMILIES = Object.freeze([
+  { key: "weather", label: "Weather", of: "geodcat-ap-plus-weather", profile: true, items: ["/dashboard/crop-weather", "/dashboard/weather"] },
+  { key: "ground", label: "Ground", of: "two elevation models", profile: true, items: ["/dashboard/terrain"] },
+  { key: "sky", label: "Sky", of: "olduvai-core orbit", profile: true, items: ["/dashboard/satellites"] },
+  { key: "roads", label: "Roads", of: "traffic provider", profile: true, items: ["/dashboard/traffic"] },
+  { key: "markets", label: "Markets", of: "not connected", profile: true, items: ["/dashboard/prices", "/dashboard/advisories"] },
+  { key: "you", label: "You", of: "observed, not declared", profile: false, items: ["/dashboard/position", "/dashboard/gps", "/dashboard/flights"] },
+  {
+    key: "exchange",
+    label: "Exchange",
+    of: "the exchange's own record",
+    profile: false,
+    items: [
+      "/dashboard/foreman",
+      "/dashboard/transport",
+      "/dashboard/tracks",
+      "/dashboard/machines",
+      "/dashboard/witness",
+      "/dashboard/finance",
+      "/dashboard/ledger",
+      "/dashboard/monitoring",
+      "/dashboard/graph",
+      "/dashboard/predictions",
+      "/dashboard/sandbox",
+    ],
+  },
+]);
+
+/** The page that keeps the profiles. It is a rail entry too, and belongs to no family. */
+export const PROFILES_HREF = "/dashboard/profile";
+
+const ENTRIES = new Map([...LEFT_RAIL, ...RIGHT_RAIL].map((e) => [e.href, e]));
+
+/**
+ * The families as the list prints them: every page of the two rails is in one.
+ *
+ * ⚠️ A page added to the manifest and to no family above is listed at the end of Exchange,
+ * not left out. A page nobody can reach from the list is a worse failure than one filed under
+ * a heading someone would have chosen differently; `profile.test.mjs` holds this to covering
+ * every rail page, so the choice of family stays a decision and never becomes a requirement
+ * for a page to exist.
+ */
+export function listedFamilies() {
+  const filed = new Set(FAMILIES.flatMap((f) => f.items));
+  const loose = [...ENTRIES.keys()].filter((href) => href !== PROFILES_HREF && !filed.has(href));
+  if (!loose.length) return FAMILIES;
+  return FAMILIES.map((f) => (f.key === "exchange" ? { ...f, items: [...f.items, ...loose] } : f));
+}
+
+/** The label a page is listed under: the item's own, or the manifest's. */
+export const labelOf = (href) => ITEMS[href]?.label ?? ENTRIES.get(href)?.label ?? href;
+
+/** The family a page is listed in, or `null`. */
+export const familyOf = (href) => FAMILIES.find((f) => f.items.includes(href)) ?? null;
+
+/** The scene's layers, in the order they are drawn from the ground up. */
+export const LAYERS = Object.freeze([
+  { key: "terrain", label: "Terrain" },
+  { key: "weather", label: "Weather" },
+  { key: "traffic", label: "Traffic" },
+  { key: "satellites", label: "Satellites" },
+]);

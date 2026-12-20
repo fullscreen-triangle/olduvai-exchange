@@ -53,7 +53,7 @@ export default function TrafficList({ data }) {
       <div className="rounded-xl border border-border bg-surface/60 p-5" aria-live="polite">
         <p className="mb-2 text-[11px] uppercase tracking-widest text-muted/70">Roads clear</p>
         <p className="text-sm leading-relaxed text-muted">
-          The provider answered and reported no incidents in the {extent} around your position.
+          The provider answered and reported no incidents in the {extent} around {data.declaration?.centre?.declared ? "the profile\u2019s place" : "your position"}.
           ⚠️ That is a statement about reported incidents only — an unreported obstruction is
           indistinguishable from none.
         </p>

@@ -1,5 +1,6 @@
 import { methodNotAllowed, fail, notImplemented, forward, Reason } from "@/lib/api/upstream";
 import { requireSession, authHeaders } from "@/lib/api/session";
+import { parsePlaceParam } from "@/lib/profile/store";
 
 /**
  * Position observation sources: terrain, satellites, flights, gps.
@@ -255,6 +256,45 @@ export default async function handler(req, res) {
   }
 
   if (requireSession(req, res)) return;
+
+  // ⭐ The sky over a profile's place (`at=lat,lon`), for the satellites source alone.
+  //
+  // The rail's own question is *what does this source say about where I am*, and answering it
+  // folds a region into the participant's log. A profile's place is declared, may be in
+  // another country, and says nothing about where the participant is; so it is asked of a
+  // different server route, `/v1/sky`, which computes and folds nothing
+  // (`crates/olduvai-server/src/routes.rs`). The answer has the same `detail`, no readings,
+  // and `centre.declared: true`.
+  if (source === "satellites" && req.method === "GET" && req.query.at !== undefined) {
+    const place = parsePlaceParam(String(req.query.at));
+    if (!place) {
+      return fail(res, 422, "invalid_place", "`at` is a latitude and a longitude: \"lat,lon\".");
+    }
+    const sky = await forward(`/v1/sky?lat=${place.latitude}&lon=${place.longitude}`, { headers: authHeaders(req) });
+    const declaration = {
+      source: spec.source,
+      label: spec.label,
+      constrains: null,
+      sigma: spec.sigma,
+      units: spec.units,
+      readings: [],
+      note:
+        "What is above the profile's place now, propagated from published two-line elements by olduvai-core::orbit for an observer standing there. ⚠️ The place is declared, not observed: this says nothing about where you are, and nothing here enters your position log. ⚠️ The dilution of precision describes how the listed satellites are spread across the sky. It is not a receiver's and implies no accuracy in metres: the satellites listed are low orbiters that broadcast no ranging signal.",
+      centre: { latitude: place.latitude, longitude: place.longitude, sigma_m: null, declared: true },
+    };
+    if (sky.ok) {
+      return res.status(200).json({ ok: true, data: { readings: [], detail: sky.data, declaration } });
+    }
+    if (sky.status >= 400 && sky.status < 500 && sky.data?.reason) {
+      return res.status(sky.status).json({ ok: false, ...sky.data });
+    }
+    return notImplemented(res, {
+      blockedBy: "upstream-unreachable",
+      note: "The sky over a place is computed by olduvai-server, which did not answer. This is an outage, not a statement about the sky.",
+      upstream: sky.reason,
+      declaration,
+    });
+  }
 
   const result = await forward(`/v1/observe/${source}`, {
     method: req.method,

@@ -118,7 +118,7 @@ export default function SearchPalette() {
         // On a phone it is a round button beside the account. From `sm` it is the pill, still
         // beside the account, and only from `lg` is it in the middle of the bar: in the middle
         // of a narrower bar it sat on the rail buttons (seen at 390 px and again at 768 px).
-        className="fixed right-14 top-2.5 z-30 flex h-9 w-9 items-center justify-center gap-3 rounded-full border border-border bg-surface/80 text-[12px] text-muted backdrop-blur transition-colors hover:border-muted/60 hover:text-light sm:right-[4.5rem] sm:top-3 sm:h-auto sm:w-auto sm:px-4 sm:py-1.5 lg:left-1/2 lg:right-auto lg:-translate-x-1/2"
+        className="fixed right-14 top-[7px] z-30 flex h-9 w-9 items-center justify-center gap-3 rounded-full border border-border bg-surface/80 text-[12px] text-muted backdrop-blur transition-colors hover:border-muted/60 hover:text-light sm:right-[4.5rem] sm:top-[9px] sm:h-auto sm:w-auto sm:px-4 sm:py-1.5"
         aria-label="Search"
       >
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" className="sm:hidden">

@@ -133,6 +133,19 @@ searches three things:
 Each search says whether it covered the question. The fourth scope, participants, is shown as
 gated. See [`notes/50-search.md`](notes/50-search.md).
 
+## Profiles, and the interface
+
+A **profile** is a place and what matters there: for a crop, a season in stages and what the
+crop needs of the weather in each. Profiles are written on `/dashboard/profile` and kept in the
+browser. The one selected in the bar is what the pages report for: its conditions, its ground,
+its sky, its roads, and whether a forecast keeps to its requirements. Each has a **scene**, on
+react-three-fiber, where those are layers over the profile's ground.
+
+The interface is the one the DCAT-AP-PLUS extensions use (the weather explorer and GeoDCAT
+Studio): a bar, a list of families, and a page that is a question with its inputs on the left
+and its answer on the right. Light or dark follows the reader's system. See
+[`notes/54-items-by-profile-and-the-extensions-interface.md`](notes/54-items-by-profile-and-the-extensions-interface.md).
+
 ## Accounts
 
 A person has an account, made by opening an invitation link an operator sends; there is no

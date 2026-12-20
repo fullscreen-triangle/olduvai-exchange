@@ -1,4 +1,5 @@
 import RailPage from "@/components/RailPage";
+import { conditionsAnswer } from "@/components/ext/answers";
 import WeatherGrid from "@/components/WeatherGrid";
 
 /**
@@ -14,5 +15,5 @@ import WeatherGrid from "@/components/WeatherGrid";
  * at that resolution, or the drawing gets read as a measurement of their field.
  */
 export default function Page() {
-  return <RailPage>{(data) => <WeatherGrid data={data} />}</RailPage>;
+  return <RailPage answer={conditionsAnswer}>{(data) => <WeatherGrid data={data} />}</RailPage>;
 }

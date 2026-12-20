@@ -59,7 +59,43 @@ const HALF_BOX_DEG = 0.1;
  * rendered as *a road and a description*, never as a line on a map.
  */
 const FIELDS =
-  "{incidents{properties{iconCategory,magnitudeOfDelay,delay,length,startTime,endTime,from,to,roadNumbers,events{description}}}}";
+  "{incidents{geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,delay,length,startTime,endTime,from,to,roadNumbers,events{description}}}}";
+
+/**
+ * The most points of an incident's line that are passed on.
+ *
+ * ⭐ The geometry is requested since note 54, because there is now something that draws it:
+ * the traffic layer of a profile's scene. ⚠️ It is thinned here, on the server, to the stretch
+ * of road and no finer. A provider's polyline follows every bend at a few metres; the scene
+ * draws an incident a few pixels long, so sixteen points say where it is and the rest would be
+ * the tens of kilobytes the comment above was written to avoid.
+ */
+export const MAX_PATH_POINTS = 16;
+
+/**
+ * An incident's line as `[[latitude, longitude], …]`, or `null` when the provider gave none.
+ *
+ * TomTom writes GeoJSON: a `Point` or a `LineString`, coordinates as `[longitude, latitude]`.
+ * Points that are not two finite numbers are dropped. The first and last are always kept, so
+ * the ends of the obstruction are the provider's own.
+ */
+export function pathOf(geometry) {
+  if (!geometry || !Array.isArray(geometry.coordinates)) return null;
+  const raw = geometry.type === "Point" ? [geometry.coordinates] : geometry.coordinates;
+  const points = [];
+  for (const c of raw) {
+    if (Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]) && Math.abs(c[1]) <= 90 && Math.abs(c[0]) <= 180) {
+      points.push([c[1], c[0]]);
+    }
+  }
+  if (!points.length) return null;
+  if (points.length <= MAX_PATH_POINTS) return points;
+  const out = [];
+  for (let k = 0; k < MAX_PATH_POINTS; k++) {
+    out.push(points[Math.round((k * (points.length - 1)) / (MAX_PATH_POINTS - 1))]);
+  }
+  return out;
+}
 
 /**
  * ⭐ TomTom's `iconCategory` is an integer enum; these are the names it stands for.
@@ -195,5 +231,7 @@ function normalise(incident) {
     description: events.length ? events.join("; ") : null,
     startTime: typeof p.startTime === "string" ? p.startTime : null,
     endTime: typeof p.endTime === "string" ? p.endTime : null,
+    // Where it is, for the scene's traffic layer. `null` when the provider sent no geometry.
+    path: pathOf(incident.geometry),
   };
 }

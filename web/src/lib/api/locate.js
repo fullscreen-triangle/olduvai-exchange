@@ -1,5 +1,6 @@
 import { forward } from "./upstream";
-import { authHeaders, readSession } from "./session";
+import { authHeaders, currentAccount, readSession } from "./session";
+import { parsePlaceParam } from "../profile/store.js";
 
 /**
  * Where the participant is, for any route that draws something around them.
@@ -19,8 +20,9 @@ import { authHeaders, readSession } from "./session";
 /**
  * Resolve the participant's folded position, or the reason there isn't one.
  *
- * Returns `{ok: true, at, estimate}` or `{ok: false, response}` where `response` is the already
- * formed refusal — the caller returns it unchanged.
+ * Returns `{ok: true, at, estimate, declared}` or `{ok: false, response}` where `response` is
+ * the already formed refusal — the caller returns it unchanged. `declared` is true when `at` is
+ * a profile's place and not the folded position (see the branch below).
  *
  * ⭐ Extracted when `terrain` became the second feed centred on the participant's position, and
  * needed *the same four checks in the same order*. Duplicating them would have been four chances
@@ -31,7 +33,7 @@ import { authHeaders, readSession } from "./session";
  * ⚠️ `blockedBy` values are unchanged from the weather implementation, because `RailPage` and
  * `GATES` already render them.
  */
-export async function locate(req, declaration, { centredOn }) {
+export async function locate(req, declaration, { centredOn, allowDeclared = false }) {
   // ⚠️ Checked here rather than by `requireSession`, which would 401. A signed-out visitor
   // looking at the page should be told what the page needs, not rejected by it — and
   // `blockedBy` is the vocabulary `RailPage` already renders.
@@ -52,6 +54,47 @@ export async function locate(req, declaration, { centredOn }) {
         declaration,
       },
     };
+  }
+
+  // ⭐ A profile's place, when the caller allows one and the request names one (`at=lat,lon`).
+  //
+  // The feeds were centred on the folded position and on nothing else, and the weather feed's
+  // header says why a coordinate from the query string was refused: a grid around a place
+  // nobody observed looked exactly like one around a measured position. Since note 54 a
+  // profile (note 48) is what the items are reported for, and its place is one the
+  // participant **declared**. That is a different thing from an observed position, so it is
+  // answered as a different thing: `declared: true`, no sigma, and every caller puts both in
+  // its `centre`, where the page prints "declared" beside the coordinates. It is offered only
+  // to a caller that asks for it (`allowDeclared`): a route from the holding still starts
+  // where the participant is.
+  //
+  // ⚠️ The account is confirmed with the server here. The folded-position branch below
+  // confirms it by asking the server for the position; this branch asks the server nothing
+  // else, so without the check a request with a made-up cookie would spend the exchange's
+  // provider keys.
+  if (allowDeclared && req.query?.at !== undefined) {
+    const place = parsePlaceParam(String(req.query.at));
+    if (!place) {
+      return {
+        ok: false,
+        response: {
+          blockedBy: "no-observations",
+          note: `${centredOn} was asked for a declared place, and \`at\` was not a latitude and a longitude ("lat,lon").`,
+          declaration,
+        },
+      };
+    }
+    if (!(await currentAccount(req))) {
+      return {
+        ok: false,
+        response: {
+          blockedBy: "no-session",
+          note: `${centredOn} is drawn for a signed-in participant, and this session is not one the server knows. Signing in is what this page is waiting on.`,
+          declaration,
+        },
+      };
+    }
+    return { ok: true, at: place, estimate: { sigma_m: null }, declared: true };
   }
 
   const position = await forward("/v1/position", { headers: authHeaders(req) });
@@ -92,5 +135,5 @@ export async function locate(req, declaration, { centredOn }) {
     };
   }
 
-  return { ok: true, at, estimate };
+  return { ok: true, at, estimate, declared: false };
 }

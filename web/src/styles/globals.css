@@ -3,21 +3,75 @@
 @tailwind utilities;
 
 /*
- * The site is permanently dark. These are the places a theme has to be asserted outside
- * Tailwind's utility classes — the document canvas, form-control chrome, scrollbars and
- * selection — because they paint before or outside React's tree.
+ * One palette, the one the DCAT-AP-PLUS extensions use.
+ *
+ * The exchange had a theme of its own: permanently dark, a rust accent, Montserrat. The
+ * extensions it mounts (geodcat-ap-plus-weather, geodcat-ap-plus-consumer) share another: the
+ * system's own type, a paper surface on a wash, one blue accent, and light or dark as the
+ * reader's system asks. The exchange now takes theirs, so a tool reads the same here as in the
+ * explorer it came from. The values are the weather explorer's (`ui/src/app/style.css`).
+ *
+ * ⚠️ Each colour is written twice: as `r g b` for Tailwind, which needs the channels apart to
+ * apply an opacity (`bg-dark/80`), and as a colour for plain CSS (`var(--ink)`). The Tailwind
+ * names kept their old words. `dark` is the page, `surface` a panel, `light` the text,
+ * `primary` the accent; in a light system `bg-dark` is therefore pale. Renaming them would
+ * have been a change to every component for no change on the screen.
  */
-@layer base {
-  :root {
-    color-scheme: dark;
-  }
+:root {
+  color-scheme: light dark;
+  --ink-rgb: 29 35 43;
+  --muted-rgb: 95 107 120;
+  --line-rgb: 221 227 233;
+  --paper-rgb: 255 255 255;
+  --wash-rgb: 245 247 249;
+  --raise-rgb: 236 240 244;
+  --accent-rgb: 31 111 235;
+  --accent-wash-rgb: 232 240 254;
+  --warn-rgb: 179 38 30;
+  --warn-wash-rgb: 253 236 234;
+  --ok-rgb: 26 127 55;
+  --hold-rgb: 154 103 0;
+  --ink: rgb(var(--ink-rgb));
+  --muted: rgb(var(--muted-rgb));
+  --line: rgb(var(--line-rgb));
+  --paper: rgb(var(--paper-rgb));
+  --wash: rgb(var(--wash-rgb));
+  --raise: rgb(var(--raise-rgb));
+  --accent: rgb(var(--accent-rgb));
+  --accent-wash: rgb(var(--accent-wash-rgb));
+  --warn: rgb(var(--warn-rgb));
+  --warn-wash: rgb(var(--warn-wash-rgb));
+  --ok: rgb(var(--ok-rgb));
+  --hold: rgb(var(--hold-rgb));
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink-rgb: 230 233 237;
+    --muted-rgb: 154 165 177;
+    --line-rgb: 46 54 64;
+    --paper-rgb: 22 27 34;
+    --wash-rgb: 13 17 23;
+    --raise-rgb: 28 35 46;
+    --accent-rgb: 88 166 255;
+    --accent-wash-rgb: 19 35 57;
+    --warn-rgb: 255 123 114;
+    --warn-wash-rgb: 45 21 23;
+    --ok-rgb: 63 185 80;
+    --hold-rgb: 210 153 34;
+  }
+}
+
+@layer base {
   html,
   body {
     @apply bg-dark text-light;
-    /* Painted on the root element so the browser has a dark canvas before first paint and
-       during overscroll, rather than a white flash at the edges. */
-    background-color: #0a0a0b;
+    font-family: var(--sans);
+    /* Painted on the root element so the browser has the page's colour before first paint and
+       during overscroll, rather than a flash of the other theme at the edges. */
+    background-color: var(--wash);
   }
 
   body {
@@ -30,7 +84,7 @@
 
   /* Firefox */
   * {
-    scrollbar-color: #26262b transparent;
+    scrollbar-color: var(--line) transparent;
     scrollbar-width: thin;
   }
 
@@ -44,10 +98,10 @@
   }
   ::-webkit-scrollbar-thumb {
     @apply rounded-full border-4 border-solid border-transparent bg-clip-padding;
-    background-color: #26262b;
+    background-color: var(--line);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: #3a3a42;
+    background-color: var(--muted);
   }
 
   /* Chrome's autofill overlay is a hardcoded pale yellow that ignores background-color.
@@ -55,15 +109,15 @@
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus {
-    -webkit-text-fill-color: #ececee;
-    -webkit-box-shadow: 0 0 0 1000px #141416 inset;
-    caret-color: #ececee;
+    -webkit-text-fill-color: var(--ink);
+    -webkit-box-shadow: 0 0 0 1000px var(--paper) inset;
+    caret-color: var(--ink);
     transition: background-color 9999s ease-in-out 0s;
   }
 
   :focus-visible {
     @apply outline-none ring-2 ring-primary/70 ring-offset-2;
-    --tw-ring-offset-color: #0a0a0b;
+    --tw-ring-offset-color: var(--wash);
   }
 }
 

@@ -144,7 +144,7 @@ export async function fetchWeatherGrid({ latitude, longitude }) {
   // in prose.
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(",")}&longitude=${lons.join(",")}` +
-    `&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m` +
+    `&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m` +
     `&timezone=auto`;
 
   const controller = new AbortController();
@@ -206,6 +206,9 @@ export async function fetchWeatherGrid({ latitude, longitude }) {
       humidity_pct: c.relative_humidity_2m ?? null,
       precipitation_mm: c.precipitation ?? null,
       wind_ms: c.wind_speed_10m ?? null,
+      // Degrees the wind blows FROM, clockwise from north, as the provider gives it. The scene
+      // draws the arrow the other way: the way the air is going.
+      wind_from_deg: typeof c.wind_direction_10m === "number" ? c.wind_direction_10m : null,
     });
   }
 

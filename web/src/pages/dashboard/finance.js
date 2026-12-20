@@ -11,7 +11,7 @@ import Workbench from "@/components/finance/workbench/Workbench";
  */
 export default function Page() {
   return (
-    <DashboardLayout title="Finance">
+    <DashboardLayout title="Finance" wide>
       <Workbench />
     </DashboardLayout>
   );

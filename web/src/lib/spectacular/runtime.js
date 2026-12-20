@@ -98,13 +98,14 @@ export function load() {
  * problem list into `el` (each problem with its JSON path), and this throws with the same
  * problems in the message, so a caller cannot mistake an undrawn chart for an empty one.
  *
- * ⭐ `theme: "dark"` is forced unless the spec names one. Left to itself the runtime follows
- * the operating system's colour scheme, and this site has one theme (see
- * `tailwind.config.js`): a light OS would get white panels on a black page.
+ * ⭐ No theme is set unless the spec names one. Left to itself the runtime follows the
+ * operating system's colour scheme, and since note 54 so does the page round it
+ * (`styles/globals.css`). While the site was dark only, `theme: "dark"` was forced here; kept,
+ * it would now put black panels on a pale page for a reader whose system is light.
  */
 export async function draw(el, spec, columns) {
   const { show } = await load();
-  const payload = { spec: { theme: "dark", ...spec }, columns: columns ?? null };
+  const payload = { spec, columns: columns ?? null };
   const { handle, problems } = await show(el, payload);
   if (!handle) {
     const text = problems.map((p) => `${p.path || "/"} ${p.message}`).join("; ");

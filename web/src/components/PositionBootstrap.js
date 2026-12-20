@@ -204,7 +204,8 @@ export default function PositionBootstrap() {
   if (outcome?.kind === "failed") {
     return (
       <Banner tone="warn">
-        {outcome.detail} Context pages that need a position will stay empty until one is recorded —
+        {outcome.detail} The pages under You stay empty until a position is recorded; the items of a
+        profile do not need one —
         you can add one by hand on the Position page.
       </Banner>
     );

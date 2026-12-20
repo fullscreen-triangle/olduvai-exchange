@@ -1,4 +1,5 @@
 import RailPage from "@/components/RailPage";
+import { satellitesAnswer } from "@/components/ext/answers";
 import ReadingsList from "@/components/ReadingsList";
 
 /**
@@ -39,7 +40,7 @@ import ReadingsList from "@/components/ReadingsList";
  */
 export default function Page() {
   return (
-    <RailPage>
+    <RailPage answer={satellitesAnswer}>
       {(data) => (
         <div className="space-y-6">
           <Sky detail={data?.detail} />

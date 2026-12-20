@@ -176,7 +176,8 @@ export default function WeatherGrid({ data }) {
       try {
         instance = new mapboxgl.Map({
           container: holder.current,
-          style: "mapbox://styles/mapbox/dark-v11",
+          // The map follows the reader's light or dark setting, as the page round it does.
+          style: `mapbox://styles/mapbox/${window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"}-v11`,
           bounds,
           fitBoundsOptions: { padding: 24 },
           // ⚠️ Mercator, not globe — the globe projection re-projects polygons while the camera
@@ -324,7 +325,7 @@ export default function WeatherGrid({ data }) {
         {cells.length} cells, each {(data.resolution_m / 1000).toFixed(1)} km tall at the
         provider&rsquo;s own grid points — {PROVENANCE_CAPTION[provenance] ?? provenance}. The gaps
         are deliberate: the provider sampled at these points and made no claim between them, so
-        nothing is drawn there. The dot is your position.
+        nothing is drawn there. {data.declaration?.centre?.declared ? "The dot is the profile\u2019s place, as declared." : "The dot is your position."}
       </p>
     </div>
   );

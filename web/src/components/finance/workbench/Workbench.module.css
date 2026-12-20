@@ -43,10 +43,10 @@
   --bad: #f48771;
   --warn: #cca700;
 
-  position: fixed;
-  /* Below the dashboard's top bar (components/TopBar.js, TOP_BAR_PX). */
-  inset: 56px 18px 0;
-  z-index: 5;
+  /* The page's column under the bar (components/DashboardLayout.js; the bar is 50px). */
+  position: relative;
+  height: calc(100vh - 50px);
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -267,11 +267,6 @@
 
    ⚠️ A wide table still scrolls sideways inside its own editor (`.paneBody`). A row of eight
    fields cannot be made to fit, and folding it would break the column headings it sits under. */
-@media (max-width: 639px) {
-  /* Edge to edge on a phone; a tablet keeps the margin the dashboard's edge tabs sit in. */
-  .wb { inset: 56px 0 0; }
-}
-
 @media (max-width: 1023px) {
   .wb { font-size: 14px; }
 

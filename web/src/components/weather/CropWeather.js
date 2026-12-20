@@ -36,17 +36,29 @@ import ProjectionColumns from "./ProjectionColumns";
  * the coordinates for editing — the grower's own field is the right point, and only the grower has
  * it.
  */
-export default function CropWeather() {
+export default function CropWeather({ profile: kept = null }) {
   const [request, setRequest] = useState("Weather for maize production near Gaborone");
   const [crop, setCrop] = useState("maize");
   const [candidates, setCandidates] = useState(null);
   const [place, setPlace] = useState(null);
-  const [profile, setProfile] = useState(null);
+  const [own, setProfile] = useState(null);
+  // ⭐ A kept profile (`lib/profile/store.js`) is the one reported for, and it is written on
+  // the Profiles page: steps 1 and 2 below are then not shown. Without one this is the
+  // three-step page it was.
+  const profile = kept ?? own;
   const [model, setModel] = useState("gfs_seamless");
   const [forecast, setForecast] = useState(null);
   const [report, setReport] = useState(null);
   const [engine, setEngine] = useState(null);
   const [status, setStatus] = useState(null); // {kind, text}
+
+  // A different profile, or an edit to this one, makes the report on screen someone else's.
+  const keptKey = kept ? JSON.stringify(kept) : null;
+  useEffect(() => {
+    setReport(null);
+    setForecast(null);
+    setStatus(null);
+  }, [keptKey]);
 
   useEffect(() => {
     load()
@@ -118,6 +130,7 @@ export default function CropWeather() {
 
   return (
     <div className="space-y-10">
+      {!kept && (
       <Section title="1 · Say what you grow, and where">
         <form onSubmit={read} className="flex flex-wrap gap-2">
           <input
@@ -168,8 +181,9 @@ export default function CropWeather() {
         )}
         {status && <Status {...status} />}
       </Section>
+      )}
 
-      {profile && (
+      {profile && !kept && (
         <Section title="2 · The profile">
           <p className="mb-4 text-[12px] leading-relaxed text-muted">
             {profile.place.name ?? "Entered point"} at {profile.place.latitude.toFixed(4)},{" "}
@@ -188,7 +202,7 @@ export default function CropWeather() {
       )}
 
       {profile && (
-        <Section title="3 · The report">
+        <Section title={kept ? "The report" : "3 · The report"}>
           <div className="flex flex-wrap items-center gap-2">
             <select className={INPUT} value={model} onChange={(e) => setModel(e.target.value)}>
               {Object.entries(MODELS).map(([k, m]) => (
@@ -205,6 +219,15 @@ export default function CropWeather() {
           <p className="mt-2 break-all text-[11px] text-muted/50">
             {ensembleUrl({ latitude: profile.place.latitude, longitude: profile.place.longitude, model })}
           </p>
+
+          {kept && problems.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-[13px] text-warn">
+              {problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          )}
+          {kept && status && <Status {...status} />}
 
           {report && (
             <div className="mt-6 space-y-8">
@@ -247,7 +270,7 @@ function safe(fn) {
   }
 }
 
-function Coordinates({ onUse }) {
+export function Coordinates({ onUse }) {
   const [lat, setLat] = useState("");
   const [lon, setLon] = useState("");
   const ok = Number.isFinite(Number(lat)) && Number.isFinite(Number(lon)) && lat !== "" && lon !== "" &&
@@ -269,7 +292,7 @@ function Coordinates({ onUse }) {
   );
 }
 
-function LoadProfile({ onLoad }) {
+export function LoadProfile({ onLoad }) {
   const [error, setError] = useState(null);
   return (
     <label className={`${BUTTON} cursor-pointer`}>
@@ -318,7 +341,7 @@ function ReportToWitness({ name, report }) {
   );
 }
 
-function Download({ name, type, text }) {
+export function Download({ name, type, text }) {
   return (
     <button
       type="button"
@@ -348,7 +371,7 @@ function Section({ title, children }) {
   );
 }
 
-function Status({ kind, text }) {
+export function Status({ kind, text }) {
   const colour = kind === "error" ? "text-[#d0604a]" : kind === "ok" ? "text-[#6ea87a]" : "text-muted";
   return <p className={`mt-3 text-[13px] ${colour}`}>{text}</p>;
 }

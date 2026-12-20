@@ -1,10 +1,9 @@
 import "@/styles/globals.css";
+import "@/styles/ext.css";
 import { AnimatePresence } from "framer-motion";
-import { Montserrat } from "next/font/google";
 import Head from "next/head";
 import { useRouter } from "next/router";
 
-const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-mont" });
 
 /**
  * There is no `<Footer />` and no theme provider.
@@ -24,7 +23,7 @@ export default function App({ Component, pageProps }) {
         <title>Olduvai Exchange</title>
       </Head>
       <main
-        className={`${montserrat.variable} min-h-screen w-full bg-dark font-mont text-light`}
+        className="min-h-screen w-full bg-dark font-mont text-light"
       >
         {/* No navigation is mounted here. The dashboard has its bar and two rails
             (`DashboardLayout`), and every public page has the site header and footer

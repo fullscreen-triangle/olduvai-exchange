@@ -116,8 +116,9 @@ export default function PositionMap({ estimate }) {
       try {
         instance = new mapboxgl.Map({
           container: holder.current,
-          // Dark, to sit inside the surrounding surface rather than glare out of it.
-          style: "mapbox://styles/mapbox/dark-v11",
+          // Light or dark with the reader's setting, to sit inside the surrounding surface
+          // rather than glare out of it.
+          style: `mapbox://styles/mapbox/${window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"}-v11`,
           center: [lng, lat],
           zoom: zoomFor(sigma ?? 200_000, lat),
           // ⚠️ Off. The globe projection animates on load and re-projects the disc polygon at

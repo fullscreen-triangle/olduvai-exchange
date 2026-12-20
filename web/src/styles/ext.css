@@ -1,0 +1,154 @@
+/*
+ * The extensions' interface, as classes.
+ *
+ * Copied from the two interfaces the exchange's engines came with:
+ *
+ *   - the weather explorer (geodcat-ap-plus-weather, `ui/src/app/style.css`): a bar, a list of
+ *     families, and a page that is a question, its inputs on the left and its answer on the
+ *     right, every quantity a band, every refusal a sentence;
+ *   - GeoDCAT Studio and the track consumer (geodcat-ap-plus-consumer, `studio/src/style.css`,
+ *     `ui/src/style.css`): the tabs under a heading, panels, tables, tags and legends.
+ *
+ * ⚠️ Every class has an `x-` in front. The originals are called `.grid`, `.body`, `.top` and
+ * `.label`, and this stylesheet is loaded beside Tailwind, where `grid` is a utility that
+ * forty components use. The look is theirs; the names had to be ours.
+ *
+ * The colours are the variables in `globals.css`.
+ */
+
+.x-app { min-height: 100vh; font: 15px/1.5 var(--sans); color: var(--ink); background: var(--wash); }
+.x-app code, .x-app pre, .x-mono { font-family: var(--mono); font-size: 13px; }
+.x-muted { color: var(--muted); }
+.x-small { font-size: 12px; }
+
+/* ------------------------------------------------ the bar */
+.x-top { display: flex; align-items: center; gap: 0.9rem; height: 50px; padding: 0 1.2rem; background: var(--paper); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+.x-top-space { flex: 1 1 auto; min-width: 0; }
+/* The search box and the account button are fixed at the right of the bar. */
+.x-top-reserved { flex: 0 0 13.5rem; }
+.x-brand { display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; white-space: nowrap; color: var(--ink); text-decoration: none; }
+.x-brand strong { font-weight: 600; }
+.x-logo { width: 20px; height: 20px; border-radius: 5px; background: var(--accent); display: inline-block; align-self: center; flex: 0 0 auto; }
+.x-ws { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.x-ws select { max-width: 22rem; min-width: 0; }
+.x-app button.x-menu { display: none; font: inherit; font-size: 13px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; flex: 0 0 auto; }
+.x-app button.x-menu.x-always { display: inline-flex; }
+
+/* ------------------------------------------------ the body: families, then the page */
+.x-body { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: calc(100vh - 50px); }
+.x-body.x-wide { grid-template-columns: minmax(0, 1fr); }
+.x-families { border-right: 1px solid var(--line); background: var(--paper); padding: 0.6rem 0 2rem; overflow-y: auto; max-height: calc(100vh - 50px); position: sticky; top: 50px; }
+.x-families.x-shut { display: none; }
+.x-families h3 { margin: 0.9rem 1rem 0.2rem; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.x-families h3 small { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 11px; opacity: 0.8; }
+.x-families ul { list-style: none; margin: 0; padding: 0; }
+.x-families a { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.15rem 1rem; color: var(--ink); text-decoration: none; font-size: 14px; }
+.x-families a:hover { background: var(--wash); }
+.x-families a.on { background: var(--accent-wash); color: var(--accent); border-left: 3px solid var(--accent); padding-left: calc(1rem - 3px); }
+.x-families a .x-mark { font-size: 11px; color: var(--muted); }
+.x-main { padding: 1.2rem 1.6rem 3rem; max-width: 1200px; min-width: 0; }
+.x-main.x-full { max-width: none; padding: 0; }
+
+.x-app h1.x-h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
+.x-app h2.x-h2 { font-size: 1rem; font-weight: 600; margin: 0 0 0.6rem; }
+.x-title { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.x-badge { font-size: 12px; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--wash); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.x-badge.x-accent { color: var(--accent); }
+.x-badge.x-dashed { border-style: dashed; }
+.x-question { font-size: 1.05rem; margin: 0.4rem 0; }
+.x-method { color: var(--muted); margin: 0 0 0.6rem; max-width: 62rem; }
+.x-app details.x-details { margin-bottom: 1rem; }
+.x-app details.x-details > summary { cursor: pointer; color: var(--muted); }
+.x-chips { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.x-chips li { font-family: var(--mono); font-size: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 0 0.4rem; }
+
+/* ------------------------------------------------ tabs under a heading (Studio) */
+.x-tabs { display: flex; gap: 2px; margin: 0.8rem 0 1rem; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.x-tabs a, .x-tabs button { font: inherit; font-size: 14px; border: 0; border-bottom: 2px solid transparent; background: none; padding: 6px 12px; color: var(--muted); cursor: pointer; text-decoration: none; white-space: nowrap; }
+.x-tabs a.on, .x-tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+
+/* ------------------------------------------------ inputs | answer */
+.x-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.x-inputs, .x-result, .x-panel { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; min-width: 0; }
+.x-result { position: sticky; top: 64px; }
+.x-panel { margin-bottom: 1rem; }
+.x-field { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.x-field:first-of-type { border-top: none; }
+.x-label { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; margin-bottom: 0.3rem; }
+.x-label .x-name { font-weight: 600; font-family: var(--mono); font-size: 13px; }
+.x-label .x-unit { color: var(--accent); font-size: 13px; }
+.x-label .x-doc, .x-values dt .x-doc { color: var(--muted); font-size: 13px; font-weight: normal; }
+.x-pair { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.x-dash { color: var(--muted); }
+.x-app input.x-in, .x-app select.x-in, .x-app textarea.x-in { font-family: var(--mono); font-size: 13px; background: var(--wash); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 0.3rem 0.45rem; min-width: 0; max-width: 100%; }
+.x-app input.x-in[type="number"] { width: 9.5rem; }
+.x-app input.x-in:disabled { opacity: 0.5; }
+.x-app input.x-in:focus, .x-app select.x-in:focus, .x-app textarea.x-in:focus { outline: 2px solid var(--accent); outline-offset: -1px; box-shadow: none; }
+.x-typical { color: var(--muted); font-size: 12px; margin-top: 0.15rem; }
+.x-values { margin: 0; }
+.x-values dt { font-family: var(--mono); font-size: 13px; font-weight: 600; margin-top: 0.6rem; display: flex; flex-direction: column; }
+.x-values dt:first-child { margin-top: 0; }
+.x-values dt .x-doc { font-family: var(--sans); }
+.x-values dd { margin: 0.15rem 0 0; }
+.x-band { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.x-width { color: var(--muted); font-size: 12px; margin-left: 0.6rem; }
+.x-yes { color: var(--ok); font-weight: 600; }
+.x-no { color: var(--warn); font-weight: 600; }
+.x-held { color: var(--hold); font-weight: 600; }
+.x-refusal { background: var(--warn-wash); border: 1px solid var(--line); border-radius: 6px; padding: 0.7rem 0.8rem; }
+.x-refusal p { margin: 0.4rem 0; }
+.x-chip { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 0 0.45rem; border-radius: 4px; margin-right: 0.3rem; border: 1px solid var(--warn); color: var(--warn); }
+.x-chip.x-blocker { border-color: var(--muted); color: var(--muted); }
+.x-sentence { display: block; color: var(--muted); font-size: 12px; word-break: break-word; margin-top: 0.3rem; }
+.x-errors { color: var(--warn); font-size: 13px; padding-left: 1.1rem; }
+
+/* ------------------------------------------------ tables, facts, tags, legends */
+.x-app table.x-table { border-collapse: collapse; width: 100%; background: var(--paper); border: 1px solid var(--line); font-size: 13px; }
+.x-table th, .x-table td { text-align: left; vertical-align: top; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); }
+.x-table th { background: var(--wash); font-weight: 600; }
+.x-table td.x-num, .x-table th.x-num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.x-scroll { overflow-x: auto; }
+.x-facts { display: grid; grid-template-columns: 8rem 1fr; gap: 0.15rem 0.8rem; margin: 0.3rem 0 0.6rem; font-size: 14px; }
+.x-facts dt { color: var(--muted); }
+.x-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.x-tag { display: inline-block; padding: 0 0.45rem; margin: 0 0.3rem 0.2rem 0; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; }
+.x-tag.x-accent { border-color: var(--accent); color: var(--accent); }
+.x-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.4rem 0; font-size: 12px; color: var(--muted); }
+.x-legend i { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; margin-right: 0.35rem; vertical-align: -0.1rem; }
+.x-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.6rem 0; align-items: center; }
+.x-app button.x-btn, .x-app a.x-btn, .x-app label.x-btn { font: inherit; font-size: 13px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.8rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.x-app button.x-btn:hover, .x-app a.x-btn:hover, .x-app label.x-btn:hover { border-color: var(--accent); }
+.x-app button.x-btn:disabled { opacity: 0.5; cursor: default; }
+.x-app button.x-btn.on { background: var(--accent-wash); border-color: var(--accent); color: var(--accent); }
+.x-app button.x-btn.x-primary, .x-app a.x-btn.x-primary { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+.x-seg { display: inline-flex; }
+.x-seg .x-btn { border-radius: 0; margin-left: -1px; }
+.x-seg .x-btn:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.x-seg .x-btn:last-child { border-radius: 0 6px 6px 0; }
+.x-app pre.x-rdf { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; overflow: auto; max-height: 70vh; margin: 0; }
+.x-toggle { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--ink); font-size: 13px; cursor: pointer; }
+
+/* ------------------------------------------------ the scene */
+.x-scene { position: relative; width: 100%; height: min(68vh, 640px); min-height: 320px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; }
+.x-scene canvas { display: block; }
+.x-scene-note { position: absolute; left: 0.6rem; bottom: 0.5rem; font-size: 11px; color: var(--muted); background: rgb(var(--paper-rgb) / 0.8); padding: 0 0.3rem; border-radius: 3px; pointer-events: none; }
+
+/* ------------------------------------------------ narrow screens */
+@media (max-width: 900px) {
+  .x-grid, .x-body { grid-template-columns: minmax(0, 1fr); }
+  .x-result { position: static; }
+  .x-top { padding: 0 0.7rem; gap: 0.5rem; }
+  .x-top-reserved { flex-basis: 5.6rem; }
+  .x-brand .x-muted { display: none; }
+  .x-app button.x-menu { display: inline-flex; }
+  .x-families { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); display: none; }
+  .x-families.open { display: block; }
+  .x-families a { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+  .x-main { padding: 1rem 0.9rem 3rem; }
+  .x-ws select { max-width: 9.5rem; }
+  .x-facts { grid-template-columns: 6rem 1fr; }
+}
+@media (max-width: 480px) {
+  .x-brand strong { display: none; }
+  .x-app input.x-in[type="number"] { width: 7.2rem; }
+}

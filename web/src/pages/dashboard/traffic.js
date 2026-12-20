@@ -1,4 +1,5 @@
 import RailPage from "@/components/RailPage";
+import { trafficAnswer } from "@/components/ext/answers";
 import TrafficList from "@/components/TrafficList";
 
 /**
@@ -7,5 +8,5 @@ import TrafficList from "@/components/TrafficList";
  * `components/RailPage.js` for why the blocked state is designed rather than defaulted.
  */
 export default function Page() {
-  return <RailPage>{(data) => <TrafficList data={data} />}</RailPage>;
+  return <RailPage answer={trafficAnswer}>{(data) => <TrafficList data={data} />}</RailPage>;
 }

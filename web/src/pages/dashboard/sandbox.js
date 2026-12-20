@@ -40,7 +40,7 @@ import Sandbox from "@/components/Sandbox";
 export default function Page() {
   return (
     <DashboardLayout title="Sandbox">
-      <div className="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 pb-24 pt-24 sm:px-8 sm:pt-32">
+      <div className="mx-auto flex w-full max-w-5xl flex-col px-4 pb-16 pt-6 sm:px-8">
         <div className="animate-fade-in">
           <h1 className="text-2xl font-normal tracking-tight text-light">Sandbox</h1>
           <p className="mt-1.5 text-sm text-muted">

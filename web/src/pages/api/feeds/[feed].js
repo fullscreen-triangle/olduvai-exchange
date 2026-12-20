@@ -238,6 +238,11 @@ export default async function handler(req, res) {
  *
  * ⚠️ So an unlocated participant gets `no-observations`, not a grid around a guess.
  *
+ * ⭐ Since note 54 there is one coordinate this route does take: `at=lat,lon`, the place of the
+ * profile the page is reporting for. The objection above was that the two drawings would look
+ * the same. They no longer do: the answer says `centre.declared: true` and carries no sigma,
+ * and the page prints "declared" beside the coordinates. `lib/api/locate.js` has the branch.
+ *
  * # ⚠️ The uninformed prior is not a location
  *
  * `/v1/position` answers `200` even with an empty log, returning the seed coordinate at a 200 km
@@ -260,9 +265,9 @@ async function weather(req, res, spec, feed) {
     readings: [],
   };
 
-  const located = await locate(req, declaration, { centredOn: "The grid" });
+  const located = await locate(req, declaration, { centredOn: "The grid", allowDeclared: true });
   if (!located.ok) return notImplemented(res, located.response);
-  const { at, estimate } = located;
+  const { at, estimate, declared } = located;
 
   const grid = await fetchWeatherGrid({ latitude: at.latitude, longitude: at.longitude });
 
@@ -294,6 +299,8 @@ async function weather(req, res, spec, feed) {
           latitude: at.latitude,
           longitude: at.longitude,
           sigma_m: estimate.sigma_m ?? null,
+          // A profile's place (`at=`), not the folded position: see `lib/api/locate.js`.
+          declared,
         },
       },
     },
@@ -346,9 +353,9 @@ async function terrain(req, res, spec, feed) {
     readings: [],
   };
 
-  const located = await locate(req, declaration, { centredOn: "The elevation sample" });
+  const located = await locate(req, declaration, { centredOn: "The elevation sample", allowDeclared: true });
   if (!located.ok) return notImplemented(res, located.response);
-  const { at, estimate } = located;
+  const { at, estimate, declared } = located;
 
   const dem = await fetchElevationGrid({ latitude: at.latitude, longitude: at.longitude });
 
@@ -379,6 +386,8 @@ async function terrain(req, res, spec, feed) {
           latitude: at.latitude,
           longitude: at.longitude,
           sigma_m,
+          // A profile's place (`at=`), not the folded position: see `lib/api/locate.js`.
+          declared,
         },
         // ⭐ The fact that governs how the rest should be read. See the doc above.
         sigma_exceeds_sample:
@@ -410,9 +419,9 @@ async function traffic(req, res, spec, feed) {
     readings: [],
   };
 
-  const located = await locate(req, declaration, { centredOn: "The traffic box" });
+  const located = await locate(req, declaration, { centredOn: "The traffic box", allowDeclared: true });
   if (!located.ok) return notImplemented(res, located.response);
-  const { at, estimate } = located;
+  const { at, estimate, declared } = located;
 
   const incidents = await fetchIncidents({ latitude: at.latitude, longitude: at.longitude });
 
@@ -441,6 +450,8 @@ async function traffic(req, res, spec, feed) {
           latitude: at.latitude,
           longitude: at.longitude,
           sigma_m: estimate.sigma_m ?? null,
+          // A profile's place (`at=`), not the folded position: see `lib/api/locate.js`.
+          declared,
         },
       },
     },

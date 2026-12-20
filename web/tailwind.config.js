@@ -4,31 +4,37 @@ const { fontFamily } = require("tailwindcss/defaultTheme");
 module.exports = {
   content: ["./src/**/*.{js,ts,jsx,tsx}"],
 
-  // ⭐ Not "class", and not "media" — the `dark:` variant is switched off entirely.
+  // ⭐ Not "class", and not "media": the `dark:` variant is switched off entirely.
   //
-  // The site has one theme. If the variant still existed, `dark:` classes would be
-  // authorable and would silently never match, which is the worst of the options: styles
-  // that look intentional in the source and do nothing in the browser. Disabling it makes
-  // any leftover `dark:` an unknown-variant build error instead.
+  // The site follows the system's light or dark setting, and it does so in one place: the
+  // colour variables in `styles/globals.css` change under `prefers-color-scheme`. A component
+  // never names a theme. If the variant still existed, `dark:` classes would be a second way
+  // to say it, and the two would disagree. Disabling it makes any `dark:` an unknown-variant
+  // build error instead.
   darkMode: [],
 
   theme: {
     extend: {
       fontFamily: {
-        mont: ["var(--font-mont)", ...fontFamily.sans],
+        // The system's own type, as the extensions use. The name is kept for the classes
+        // that carry it.
+        mont: ["system-ui", "-apple-system", "Segoe UI", "Roboto", ...fontFamily.sans],
+        mono: ["ui-monospace", "Cascadia Code", "Consolas", ...fontFamily.mono],
       },
       colors: {
-        // A near-black rather than pure #000: on OLED, pure black against dim text makes
-        // the smearing on scroll much more visible, and it leaves no room for a surface
-        // that reads as *behind* the page.
-        dark: "#0a0a0b",
-        surface: "#141416",
-        surfaceHover: "#1c1c20",
-        border: "#26262b",
-        light: "#ececee",
-        muted: "#8a8a94",
-        primary: "#c2703f",
-        primaryDark: "#e0accd",
+        // The extensions' palette, from the variables in `styles/globals.css`. The names are
+        // the old theme's: `dark` is the page, `surface` a panel, `light` the text.
+        dark: "rgb(var(--wash-rgb) / <alpha-value>)",
+        surface: "rgb(var(--paper-rgb) / <alpha-value>)",
+        surfaceHover: "rgb(var(--raise-rgb) / <alpha-value>)",
+        border: "rgb(var(--line-rgb) / <alpha-value>)",
+        light: "rgb(var(--ink-rgb) / <alpha-value>)",
+        muted: "rgb(var(--muted-rgb) / <alpha-value>)",
+        primary: "rgb(var(--accent-rgb) / <alpha-value>)",
+        primaryDark: "rgb(var(--accent-rgb) / <alpha-value>)",
+        wash: "rgb(var(--accent-wash-rgb) / <alpha-value>)",
+        warn: "rgb(var(--warn-rgb) / <alpha-value>)",
+        ok: "rgb(var(--ok-rgb) / <alpha-value>)",
       },
       animation: {
         "spin-slow": "spin 8s linear infinite",

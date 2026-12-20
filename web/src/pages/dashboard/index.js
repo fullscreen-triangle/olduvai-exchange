@@ -53,7 +53,7 @@ export default function Dashboard() {
 
   return (
     <DashboardLayout>
-      <div className="flex min-h-screen w-full flex-col items-center justify-center px-4 py-24 sm:px-8">
+      <div className="flex min-h-[calc(100vh-50px)] w-full flex-col items-center justify-center px-4 py-12 sm:px-8">
         <div className="w-full max-w-2xl animate-fade-in">
           <h1 className="mb-8 text-center text-2xl font-normal tracking-tight text-light sm:text-3xl">
             What are you bringing to market?

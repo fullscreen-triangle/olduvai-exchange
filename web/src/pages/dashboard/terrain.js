@@ -1,4 +1,5 @@
 import RailPage from "@/components/RailPage";
+import { terrainAnswer } from "@/components/ext/answers";
 import TerrainGrid from "@/components/TerrainGrid";
 
 /**
@@ -39,5 +40,5 @@ import TerrainGrid from "@/components/TerrainGrid";
  * a coloured hillside, or the drawing gets read as a survey of their field.
  */
 export default function Page() {
-  return <RailPage>{(data) => <TerrainGrid data={data} />}</RailPage>;
+  return <RailPage answer={terrainAnswer}>{(data) => <TerrainGrid data={data} />}</RailPage>;
 }

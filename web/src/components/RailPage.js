@@ -1,45 +1,79 @@
 import GateReference from "@/components/GateReference";
 import Assistant from "@/components/Assistant";
 import DashboardLayout from "@/components/DashboardLayout";
+import ProfileRdf from "@/components/ext/ProfileRdf";
+import { Field, PlaceFields, Refusal, Tabs, Title, Values } from "@/components/ext/parts";
 import { GATES, findEntry } from "@/lib/navigation";
+import { ITEMS, PROFILES_HREF, familyOf, labelOf } from "@/lib/profile/items";
+import { placeParam } from "@/lib/profile/store";
+import useProfiles from "@/lib/profile/useProfiles";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 
+// ⚠️ In the browser only: the scene is WebGL, and three.js reaches for `window` on import.
+const ProfileScene = dynamic(() => import("@/components/scene/ProfileScene"), {
+  ssr: false,
+  loading: () => <p className="x-muted">Loading the scene…</p>,
+});
+
 /**
- * A rail page: fetches its own endpoint and renders whatever comes back — including,
- * usually, the reason nothing did.
+ * A page of the list: it asks its own endpoint and prints whatever comes back, which is
+ * often the reason nothing did.
+ *
+ * # ⭐ Its form is the extensions' tool page
+ *
+ * A heading with badges, the question, the method, then two columns: what the answer was
+ * asked with on the left, the answer on the right (`components/ext/parts.js`). A page that
+ * cannot answer prints a refusal in the same place an answer would be: what it is, what
+ * blocks it, what it needs.
+ *
+ * # ⭐ An item is asked for the selected profile
+ *
+ * A page listed in `lib/profile/items.js:ITEMS` is an item of a profile. It is asked for the
+ * profile's place (`?at=lat,lon`), not for the participant's folded position, and it says so:
+ * the inputs are the profile's, and the answer's centre comes back `declared`. With no profile
+ * there is nothing to ask for, and the page says that in place of an answer.
+ *
+ * Such a page has two more views of the same profile: the **scene**, where the item is one
+ * layer over the profile's ground, and the profile as **RDF**.
  *
  * # ⭐ Why the blocked state is designed rather than defaulted
  *
- * Every one of these pages is currently blocked, so the empty state *is* the page. The
- * temptation is a spinner or a "coming soon" card. Both are worse than the truth:
+ * Many of these pages are blocked, so the empty state *is* the page. The temptation is a
+ * spinner or a "coming soon" card. Both are worse than the truth:
  *
  *   - a spinner implies the data is on its way, and it is not;
  *   - "coming soon" implies the only missing ingredient is time, when what is actually
  *     missing is a measurement that is allowed to come back negative and change the design.
  *
  * So a blocked page names its gate, explains why that gate exists, and cites the note. That
- * is a page someone can act on: they know whether to wait, to run the cohesion test, or to
- * go and choose a weather provider.
+ * is a page someone can act on.
  *
  * # It really does fetch
  *
  * It would be simpler to render `GATES[entry.blockedBy]` statically and skip the request.
  * But then the day an endpoint starts answering, every page would still show its gate and
  * nobody would notice for a week. Fetching means these pages light up on their own.
+ *
+ * Props: `children(data)` draws the answer in full, under the two columns; `answer(data)`
+ * gives the rows of the short answer (`components/ext/answers.js`).
  */
-export default function RailPage({ children }) {
+export default function RailPage({ children, answer }) {
   const router = useRouter();
   const entry = findEntry(router.pathname);
+  const item = ITEMS[router.pathname] ?? null;
+  const family = familyOf(router.pathname);
+  const { ready, selected: profile } = useProfiles();
   const [state, setState] = useState({ status: "loading" });
   /**
    * ⚠️ Bumped when a position is recorded, to re-run the fetch below.
    *
    * ⭐ Without this, a page open while `PositionBootstrap` acquires a fix keeps showing
-   * "nothing observed yet" until the next navigation — the data arrived and the page still
-   * reported its absence, which is the failure mode most likely to be read as "it does not
-   * work". Every left-rail view is centred on the folded position, so a new fix invalidates
-   * all of them.
+   * "nothing observed yet" until the next navigation: the data arrived and the page still
+   * reported its absence. The pages under You are centred on the folded position, so a new
+   * fix invalidates them.
    */
   const [generation, setGeneration] = useState(0);
 
@@ -49,173 +83,187 @@ export default function RailPage({ children }) {
     return () => window.removeEventListener("olduvai:position-recorded", bump);
   }, []);
 
-  useEffect(() => {
-    if (!entry) return;
-    let cancelled = false;
+  // An item that reads the profile's place is asked for that place, and waits for a profile.
+  const placed = !!item && item.reads.includes("place");
+  const at = placed && profile ? placeParam(profile.place) : null;
+  const url = !entry ? null : placed ? (at ? `${entry.api}?at=${at}` : null) : entry.api;
+  const waiting = placed && !ready;
+  const noProfile = placed && ready && !profile;
 
-    fetch(entry.api)
+  useEffect(() => {
+    if (!url) return;
+    let cancelled = false;
+    setState({ status: "loading" });
+
+    fetch(url)
       .then(async (r) => ({ status: r.status, body: await r.json() }))
       .then(({ body }) => {
         if (cancelled) return;
-        setState(
-          body.ok
-            ? { status: "ready", data: body.data }
-            : { status: "blocked", body }
-        );
+        setState(body.ok ? { status: "ready", data: body.data } : { status: "blocked", body });
       })
       .catch(() => {
-        // The BFF itself is unreachable — dev server down, or offline.
         if (!cancelled) setState({ status: "offline" });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [entry, generation]);
+  }, [url, generation]);
 
   if (!entry) return null;
 
-  /**
-   * Prefer the gate the server named: it knows which of several gates actually bit. The
-   * manifest's `blockedBy` is the fallback for when the BFF cannot be reached at all.
-   *
-   * ⚠️ **`unauthenticated` is mapped first, because the fallback actively lies about it.**
-   * `requireSession` answers 401 with `{ok: false, reason: "unauthenticated"}` and **no
-   * `blockedBy`** — so the chain below fell through to the manifest's value and rendered
-   * *"Nothing observed yet"* to a reader who was simply not signed in. ⭐ That is the same
-   * mislabel `feeds/[feed].js` made in its own signed-out branch, arrived at independently by
-   * a different mechanism, which is why it is corrected in both places: fixing only the feed
-   * would leave `observe/*` and `position` still saying it.
-   */
+  // ⚠️ A response that says who is asking outranks the manifest's guess at why the page is
+  // empty: signed out, the page is waiting on a sign-in and on nothing else.
   const gateKey =
-    state.body?.reason === "unauthenticated"
-      ? "no-session"
-      : state.body?.blockedBy ?? entry.blockedBy;
+    state.body?.reason === "unauthenticated" ? "no-session" : state.body?.blockedBy ?? entry.blockedBy;
   const gate = GATES[gateKey];
-
-  // ⭐ The same declaration, whichever state produced it. A blocked route puts it beside the
-  // gate; a live one puts it inside `data`. Reading both here means the view has exactly one
-  // notion of "what this reading is", which is the property that stops the caption and the
-  // drawing disagreeing.
   const declaration = state.body?.declaration ?? state.data?.declaration ?? null;
+  const label = labelOf(router.pathname);
+
+  const tabs = item && profile ? [
+    { id: "report", label: "Report" },
+    { id: "scene", label: "Scene" },
+    { id: "rdf", label: "RDF" },
+  ] : null;
+  const tab = tabs?.some((t) => t.id === router.query.tab) ? router.query.tab : "report";
 
   return (
-    <DashboardLayout title={entry.label}>
-      {/* Top-aligned rather than vertically centred: with the agent mounted below, the page
-          is now taller than the viewport, and centring content that overflows pushes the
-          heading off the top of the screen. */}
-      <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-4 pb-24 pt-24 sm:px-8 sm:pt-32">
-        <div className="animate-fade-in">
-          <h1 className="text-2xl font-normal tracking-tight text-light">
-            {entry.label}
-          </h1>
-          <p className="mt-1.5 text-sm text-muted">{entry.blurb}</p>
+    <DashboardLayout title={label}>
+      <main className="x-main">
+        <Title
+          badges={[
+            family && { text: family.label.toLowerCase(), title: family.of },
+            item && { text: item.band, accent: item.band !== "none", dashed: item.band === "none", title: "the kind of answer this is" },
+            declaration?.centre?.declared && { text: "declared place", title: "The place is the profile's, as declared. It is not an observed position." },
+          ]}
+        >
+          {label}
+        </Title>
+        <p className="x-question">{item?.question ?? entry.blurb}</p>
+        {item && <p className="x-method">{item.method}</p>}
+        {declaration?.units && Object.keys(declaration.units).length > 0 && (
+          <details className="x-details">
+            <summary>Units read ({Object.keys(declaration.units).length})</summary>
+            <ul className="x-chips">
+              {Object.entries(declaration.units).map(([k, v]) => (
+                <li key={k}>
+                  {k} ({v})
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
 
-          <div className="mt-8">
-            {state.status === "loading" && (
-              <p className="text-sm text-muted/60" aria-live="polite">
-                Checking…
-              </p>
-            )}
+        {tabs && <Tabs tabs={tabs} current={tab} hrefFor={(id) => ({ pathname: router.pathname, query: id === "report" ? {} : { tab: id } })} />}
 
-            {state.status === "offline" && (
-              <Panel label="Not reachable">
-                <p className="text-sm leading-relaxed text-muted">
-                  The application server did not respond. Nothing is wrong with the
-                  exchange; this page could not ask it anything.
-                </p>
-              </Panel>
-            )}
+        {tab === "scene" && profile && (
+          <ProfileScene profile={profile} focus={item.layer} seed={state.status === "ready" && item.layer ? { [item.layer]: state.data } : null} />
+        )}
 
-            {state.status === "blocked" && gate && (
-              <Panel label={gate.title}>
-                <p className="text-sm leading-relaxed text-muted">{gate.detail}</p>
-                {state.body?.note && (
-                  <p className="mt-3 text-sm leading-relaxed text-muted/80">
-                    {state.body.note}
+        {tab === "rdf" && profile && <ProfileRdf profile={profile} />}
+
+        {tab === "report" && (
+          <>
+            <div className="x-grid">
+              <section className="x-inputs" aria-label="Inputs">
+                <h2 className="x-h2">{item ? "Inputs" : "Declared as"}</h2>
+                {item && profile && (
+                  <>
+                    <Field name="profile" doc="what this item is reported for">
+                      <span>{profile.title}</span>{" "}
+                      <Link href={PROFILES_HREF} className="x-small" style={{ color: "var(--accent)" }}>
+                        change
+                      </Link>
+                    </Field>
+                    {item.reads.includes("place") && <PlaceFields place={profile.place} />}
+                    {item.reads.includes("crop") && (
+                      <Field name="crop" doc="what the profile grows">
+                        <span>{profile.crop?.label ?? "none: this profile is a place only"}</span>
+                      </Field>
+                    )}
+                  </>
+                )}
+                {item && noProfile && (
+                  <p className="x-muted">
+                    No profile is selected, so there is no place to ask for.{" "}
+                    <Link href={PROFILES_HREF} style={{ color: "var(--accent)" }}>
+                      Write a profile
+                    </Link>
+                    .
                   </p>
                 )}
-                <GateReference gate={gate} />
-              </Panel>
-            )}
+                {/* A blocked page still knows its own units and provenance, and stating them is
+                    not filler: `asserted` is the fact that this reading would never carry
+                    evidential weight, whoever ends up providing it. ⚠️ It is printed in both
+                    states. Printed only when blocked, the provenance vanished exactly when
+                    data arrived, and a drawn cell with no provenance beside it is the
+                    readable-as-evidence case this page exists to prevent. */}
+                {declaration && <Declaration declaration={declaration} />}
+                {!item && !declaration && <p className="x-muted">Nothing is declared until the page answers.</p>}
+              </section>
 
-            {/* A blocked feed still knows its own units and provenance, and stating them is
-                not filler — `source: asserted` is the fact that this reading would never
-                carry evidential weight, whoever ends up providing it.
+              <section className="x-result" aria-label="Answer" aria-live="polite">
+                <h2 className="x-h2">Answer</h2>
+                {(waiting || (url && state.status === "loading")) && <p className="x-muted">Asking…</p>}
 
-                ⚠️ **This used to be the only place a `Declaration` rendered**, gated on
-                `status === "blocked"`, and that was note 34 §5's shape in a new spot: true of
-                every caller at the time it was written, false the moment one answered. The
-                consequence was backwards — the provenance chrome vanished exactly when data
-                arrived, so a page stated what its reading would constrain right up until it
-                constrained something. A drawn cell with no provenance beside it is the
-                readable-as-evidence case this whole rail exists to prevent, so the
-                declaration now renders in both states. */}
-            {declaration && <Declaration declaration={declaration} />}
+                {noProfile && (
+                  <Refusal label="absent" blocker="profile" needs="a profile: a place, and what matters there. Write one on the Profiles page.">
+                    <p>
+                      <Link href={PROFILES_HREF} className="x-btn x-primary">
+                        New profile…
+                      </Link>
+                    </p>
+                  </Refusal>
+                )}
 
-            {state.status === "blocked" && !gate && (
-              <Panel label="Unavailable">
-                <p className="text-sm leading-relaxed text-muted">
-                  {state.body?.detail ?? "This view returned no data."}
-                </p>
-              </Panel>
-            )}
+                {state.status === "offline" && (
+                  <Refusal
+                    label="not reachable"
+                    blocker="engine"
+                    needs="the application server to answer. Nothing is wrong with the exchange; this page could not ask it anything."
+                  />
+                )}
+
+                {state.status === "blocked" && gate && (
+                  <Refusal label={gate.title} blocker={gateKey} needs={gate.detail} sentence={state.body?.note}>
+                    <GateReference gate={gate} />
+                  </Refusal>
+                )}
+
+                {state.status === "blocked" && !gate && (
+                  <Refusal label="unavailable" blocker={state.body?.reason ?? "unknown"} needs={state.body?.detail ?? "an answer from this view, which returned none."} />
+                )}
+
+                {state.status === "ready" && answer && <Values rows={answer(state.data)} />}
+                {state.status === "ready" && !answer && <p className="x-muted">{children ? "Answered. The readings are drawn below." : "Answered; nothing is drawn for it yet."}</p>}
+              </section>
+            </div>
 
             {/* ⚠️ Below the declaration, never above it, and the order is not cosmetic. Above
-                it the drawing is the page and the constraint statement is a footnote — and the
+                it the drawing is the page and the constraint statement is a footnote, and the
                 statement is the part that stops a corridor being read as a place, or a grid
                 cell as a measurement of the field inside it. */}
-            {state.status === "ready" && children?.(state.data)}
-          </div>
+            {state.status === "ready" && children && <div style={{ marginTop: "1.2rem" }}>{children(state.data)}</div>}
+          </>
+        )}
 
-          {/* ⭐ The agent instance for this page — `notes/31` item 1: every linked page in
-              the sidebars is an instance of the home page model. It is the same component
-              and the same pipeline as the centre composer; the only thing that differs is
-              the pathname it sends, which the server turns into a domain and a specialist.
+        {/* ⭐ The agent instance for this page: every page of the list is an instance of the
+            home page's model (`notes/31` item 1). It is the same component and the same
+            pipeline; what differs is the pathname it sends, which the server turns into a
+            domain and a specialist.
 
-              ⚠️ It is here even though the page above it is blocked, and that is the point
-              rather than an oversight. The agent is told, from this same manifest entry,
-              which gate it is behind — so asked about this page's data it says what is
-              missing and why, instead of inventing a forecast. An assistant that is only
-              mounted once real data arrives would never be tested against the case that
-              matters most. */}
-          <div className="mt-12 border-t border-border/60 pt-8">
-            <h2 className="mb-4 text-[11px] uppercase tracking-widest text-muted/70">
-              Ask about {entry.label.toLowerCase()}
-            </h2>
-            <Assistant placeholder={`Ask about ${entry.label.toLowerCase()}`} />
-          </div>
-        </div>
-      </div>
+            ⚠️ It is here even though the page above it may be blocked, and that is the point.
+            The agent is told, from the same manifest entry, which gate it is behind, so asked
+            about this page's data it says what is missing and why. */}
+        <section style={{ marginTop: "2.5rem", borderTop: "1px solid var(--line)", paddingTop: "1.2rem", maxWidth: "46rem" }}>
+          <h2 className="x-h2">Ask about {label.toLowerCase()}</h2>
+          <Assistant placeholder={`Ask about ${label.toLowerCase()}`} />
+        </section>
+      </main>
     </DashboardLayout>
   );
 }
 
-/**
- * What a source would carry, stated before it carries anything.
- *
- * ⭐ The provenance line is the load-bearing one. Note 27 §4 splits observed from asserted,
- * and stating which a source is — on the empty page, before anyone writes the fetch — means
- * whoever wires the provider later reads the constraint first.
- *
- * # ⚠️ The caption used to be a constant, and that was a latent lie
- *
- * This originally rendered a fixed *"— context, not evidence"* after `declaration.source`,
- * which was accurate while every declaration came from `api/feeds`, where note 27 §4 makes
- * `asserted` universal *"deliberately and without exception"*. The observation sources added
- * from note 31 item 2 broke that: an overpass propagated from published elements is
- * `instrument`, because the element set and the timestamp are in the ledger and the
- * arithmetic is published, so anyone can recompute it and get our bytes.
- *
- * Leaving the constant would have labelled our own computation as non-evidence on the very
- * pages where the distinction is the whole point. The caption is now derived from the value
- * it is describing.
- *
- * ⭐ Exported so a renderer mounted as this page's child can label its own marks with the
- * same words the declaration above it uses. ⚠️ The alternative — a renderer carrying its own
- * copy of these strings — lets the caption and the drawing drift apart, which is this same
- * §5 bug on a canvas instead of in a `<dl>`.
- */
 export const PROVENANCE_CAPTION = {
   asserted: "context, not evidence",
   instrument: "measured, and admissible",
@@ -239,63 +287,52 @@ export const CONSTRAINT_CAPTION = {
 };
 
 function Declaration({ declaration }) {
-  const units = Object.entries(declaration.units ?? {});
   const caption = PROVENANCE_CAPTION[declaration.source];
   const constraint = CONSTRAINT_CAPTION[declaration.constrains];
 
   return (
-    <dl className="mt-4 divide-y divide-border/60 rounded-xl border border-border bg-surface/30 px-5 py-1 text-sm">
-      <Row term="Provenance">
-        <span className="text-light/90">{declaration.source}</span>
-        {/* Omitted rather than guessed for an unknown value: a wrong caption here would
-            misstate whether a reading can carry evidential weight. */}
-        {caption && <span className="text-muted/60"> — {caption}</span>}
-      </Row>
-      {constraint && <Row term="Constrains">{constraint}</Row>}
-      {declaration.sigma && <Row term="Uncertainty">{declaration.sigma}</Row>}
-      {units.length > 0 && (
-        <Row term="Units">
-          {units.map(([k, v]) => `${k} (${v})`).join(", ")}
-        </Row>
-      )}
-      <Row term="Readings">
-        {declaration.readings?.length
-          ? `${declaration.readings.length}`
-          : "none"}
-      </Row>
-      {/* The note states what these readings do NOT resolve - the grid step, what is not drawn
-          between samples, which quantities are deliberately not computed. It rendered only on
-          the blocked branch, which is the same inversion the comment above describes: the
-          caveat appeared when there was nothing to caveat and vanished once cells were drawn.
-          It is a full sentence rather than a term/value pair, so it sits below the rows. */}
-      {declaration.note && (
-        <div className="py-3">
-          <p className="text-[13px] leading-relaxed text-muted/70">{declaration.note}</p>
-        </div>
-      )}
-    </dl>
-  );
-}
-
-function Row({ term, children }) {
-  return (
-    <div className="flex justify-between gap-6 py-2.5">
-      <dt className="text-muted/70">{term}</dt>
-      <dd className="text-right text-muted">{children}</dd>
-    </div>
-  );
-}
-
-function Panel({ label, children }) {
-  return (
-    <div
-      className="rounded-xl border border-border bg-surface/60 p-5"
-      aria-live="polite"
-    >
-      <p className="mb-2 text-[11px] uppercase tracking-widest text-muted/70">
-        {label}
-      </p>
-      {children}
+    <div style={{ marginTop: "0.6rem", borderTop: "1px solid var(--line)", paddingTop: "0.6rem" }}>
+      <dl className="x-facts">
+        <dt>Provenance</dt>
+        <dd>
+          {declaration.source}
+          {/* Omitted rather than guessed for an unknown value: a wrong caption here would
+              misstate whether a reading can carry evidential weight. */}
+          {caption && <span className="x-muted"> — {caption}</span>}
+        </dd>
+        {constraint && (
+          <>
+            <dt>Constrains</dt>
+            <dd>{constraint}</dd>
+          </>
+        )}
+        {declaration.centre && (
+          <>
+            <dt>Centred on</dt>
+            <dd>
+              {declaration.centre.latitude.toFixed(4)}, {declaration.centre.longitude.toFixed(4)}
+              <span className="x-muted">
+                {declaration.centre.declared
+                  ? " — the profile's place, declared"
+                  : typeof declaration.centre.sigma_m === "number"
+                    ? ` — your folded position, ± ${Math.round(declaration.centre.sigma_m)} m`
+                    : " — your folded position"}
+              </span>
+            </dd>
+          </>
+        )}
+        {declaration.sigma && (
+          <>
+            <dt>Uncertainty</dt>
+            <dd>{declaration.sigma}</dd>
+          </>
+        )}
+        <dt>Readings</dt>
+        <dd>{declaration.readings?.length ? `${declaration.readings.length}` : "none"}</dd>
+      </dl>
+      {/* The note states what these readings do NOT resolve: the grid step, what is not drawn
+          between samples, which quantities are deliberately not computed. */}
+      {declaration.note && <p className="x-muted x-small" style={{ margin: 0 }}>{declaration.note}</p>}
     </div>
   );
 }
