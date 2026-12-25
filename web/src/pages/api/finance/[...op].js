@@ -33,11 +33,14 @@ const ROUTES = [
   ["GET", /^payments$/, () => "/v1/finance/payments", true],
   ["POST", /^payments$/, () => "/v1/finance/payments", true],
   ["POST", /^payments\/([a-z0-9_-]{1,140})\/poll$/, (m) => `/v1/finance/payments/${m[1]}/poll`, true],
-  // ⭐ Accounts: read mine, open one, and name a payment between two. The owner is the session's,
+  // ⭐ Balances: read mine, open an account, and name a payment between two. The owner is the session's,
   // never one the page sent, and the answer holds no balance of anyone else.
-  ["GET", /^accounts$/, () => "/v1/finance/accounts", true],
-  ["POST", /^accounts$/, () => "/v1/finance/accounts", true],
-  ["POST", /^accounts\/pay$/, () => "/v1/finance/accounts/pay", true],
+  ["GET", /^balances$/, () => "/v1/finance/balances", true],
+  ["POST", /^balances$/, () => "/v1/finance/balances", true],
+  ["POST", /^balances\/pay$/, () => "/v1/finance/balances/pay", true],
+  // The operator's money desk. The server refuses anyone who is not an operator.
+  ["GET", /^balances\/desk$/, () => "/v1/finance/balances/desk", true],
+  ["POST", /^balances\/(deposit|withdraw|commission)$/, (m) => `/v1/finance/balances/${m[1]}`, true],
   // ⭐ The foreman record: read it, and append a step. The server marks every step asserted.
   ["GET", /^foreman$/, () => "/v1/foreman", true],
   ["POST", /^foreman\/steps$/, () => "/v1/foreman/steps", true],

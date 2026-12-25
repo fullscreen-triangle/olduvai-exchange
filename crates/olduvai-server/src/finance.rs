@@ -23,9 +23,12 @@
 //! | `GET /v1/finance/payments` | `payments` | this participant's payments, folded from the ledger, and whether its chain is intact |
 //! | `POST /v1/finance/payments/:reference/poll` | `poll` | the gateway's current status, verified and recorded |
 //! | `POST /v1/finance/payments/result` | `payment-result` | a status the gateway posted; no participant, the gateway's hash is the authentication |
-//! | `GET /v1/finance/accounts` | `accounts --owner` | this participant's accounts, the payments proposed that can still close, and the trades derived from the agreements |
-//! | `POST /v1/finance/accounts` | `account-open` | opens an account of this participant; a further label is a further unit |
-//! | `POST /v1/finance/accounts/pay` | `propose` | proposes that one account pays another; the two accounts change only when the other owner has proposed the same payment |
+//! | `GET /v1/finance/balances` | `accounts --owner` | this participant's accounts, the payments proposed that can still close, and the trades derived from the agreements |
+//! | `POST /v1/finance/balances` | `account-open` | opens an account of this participant; a further label is a further unit |
+//! | `POST /v1/finance/balances/pay` | `propose` | proposes that one account pays another; the two accounts change only when the other owner has proposed the same payment |
+//! | `GET /v1/finance/balances/desk` | `accounts` | an operator's: what is held against what came in and went out, by currency, and nobody's balance |
+//! | `POST /v1/finance/balances/deposit`, `…/withdraw` | `deposit`, `withdraw` | an operator's: money that came in for an account, and money paid out of one |
+//! | `POST /v1/finance/balances/commission` | `commission` | an operator's: a commission on what each owner received; a statement, nothing moves |
 //!
 //! # ⚠️ Payments are acts, and the ledger is a file
 //!
@@ -66,13 +69,14 @@ use axum::{
     extract::{Path as UrlPath, State},
     http::{HeaderMap, StatusCode},
     routing::{get, post},
-    Json, Router,
+    Extension, Json, Router,
 };
 use olduvai_core::foreman::{self, Activity, Ancestry, Cycle};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+use crate::accounts::{Account, Role};
 use crate::participant::Participant;
 
 type Failure = (StatusCode, Json<Value>);
@@ -171,8 +175,12 @@ pub fn router(state: FinanceState) -> Router {
         .route("/v1/finance/payments", get(payments).post(pay))
         .route("/v1/finance/payments/result", post(payment_result))
         .route("/v1/finance/payments/:reference/poll", post(poll))
-        .route("/v1/finance/accounts", get(accounts).post(open_account))
-        .route("/v1/finance/accounts/pay", post(propose_payment))
+        .route("/v1/finance/balances", get(accounts).post(open_account))
+        .route("/v1/finance/balances/pay", post(propose_payment))
+        .route("/v1/finance/balances/desk", get(desk))
+        .route("/v1/finance/balances/deposit", post(deposit))
+        .route("/v1/finance/balances/withdraw", post(withdraw))
+        .route("/v1/finance/balances/commission", post(commission))
         .with_state(state)
 }
 
@@ -1576,6 +1584,164 @@ pub async fn propose_payment(
     })))
 }
 
+/// The operator a request comes from. ⚠️ The account is the one the gate resolved from the
+/// session (`accounts::gate`), never a field of the request. Without the gate there is none,
+/// and the money desk refuses.
+fn require_operator(account: Option<&Extension<Account>>) -> Result<&Account, Failure> {
+    match account {
+        Some(Extension(account)) if account.role == Role::Operator => Ok(account),
+        _ => Err(error(
+            StatusCode::FORBIDDEN,
+            "forbidden",
+            "Money comes in and goes out through an operator of the exchange.",
+        )),
+    }
+}
+
+/// What the exchange holds against what came in and went out, by currency. ⭐ No account and
+/// no balance of any participant is in the answer: an operator sees nobody's records.
+pub async fn desk(
+    State(state): State<FinanceState>,
+    account: Option<Extension<Account>>,
+) -> Result<Json<Value>, Failure> {
+    require_operator(account.as_ref())?;
+    let ledger = state.accounts_ledger()?;
+    let answer = state
+        .act(
+            vec!["accounts".into(), "--ledger".into(), ledger],
+            vec![],
+            None,
+        )
+        .await?;
+    Ok(Json(json!({
+        "chain": answer["chain"],
+        "totals": answer["totals"],
+        "accounts": answer["accounts"].as_array().map_or(0, Vec::len),
+    })))
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Deposit {
+    /// The account the money came in for, as its owner gave it.
+    pub account: String,
+    pub amount: String,
+    /// The reference of the payment that brought it in, when the gateway collected it.
+    #[serde(default)]
+    pub payment: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+/// Record money that came in for an account. With a payment's reference the tool checks that
+/// the gateway signed it as paid and that it backs no more than it brought in; without one
+/// the deposit is stated by this operator, and the totals show it apart.
+pub async fn deposit(
+    State(state): State<FinanceState>,
+    account: Option<Extension<Account>>,
+    Json(req): Json<Deposit>,
+) -> Result<Json<Value>, Failure> {
+    let operator = require_operator(account.as_ref())?;
+    let ledger = state.accounts_ledger()?;
+    let mut args = vec![
+        "deposit".to_string(),
+        req.account,
+        req.amount,
+        "--ledger".into(),
+        ledger,
+        "--note".into(),
+        req.note.unwrap_or_default(),
+    ];
+    match req.payment.filter(|p| !p.trim().is_empty()) {
+        Some(reference) => args.extend([
+            "--payment".into(),
+            reference,
+            "--payments".into(),
+            state.ledger()?,
+        ]),
+        None => args.extend(["--stated-by".into(), format!("operator {}", operator.id)]),
+    }
+    let answer = state.act(args, vec![], None).await?;
+    Ok(Json(json!({
+        "account": answer["account"],
+        "amount": answer["amount"],
+        "basis": answer["basis"],
+    })))
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Withdrawal {
+    pub account: String,
+    pub amount: String,
+    /// The reference of the transfer that paid it out.
+    pub transfer: String,
+}
+
+/// Record that an amount was paid out of an account. The tool refuses more than the account
+/// holds, and says no more about the balance than that.
+pub async fn withdraw(
+    State(state): State<FinanceState>,
+    account: Option<Extension<Account>>,
+    Json(req): Json<Withdrawal>,
+) -> Result<Json<Value>, Failure> {
+    require_operator(account.as_ref())?;
+    let ledger = state.accounts_ledger()?;
+    let answer = state
+        .act(
+            vec![
+                "withdraw".into(),
+                req.account,
+                req.amount,
+                req.transfer,
+                "--ledger".into(),
+                ledger,
+            ],
+            vec![],
+            None,
+        )
+        .await?;
+    Ok(Json(json!({
+        "account": answer["account"],
+        "amount": answer["amount"],
+        "transfer": answer["transfer"],
+    })))
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CommissionRequest {
+    /// The share of what was received, as text, such as `0.001`.
+    pub rate: String,
+    #[serde(default)]
+    pub from: Option<String>,
+    #[serde(default)]
+    pub to: Option<String>,
+}
+
+/// A commission on what each owner received through agreements, computed after the fact.
+/// ⚠️ A statement of what is owed. Nothing is charged, moved or written.
+pub async fn commission(
+    State(state): State<FinanceState>,
+    account: Option<Extension<Account>>,
+    Json(req): Json<CommissionRequest>,
+) -> Result<Json<Value>, Failure> {
+    require_operator(account.as_ref())?;
+    let ledger = state.accounts_ledger()?;
+    let mut args = vec![
+        "commission".to_string(),
+        req.rate,
+        "--ledger".into(),
+        ledger,
+    ];
+    for (flag, day) in [("--from", req.from), ("--to", req.to)] {
+        if let Some(day) = day.filter(|d| !d.trim().is_empty()) {
+            args.extend([flag.to_string(), day]);
+        }
+    }
+    Ok(Json(state.act(args, vec![], None).await?))
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ResultPost {
@@ -1949,6 +2115,22 @@ mod tests {
         assert_eq!(out["blockedBy"], "no-durable-ledger");
     }
 
+    /// An operator's account, made the way the first operator is made.
+    fn operator() -> Account {
+        let state = crate::accounts::AccountsState::ephemeral();
+        let link = state.first_run(1_800_000_000).expect("no operator yet");
+        let (account, _) = state
+            .accept(
+                &link,
+                "op@example.org",
+                "The Operator",
+                "four words make one",
+                1_800_000_000,
+            )
+            .expect("the first-run link makes an operator");
+        account
+    }
+
     fn req_as(who: &str, method: &str, path: &str, body: Option<Value>) -> Request<Body> {
         Request::builder()
             .method(method)
@@ -1965,26 +2147,29 @@ mod tests {
             vec!["no-such-finance-tool-xyz".into()],
             data(),
         ));
-        let (status, body) = send(&app, req("GET", "/v1/finance/accounts", None)).await;
+        let (status, body) = send(&app, req("GET", "/v1/finance/balances", None)).await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(body["blockedBy"], "no-durable-ledger");
         let open = json!({"currency": "USD"});
-        let (status, body) = send(&app, req("POST", "/v1/finance/accounts", Some(open))).await;
+        let (status, body) = send(&app, req("POST", "/v1/finance/balances", Some(open))).await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(body["blockedBy"], "no-durable-ledger");
         let pay = json!({"from": "a/main", "to": "b/main", "amount": "1.00"});
-        let (status, _) = send(&app, req("POST", "/v1/finance/accounts/pay", Some(pay))).await;
+        let (status, _) = send(&app, req("POST", "/v1/finance/balances/pay", Some(pay))).await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
         // Nobody: no account is read or opened.
         let nobody = Request::builder()
             .method("GET")
-            .uri("/v1/finance/accounts")
+            .uri("/v1/finance/balances")
             .body(Body::empty())
             .unwrap();
         assert_eq!(send(&app, nobody).await.0, StatusCode::UNAUTHORIZED);
+        // The money desk is an operator's, with or without a ledger.
+        let (status, _) = send(&app, req("GET", "/v1/finance/balances/desk", None)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
         // A field the request does not have is refused before anything runs.
         let extra = json!({"currency": "USD", "owner": "someone-else"});
-        let (status, _) = send(&app, req("POST", "/v1/finance/accounts", Some(extra))).await;
+        let (status, _) = send(&app, req("POST", "/v1/finance/balances", Some(extra))).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     }
 
@@ -2008,7 +2193,7 @@ mod tests {
                 let body = json!({"currency": "usd"});
                 let (status, out) = send(
                     &app,
-                    req_as(who, "POST", "/v1/finance/accounts", Some(body)),
+                    req_as(who, "POST", "/v1/finance/balances", Some(body)),
                 )
                 .await;
                 assert_eq!(status, StatusCode::OK, "{out}");
@@ -2017,26 +2202,27 @@ mod tests {
         };
         let (buyer, seller) = (open("buyer-1").await, open("seller-1").await);
         assert_ne!(buyer, seller);
-        // Money enters by a deposit, which only whoever operates the exchange records.
+        // Money enters by a deposit, which only an operator records.
+        let as_operator = |path: &'static str, body: Value| {
+            let app = app.clone();
+            async move {
+                let mut r = req_as("op-1", "POST", path, Some(body));
+                r.extensions_mut().insert(operator());
+                send(&app, r).await
+            }
+        };
         for (account, amount) in [(&buyer, "100.00"), (&seller, "5.00")] {
-            let done = std::process::Command::new(&command[0])
-                .args(&command[1..])
-                .args([
-                    "deposit",
-                    account,
-                    amount,
-                    "--stated-by",
-                    "test",
-                    "--ledger",
-                ])
-                .arg(dir.join("accounts.jsonl"))
-                .output()
-                .expect("the tool");
-            assert!(
-                done.status.success(),
-                "{}",
-                String::from_utf8_lossy(&done.stderr)
+            let body = json!({"account": account, "amount": amount});
+            let refused = req_as(
+                "buyer-1",
+                "POST",
+                "/v1/finance/balances/deposit",
+                Some(body.clone()),
             );
+            assert_eq!(send(&app, refused).await.0, StatusCode::FORBIDDEN);
+            let (status, out) = as_operator("/v1/finance/balances/deposit", body).await;
+            assert_eq!(status, StatusCode::OK, "{out}");
+            assert_eq!(out["basis"], "stated");
         }
         let pay = |who: &'static str, amount: &'static str| {
             let (app, buyer, seller) = (app.clone(), buyer.clone(), seller.clone());
@@ -2044,7 +2230,7 @@ mod tests {
                 let body = json!({"from": buyer, "to": seller, "amount": amount});
                 send(
                     &app,
-                    req_as(who, "POST", "/v1/finance/accounts/pay", Some(body)),
+                    req_as(who, "POST", "/v1/finance/balances/pay", Some(body)),
                 )
                 .await
             }
@@ -2055,7 +2241,7 @@ mod tests {
         // The seller is shown the payment offered, and not what the buyer holds.
         let (_, mine) = send(
             &app,
-            req_as("seller-1", "GET", "/v1/finance/accounts", None),
+            req_as("seller-1", "GET", "/v1/finance/balances", None),
         )
         .await;
         assert_eq!(mine["accounts"][0]["balance"], "5.00");
@@ -2071,7 +2257,7 @@ mod tests {
         assert_eq!(out["agreed"], true);
         let (_, mine) = send(
             &app,
-            req_as("seller-1", "GET", "/v1/finance/accounts", None),
+            req_as("seller-1", "GET", "/v1/finance/balances", None),
         )
         .await;
         assert_eq!(mine["accounts"][0]["balance"], "55.00");
@@ -2085,6 +2271,37 @@ mod tests {
         let (status, out) = pay("buyer-1", "50.01").await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{out}");
         assert!(out["detail"].as_str().unwrap().contains("nothing is lent"));
+        // The operator's desk: totals by currency, and nobody's balance.
+        let mut r = req_as("op-1", "GET", "/v1/finance/balances/desk", None);
+        r.extensions_mut().insert(operator());
+        let (status, out) = send(&app, r).await;
+        assert_eq!(status, StatusCode::OK, "{out}");
+        assert_eq!(out["accounts"], 2);
+        assert_eq!(out["totals"][0]["held"], "105.00");
+        assert_eq!(out["totals"][0]["stated"], "105.00");
+        assert_eq!(out["totals"][0]["kept"], true);
+        assert!(!out.to_string().contains("55.00"), "{out}");
+        // A withdrawal names its transfer, and no more leaves than the account holds.
+        let body = json!({"account": seller, "amount": "55.01", "transfer": "T-1"});
+        let (status, _) = as_operator("/v1/finance/balances/withdraw", body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        let body = json!({"account": seller, "amount": "55.00", "transfer": "T-1"});
+        let (status, out) = as_operator("/v1/finance/balances/withdraw", body).await;
+        assert_eq!(status, StatusCode::OK, "{out}");
+        assert_eq!(out["transfer"], "T-1");
+        // The commission is a statement, computed from what was received.
+        let rate = json!({"rate": "0.001"});
+        let (status, out) = as_operator("/v1/finance/balances/commission", rate.clone()).await;
+        assert_eq!(status, StatusCode::OK, "{out}");
+        assert_eq!(out["lines"][0]["received"], "50.00");
+        assert_eq!(out["lines"][0]["commission"], "0.05");
+        let refused = req_as(
+            "buyer-1",
+            "POST",
+            "/v1/finance/balances/commission",
+            Some(rate),
+        );
+        assert_eq!(send(&app, refused).await.0, StatusCode::FORBIDDEN);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

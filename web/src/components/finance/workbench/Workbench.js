@@ -5,7 +5,7 @@
  * | Part | Holds |
  * |---|---|
  * | title bar | the command centre (Ctrl+P), the theme |
- * | activity bar | the views: lot, places, sale and payment, accounts, foreman record, receipts, conventions |
+ * | activity bar | the views: lot, places, sale and payment, balances, the operator's money desk, foreman record, receipts, conventions |
  * | side bar (Ctrl+B) | the view's items and its actions |
  * | columns A · B · C | what was entered · what the tool computed · what it wrote |
  * | panel (Ctrl+J) | the derivation of the selection, the problems, the checks |
@@ -26,7 +26,9 @@ import { GATES } from "@/lib/navigation";
 import { matches, paletteItems, problems as listProblems, related } from "@/lib/finance/workbench";
 
 import { cx, s } from "./kit";
-import { AccountsList, AccountsProposals, AccountsSide, AccountsTrades, useAccounts } from "./AccountsView";
+import useAccount from "@/lib/useAccount";
+
+import { AccountsList, AccountsProposals, AccountsSide, AccountsTrades, DeskActs, DeskCommission, DeskSide, DeskTotals, useAccounts, useDesk } from "./AccountsView";
 import { Figures, LotOutput, LotSide, LotSource } from "./LotView";
 import { ConventionSet, ConventionSide, PlaceAnswers, PlaceOutput, PlaceSource, ReceiptCheck, ReceiptFiles, ReceiptSide } from "./MiscViews";
 import { Cycles, ForemanSide, RecordAsLot, RecordSource } from "./ForemanView";
@@ -38,7 +40,8 @@ const VIEWS = [
   { id: "lot", icon: "⎘", label: "Lot: costs and levy" },
   { id: "places", icon: "⌖", label: "Places: region and window" },
   { id: "sale", icon: "¤", label: "Sale and payment" },
-  { id: "accounts", icon: "⇄", label: "Accounts and agreed payments" },
+  { id: "balances", icon: "⇄", label: "Balances and agreed payments" },
+  { id: "desk", icon: "⛁", label: "Operator: money in and out", operator: true },
   { id: "foreman", icon: "✎", label: "Foreman record" },
   { id: "receipts", icon: "⧉", label: "Receipts" },
   { id: "conventions", icon: "⚙", label: "Conventions" },
@@ -55,6 +58,10 @@ export default function Workbench() {
   const router = useRouter();
   const fin = useFinance();
   const acc = useAccounts();
+  const { account } = useAccount();
+  const isOperator = account?.role === "operator";
+  const desk = useDesk(isOperator);
+  const views = useMemo(() => VIEWS.filter((v) => !v.operator || isOperator), [isOperator]);
   const [view, setView] = useState("lot");
   const [selection, setSelection] = useState(null);
   const [sidebar, setSidebar] = useState(true);
@@ -173,9 +180,9 @@ export default function Workbench() {
         rows: fin.rows,
         payments: fin.payments?.payments ?? [],
         receipts: fin.receipts,
-        views: VIEWS,
+        views,
       }),
-    [fin.form.steps, fin.rows, fin.payments, fin.receipts],
+    [fin.form.steps, fin.rows, fin.payments, fin.receipts, views],
   );
   const choose = (item) => {
     setPalette(false);
@@ -198,7 +205,7 @@ export default function Workbench() {
     window.addEventListener("mouseup", up);
   };
 
-  const props = { fin, acc, selection, select, go };
+  const props = { fin, acc, desk, selection, select, go };
   const [side, columns] = layout(view, props, { relatedSteps, relatedFigures, rowsByStep, highlight });
   const gate = fin.gate ? GATES[fin.gate.blockedBy] : null;
   const pay = fin.payments?.available ?? fin.setup?.payments;
@@ -226,7 +233,7 @@ export default function Workbench() {
 
       <div className={cx("main")}>
         <nav className={cx("activitybar")} aria-label="views">
-          {VIEWS.map((v) => (
+          {views.map((v) => (
             <button key={v.id} className={cx(view === v.id && "on")} title={v.label} aria-label={v.label} onClick={() => (view === v.id ? setSidebar((x) => !x) : setView(v.id))}>
               {v.icon}
               <span className={cx("activityLabel")}>{v.label.split(":")[0]}</span>
@@ -305,7 +312,9 @@ function layout(view, props, links) {
         <LotSide key="s" {...props} rowsByStep={links.rowsByStep} />,
         [{ content: <PlaceSource {...props} />, wide: true }, { content: <PlaceAnswers {...props} /> }, { content: <PlaceOutput {...props} /> }],
       ];
-    case "accounts":
+    case "desk":
+      return [<DeskSide key="s" />, [{ content: <DeskTotals desk={props.desk} /> }, { content: <DeskActs desk={props.desk} />, wide: true }, { content: <DeskCommission desk={props.desk} /> }]];
+    case "balances":
       return [
         <AccountsSide key="s" acc={props.acc} />,
         [{ content: <AccountsList acc={props.acc} /> }, { content: <AccountsProposals acc={props.acc} />, wide: true }, { content: <AccountsTrades acc={props.acc} /> }],

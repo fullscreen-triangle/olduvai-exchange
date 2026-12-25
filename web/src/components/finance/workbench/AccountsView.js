@@ -1,5 +1,5 @@
 /**
- * The accounts view of the workbench.
+ * The balances view of the workbench, and the operator's money desk.
  *
  * Column A: this participant's accounts, and a form to open one. Column B: the payments
  * proposed to or by this participant that can still close, and a form to propose one.
@@ -22,7 +22,7 @@ export function useAccounts() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const r = await call("accounts");
+    const r = await call("balances");
     if (r.ok) setState(r.data);
     setFailure(r.ok ? null : r.failure);
   }, []);
@@ -45,9 +45,9 @@ export function useAccounts() {
   );
 
   const open = (currency, label) =>
-    act("accounts", label ? { currency, label } : { currency }, (d) => `Opened ${d.account} in ${d.currency}.`);
+    act("balances", label ? { currency, label } : { currency }, (d) => `Opened ${d.account} in ${d.currency}.`);
   const pay = (from, to, amount) =>
-    act("accounts/pay", { from, to, amount }, (d) =>
+    act("balances/pay", { from, to, amount }, (d) =>
       d.agreed
         ? "Both of you named this payment, so the two accounts have changed."
         : d.differs
@@ -62,7 +62,7 @@ export function AccountsSide({ acc }) {
   const accounts = acc.state?.accounts ?? [];
   return (
     <>
-      <div className={cx("sidebarTitle")}>Accounts</div>
+      <div className={cx("sidebarTitle")}>Balances</div>
       {accounts.map((a) => (
         <div key={a.account} className={cx("item")}>
           <span className={cx("iconL")}>¤</span>
@@ -225,6 +225,196 @@ export function AccountsTrades({ acc }) {
         </div>
         {trades.length === 0 && <p className={cx("hint")}>No agreement with another owner has changed an account of yours.</p>}
         <p className={cx("hint")}>Each line is read from your balance before and after an agreement. With two accounts and a kept sum, the amount follows exactly.</p>
+      </div>
+    </>
+  );
+}
+
+// --- the operator's money desk --------------------------------------------------------------
+
+/** What the exchange holds, and the acts only an operator records. */
+export function useDesk(enabled) {
+  const [desk, setDesk] = useState(null);
+  const [failure, setFailure] = useState(null);
+  const [said, setSaid] = useState(null);
+  const [statement, setStatement] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!enabled) return;
+    const r = await call("balances/desk");
+    if (r.ok) setDesk(r.data);
+    setFailure(r.ok ? null : r.failure);
+  }, [enabled]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const act = useCallback(
+    async (op, body, words) => {
+      setBusy(true);
+      setSaid(null);
+      const r = await call(op, body);
+      setBusy(false);
+      setSaid(r.ok ? { tone: "ok", text: words(r.data) } : { tone: "bad", text: r.failure?.detail ?? r.failure?.note ?? "The request was refused." });
+      await load();
+      return r;
+    },
+    [load],
+  );
+
+  const deposit = (account, amount, payment, note) =>
+    act("balances/deposit", { account, amount, ...(payment ? { payment } : {}), ...(note ? { note } : {}) }, (d) =>
+      d.basis === "attested" ? `Recorded ${d.amount} for ${d.account}, attested by the payment.` : `Recorded ${d.amount} for ${d.account}, stated by you. No payment backs it.`,
+    );
+  const withdraw = (account, amount, transfer) => act("balances/withdraw", { account, amount, transfer }, (d) => `Recorded ${d.amount} paid out of ${d.account} by ${d.transfer}.`);
+  const commission = async (rate, from, to) => {
+    const r = await act("balances/commission", { rate, ...(from ? { from } : {}), ...(to ? { to } : {}) }, () => "Computed. Nothing was charged or moved.");
+    setStatement(r.ok ? r.data : null);
+  };
+
+  return { desk, failure, said, statement, busy, deposit, withdraw, commission };
+}
+
+export function DeskSide() {
+  return (
+    <>
+      <div className={cx("sidebarTitle")}>Money in and out</div>
+      <p className={cx("hint")}>You record what came in for an account and what you paid out of one. You are shown totals, and nobody&apos;s balance.</p>
+      <p className={cx("hint")}>
+        A deposit that names a payment is checked against the payment ledger: the gateway must have signed it as paid, and it backs no more than it brought in. Any other deposit rests on your
+        word, and the totals show it apart.
+      </p>
+      <p className={cx("hint")}>Recording a balance is saying that the exchange holds that money for that person. Whether it may is a question of the law where it operates.</p>
+    </>
+  );
+}
+
+export function DeskTotals({ desk }) {
+  const totals = desk.desk?.totals ?? [];
+  const template = "50px 1fr 1fr 1fr 1fr 70px";
+  return (
+    <>
+      <Tabs label="A · held" active="h" onPick={() => {}} tabs={[{ id: "h", label: `accounts ${desk.desk?.accounts ?? "—"}` }]} />
+      <div className={cx("crumbs")}>ledger {desk.desk ? (desk.desk.chain?.intact === false ? "BROKEN" : "intact") : "—"}</div>
+      <div className={cx("paneBody")}>
+        {desk.failure && <Note tone="bad">{desk.failure.note ?? desk.failure.detail ?? "The desk could not be read."}</Note>}
+        <div className={cx("grid")} style={{ minWidth: 0 }}>
+          <div className={cx("thead")} style={{ gridTemplateColumns: template }}>
+            <span>in</span>
+            <span style={{ textAlign: "right" }}>held</span>
+            <span style={{ textAlign: "right" }} title="deposits a paid payment backs">attested</span>
+            <span style={{ textAlign: "right" }} title="deposits on an operator's word">stated</span>
+            <span style={{ textAlign: "right" }}>paid out</span>
+            <span title="held = attested + stated − paid out">kept</span>
+          </div>
+          {totals.map((t) => (
+            <div key={t.currency} className={cx("row")} style={{ gridTemplateColumns: template }}>
+              <span className="muted small">{t.currency}</span>
+              <span className={cx("value")}>{t.held}</span>
+              <span className={cx("value")}>{t.attested}</span>
+              <span className={cx("value")}>{t.stated}</span>
+              <span className={cx("value")}>{t.withdrawn}</span>
+              <span className="small">{t.kept ? "yes" : "NO"}</span>
+            </div>
+          ))}
+        </div>
+        {desk.desk && totals.length === 0 && <p className={cx("hint")}>Nothing has come in yet.</p>}
+        <p className={cx("hint")}>What is held must be money the exchange actually has. The part under &quot;stated&quot; is backed by nothing this ledger can check.</p>
+      </div>
+    </>
+  );
+}
+
+export function DeskActs({ desk }) {
+  const [account, setAccount] = useState("");
+  const [amount, setAmount] = useState("");
+  const [payment, setPayment] = useState("");
+  const [note, setNote] = useState("");
+  const [transfer, setTransfer] = useState("");
+  const ready = account && amount;
+  return (
+    <>
+      <Tabs label="B · record" active="r" onPick={() => {}} tabs={[{ id: "r", label: "money in, money out" }]} />
+      <div className={cx("crumbs")}>the account is the name its owner gives you</div>
+      <div className={cx("paneBody")}>
+        <FieldRow label="account">
+          <input value={account} placeholder="…/main" onChange={(e) => setAccount(e.target.value.trim())} aria-label="account" />
+        </FieldRow>
+        <FieldRow label="amount">
+          <input value={amount} placeholder="50.00" inputMode="decimal" onChange={(e) => setAmount(e.target.value.trim())} aria-label="amount" />
+        </FieldRow>
+        <FieldRow label="payment">
+          <input value={payment} placeholder="reference of the payment that brought it in, if any" onChange={(e) => setPayment(e.target.value.trim())} aria-label="payment reference" />
+        </FieldRow>
+        <FieldRow label="note">
+          <input value={note} onChange={(e) => setNote(e.target.value)} aria-label="note" />
+        </FieldRow>
+        <div className={cx("fieldRow")}>
+          <Button disabled={desk.busy || !ready} onClick={() => desk.deposit(account, amount, payment, note.trim())}>
+            Record money in
+          </Button>
+        </div>
+        <FieldRow label="transfer">
+          <input value={transfer} placeholder="reference of the transfer that paid it out" onChange={(e) => setTransfer(e.target.value.trim())} aria-label="transfer reference" />
+        </FieldRow>
+        <div className={cx("fieldRow")}>
+          <Button tone="secondary" disabled={desk.busy || !ready || !transfer} onClick={() => desk.withdraw(account, amount, transfer)}>
+            Record money paid out
+          </Button>
+        </div>
+        {desk.said && <Note tone={desk.said.tone}>{desk.said.text}</Note>}
+        <p className={cx("hint")}>Pay the person first, then record it here with the transfer&apos;s reference. No more can be recorded as paid out than the account holds.</p>
+      </div>
+    </>
+  );
+}
+
+export function DeskCommission({ desk }) {
+  const [rate, setRate] = useState("0.001");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const lines = desk.statement?.lines ?? [];
+  const template = "1fr 50px 90px 90px";
+  return (
+    <>
+      <Tabs label="C · commission" active="c" onPick={() => {}} tabs={[{ id: "c", label: "a statement" }]} />
+      <div className={cx("crumbs")}>nothing is charged or moved</div>
+      <div className={cx("paneBody")}>
+        <FieldRow label="rate">
+          <input value={rate} inputMode="decimal" onChange={(e) => setRate(e.target.value.trim())} aria-label="rate" />
+        </FieldRow>
+        <FieldRow label="from">
+          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="first day" />
+        </FieldRow>
+        <FieldRow label="to">
+          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="last day" />
+        </FieldRow>
+        <div className={cx("fieldRow")}>
+          <Button disabled={desk.busy || !rate} onClick={() => desk.commission(rate, from, to)}>
+            Compute
+          </Button>
+        </div>
+        {desk.statement && (
+          <div className={cx("grid")} style={{ minWidth: 0 }}>
+            <div className={cx("thead")} style={{ gridTemplateColumns: template }}>
+              <span>owner</span>
+              <span>in</span>
+              <span style={{ textAlign: "right" }}>received</span>
+              <span style={{ textAlign: "right" }}>commission</span>
+            </div>
+            {lines.map((l) => (
+              <div key={`${l.owner}-${l.currency}`} className={cx("row")} style={{ gridTemplateColumns: template }}>
+                <code>{l.owner}</code>
+                <span className="muted small">{l.currency}</span>
+                <span className={cx("value")}>{l.received}</span>
+                <span className={cx("value")}>{l.commission}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        {desk.statement && lines.length === 0 && <p className={cx("hint")}>Nobody received anything through an agreement in that period.</p>}
+        <p className={cx("hint")}>A share of what each owner received from others, rounded down to the cent. This one view names what an owner received; the desk shows no balance.</p>
       </div>
     </>
   );
