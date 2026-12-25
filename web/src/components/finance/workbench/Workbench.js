@@ -5,7 +5,7 @@
  * | Part | Holds |
  * |---|---|
  * | title bar | the command centre (Ctrl+P), the theme |
- * | activity bar | the views: lot, places, sale and payment, foreman record, receipts, conventions |
+ * | activity bar | the views: lot, places, sale and payment, accounts, foreman record, receipts, conventions |
  * | side bar (Ctrl+B) | the view's items and its actions |
  * | columns A · B · C | what was entered · what the tool computed · what it wrote |
  * | panel (Ctrl+J) | the derivation of the selection, the problems, the checks |
@@ -26,6 +26,7 @@ import { GATES } from "@/lib/navigation";
 import { matches, paletteItems, problems as listProblems, related } from "@/lib/finance/workbench";
 
 import { cx, s } from "./kit";
+import { AccountsList, AccountsProposals, AccountsSide, AccountsTrades, useAccounts } from "./AccountsView";
 import { Figures, LotOutput, LotSide, LotSource } from "./LotView";
 import { ConventionSet, ConventionSide, PlaceAnswers, PlaceOutput, PlaceSource, ReceiptCheck, ReceiptFiles, ReceiptSide } from "./MiscViews";
 import { Cycles, ForemanSide, RecordAsLot, RecordSource } from "./ForemanView";
@@ -37,6 +38,7 @@ const VIEWS = [
   { id: "lot", icon: "⎘", label: "Lot: costs and levy" },
   { id: "places", icon: "⌖", label: "Places: region and window" },
   { id: "sale", icon: "¤", label: "Sale and payment" },
+  { id: "accounts", icon: "⇄", label: "Accounts and agreed payments" },
   { id: "foreman", icon: "✎", label: "Foreman record" },
   { id: "receipts", icon: "⧉", label: "Receipts" },
   { id: "conventions", icon: "⚙", label: "Conventions" },
@@ -52,6 +54,7 @@ function parseSel(q) {
 export default function Workbench() {
   const router = useRouter();
   const fin = useFinance();
+  const acc = useAccounts();
   const [view, setView] = useState("lot");
   const [selection, setSelection] = useState(null);
   const [sidebar, setSidebar] = useState(true);
@@ -195,7 +198,7 @@ export default function Workbench() {
     window.addEventListener("mouseup", up);
   };
 
-  const props = { fin, selection, select, go };
+  const props = { fin, acc, selection, select, go };
   const [side, columns] = layout(view, props, { relatedSteps, relatedFigures, rowsByStep, highlight });
   const gate = fin.gate ? GATES[fin.gate.blockedBy] : null;
   const pay = fin.payments?.available ?? fin.setup?.payments;
@@ -301,6 +304,11 @@ function layout(view, props, links) {
       return [
         <LotSide key="s" {...props} rowsByStep={links.rowsByStep} />,
         [{ content: <PlaceSource {...props} />, wide: true }, { content: <PlaceAnswers {...props} /> }, { content: <PlaceOutput {...props} /> }],
+      ];
+    case "accounts":
+      return [
+        <AccountsSide key="s" acc={props.acc} />,
+        [{ content: <AccountsList acc={props.acc} /> }, { content: <AccountsProposals acc={props.acc} />, wide: true }, { content: <AccountsTrades acc={props.acc} /> }],
       ];
     case "sale":
       return [<SaleSide key="s" {...props} />, [{ content: <SaleSource {...props} /> }, { content: <Invoice {...props} /> }, { content: <Payment {...props} /> }]];

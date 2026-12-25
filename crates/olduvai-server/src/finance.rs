@@ -23,12 +23,16 @@
 //! | `GET /v1/finance/payments` | `payments` | this participant's payments, folded from the ledger, and whether its chain is intact |
 //! | `POST /v1/finance/payments/:reference/poll` | `poll` | the gateway's current status, verified and recorded |
 //! | `POST /v1/finance/payments/result` | `payment-result` | a status the gateway posted; no participant, the gateway's hash is the authentication |
+//! | `GET /v1/finance/accounts` | `accounts --owner` | this participant's accounts, the payments proposed that can still close, and the trades derived from the agreements |
+//! | `POST /v1/finance/accounts` | `account-open` | opens an account of this participant; a further label is a further unit |
+//! | `POST /v1/finance/accounts/pay` | `propose` | proposes that one account pays another; the two accounts change only when the other owner has proposed the same payment |
 //!
 //! # ⚠️ Payments are acts, and the ledger is a file
 //!
 //! A settlement is computed and receipted like any other answer. A payment is not an answer: it
 //! asks a gateway to move money, so it is not repeatable and gets no receipt. The tool records
 //! it in an append-only ledger chained by SHA-256, at `OLDUVAI_STATE_DIR/finance/payments.jsonl`;
+//! the accounts of participants are kept the same way, in `accounts.jsonl` beside it;
 //! without that variable there is nowhere durable to record a payment, and the payment routes
 //! refuse (`blockedBy: no-durable-ledger`). The gateway's credentials are read by the tool from
 //! the environment this server was started with (`PAYNOW_*`); this server never reads them.
@@ -167,6 +171,8 @@ pub fn router(state: FinanceState) -> Router {
         .route("/v1/finance/payments", get(payments).post(pay))
         .route("/v1/finance/payments/result", post(payment_result))
         .route("/v1/finance/payments/:reference/poll", post(poll))
+        .route("/v1/finance/accounts", get(accounts).post(open_account))
+        .route("/v1/finance/accounts/pay", post(propose_payment))
         .with_state(state)
 }
 
@@ -1445,6 +1451,131 @@ pub async fn poll(
     Ok(Json(answer))
 }
 
+// ---------------------------------------------------------------------------------------
+// Accounts
+// ---------------------------------------------------------------------------------------
+
+impl FinanceState {
+    /// The ledger of the accounts: a file of its own beside the payment ledger.
+    fn accounts_ledger(&self) -> Result<String, Failure> {
+        let payments = PathBuf::from(self.ledger()?);
+        Ok(payments
+            .with_file_name("accounts.jsonl")
+            .to_string_lossy()
+            .into_owned())
+    }
+}
+
+/// This participant's accounts: balances, the payments proposed to or by them that can still
+/// close, and the trades derived from the agreements. ⭐ The tool is asked as this owner, so
+/// the answer holds no balance of anyone else.
+pub async fn accounts(
+    State(state): State<FinanceState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, Failure> {
+    let participant = require_participant(&headers)?;
+    let ledger = state.accounts_ledger()?;
+    let owner = payer(&participant);
+    let answer = state
+        .act(
+            vec![
+                "accounts".into(),
+                "--ledger".into(),
+                ledger,
+                "--owner".into(),
+                owner.clone(),
+            ],
+            vec![],
+            None,
+        )
+        .await?;
+    Ok(Json(json!({
+        "owner": owner,
+        "chain": answer["chain"],
+        "accounts": answer["accounts"],
+        "proposals": answer["proposals"],
+        "trades": answer["trades"],
+    })))
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpenAccount {
+    /// A three-letter currency code.
+    pub currency: String,
+    /// A further label is a further unit of the participant's cash. `main` when absent.
+    #[serde(default)]
+    pub label: Option<String>,
+}
+
+/// Open an account of this participant. The owner is never one a client sent.
+pub async fn open_account(
+    State(state): State<FinanceState>,
+    headers: HeaderMap,
+    Json(req): Json<OpenAccount>,
+) -> Result<Json<Value>, Failure> {
+    let participant = require_participant(&headers)?;
+    let ledger = state.accounts_ledger()?;
+    let answer = state
+        .act(
+            vec![
+                "account-open".into(),
+                payer(&participant),
+                req.currency,
+                "--label".into(),
+                req.label.unwrap_or_else(|| "main".into()),
+                "--ledger".into(),
+                ledger,
+            ],
+            vec![],
+            None,
+        )
+        .await?;
+    Ok(Json(json!({
+        "account": answer["account"],
+        "currency": answer["currency"],
+    })))
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PaymentProposal {
+    /// The account that pays.
+    pub from: String,
+    /// The account that receives.
+    pub to: String,
+    /// The amount, as text, such as `50.00`.
+    pub amount: String,
+}
+
+/// Propose that one account pays another. Nothing moves until the other owner proposes the
+/// same payment. ⭐ The tool computes the split from both balances; the answer says only
+/// whether the two proposals agreed, so neither owner is shown what the other holds.
+pub async fn propose_payment(
+    State(state): State<FinanceState>,
+    headers: HeaderMap,
+    Json(req): Json<PaymentProposal>,
+) -> Result<Json<Value>, Failure> {
+    let participant = require_participant(&headers)?;
+    let ledger = state.accounts_ledger()?;
+    let stdin = json!({
+        "by": payer(&participant),
+        "pay": {"from": req.from, "to": req.to, "amount": req.amount},
+    });
+    let answer = state
+        .act(
+            vec!["propose".into(), "--ledger".into(), ledger],
+            vec![],
+            Some(stdin.to_string()),
+        )
+        .await?;
+    Ok(Json(json!({
+        "proposal": answer["proposal"]["seq"],
+        "agreed": !answer["agreement"].is_null(),
+        "differs": !answer["differs"].is_null(),
+    })))
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ResultPost {
@@ -1816,6 +1947,145 @@ mod tests {
         let (status, out) = send(&app, r).await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(out["blockedBy"], "no-durable-ledger");
+    }
+
+    fn req_as(who: &str, method: &str, path: &str, body: Option<Value>) -> Request<Body> {
+        Request::builder()
+            .method(method)
+            .uri(path)
+            .header("authorization", format!("Bearer {who}"))
+            .header("content-type", "application/json")
+            .body(body.map_or(Body::empty(), |b| Body::from(b.to_string())))
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn without_a_durable_ledger_no_account_is_kept() {
+        let app = router(FinanceState::with(
+            vec!["no-such-finance-tool-xyz".into()],
+            data(),
+        ));
+        let (status, body) = send(&app, req("GET", "/v1/finance/accounts", None)).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["blockedBy"], "no-durable-ledger");
+        let open = json!({"currency": "USD"});
+        let (status, body) = send(&app, req("POST", "/v1/finance/accounts", Some(open))).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["blockedBy"], "no-durable-ledger");
+        let pay = json!({"from": "a/main", "to": "b/main", "amount": "1.00"});
+        let (status, _) = send(&app, req("POST", "/v1/finance/accounts/pay", Some(pay))).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        // Nobody: no account is read or opened.
+        let nobody = Request::builder()
+            .method("GET")
+            .uri("/v1/finance/accounts")
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(send(&app, nobody).await.0, StatusCode::UNAUTHORIZED);
+        // A field the request does not have is refused before anything runs.
+        let extra = json!({"currency": "USD", "owner": "someone-else"});
+        let (status, _) = send(&app, req("POST", "/v1/finance/accounts", Some(extra))).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    /// ⚠️ Runs the real tool, so only when `OLDUVAI_FINANCE_TEST_CMD` names it.
+    #[tokio::test]
+    async fn two_participants_agree_a_payment_and_neither_sees_the_others_balance() {
+        let Ok(cmd) = std::env::var("OLDUVAI_FINANCE_TEST_CMD") else {
+            eprintln!("skipped: OLDUVAI_FINANCE_TEST_CMD is not set");
+            return;
+        };
+        let command: Vec<String> = cmd.split_whitespace().map(String::from).collect();
+        let dir = std::env::temp_dir().join(format!("olduvai-accounts-{}", std::process::id()));
+        let app = router(FinanceState::with_ledger(
+            command.clone(),
+            data(),
+            Some(dir.join("payments.jsonl")),
+        ));
+        let open = |who: &'static str| {
+            let app = app.clone();
+            async move {
+                let body = json!({"currency": "usd"});
+                let (status, out) = send(
+                    &app,
+                    req_as(who, "POST", "/v1/finance/accounts", Some(body)),
+                )
+                .await;
+                assert_eq!(status, StatusCode::OK, "{out}");
+                out["account"].as_str().unwrap().to_string()
+            }
+        };
+        let (buyer, seller) = (open("buyer-1").await, open("seller-1").await);
+        assert_ne!(buyer, seller);
+        // Money enters by a deposit, which only whoever operates the exchange records.
+        for (account, amount) in [(&buyer, "100.00"), (&seller, "5.00")] {
+            let done = std::process::Command::new(&command[0])
+                .args(&command[1..])
+                .args([
+                    "deposit",
+                    account,
+                    amount,
+                    "--stated-by",
+                    "test",
+                    "--ledger",
+                ])
+                .arg(dir.join("accounts.jsonl"))
+                .output()
+                .expect("the tool");
+            assert!(
+                done.status.success(),
+                "{}",
+                String::from_utf8_lossy(&done.stderr)
+            );
+        }
+        let pay = |who: &'static str, amount: &'static str| {
+            let (app, buyer, seller) = (app.clone(), buyer.clone(), seller.clone());
+            async move {
+                let body = json!({"from": buyer, "to": seller, "amount": amount});
+                send(
+                    &app,
+                    req_as(who, "POST", "/v1/finance/accounts/pay", Some(body)),
+                )
+                .await
+            }
+        };
+        let (status, out) = pay("buyer-1", "50.00").await;
+        assert_eq!(status, StatusCode::OK, "{out}");
+        assert_eq!(out["agreed"], false);
+        // The seller is shown the payment offered, and not what the buyer holds.
+        let (_, mine) = send(
+            &app,
+            req_as("seller-1", "GET", "/v1/finance/accounts", None),
+        )
+        .await;
+        assert_eq!(mine["accounts"][0]["balance"], "5.00");
+        assert_eq!(mine["proposals"][0]["amount"], "50.00");
+        assert!(!mine.to_string().contains("100.00"), "{mine}");
+        // Another amount changes nothing; the same amount is the agreement.
+        let (_, out) = pay("seller-1", "45.00").await;
+        assert_eq!(
+            (out["agreed"].clone(), out["differs"].clone()),
+            (json!(false), json!(true))
+        );
+        let (_, out) = pay("seller-1", "50.00").await;
+        assert_eq!(out["agreed"], true);
+        let (_, mine) = send(
+            &app,
+            req_as("seller-1", "GET", "/v1/finance/accounts", None),
+        )
+        .await;
+        assert_eq!(mine["accounts"][0]["balance"], "55.00");
+        assert_eq!(mine["trades"][0]["amount"], "50.00");
+        assert_eq!(mine["chain"]["intact"], true);
+        // Someone who owns neither account can propose nothing between them.
+        let (status, out) = pay("stranger-1", "1.00").await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{out}");
+        assert!(out["detail"].as_str().unwrap().contains("owns neither"));
+        // Nothing is lent.
+        let (status, out) = pay("buyer-1", "50.01").await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{out}");
+        assert!(out["detail"].as_str().unwrap().contains("nothing is lent"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn lot_value() -> Value {
