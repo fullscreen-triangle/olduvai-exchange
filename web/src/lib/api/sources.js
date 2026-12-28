@@ -17,7 +17,8 @@
  * # ⭐ Past readings are kept
  *
  * A composite of 2009 does not change, and reading 27 years takes the service about a
- * minute. So a finished year is kept on disk and in memory and asked for once. The year in
+ * minute. So a finished year is kept on disk and in memory and asked for once
+ * (`OLDUVAI_SOURCE_CACHE`, default `~/.cache/olduvai-sources`). The year in
  * progress, and the one before it until its last composites are out, is kept for twelve
  * hours. ⚠️ The kept copy is a cache: deleting the directory loses nothing but time.
  *
@@ -194,7 +195,10 @@ async function getOnce(url) {
 
 // ── the kept copy ────────────────────────────────────────────────────────────────────────
 
-const DIR = process.env.OLDUVAI_SOURCE_CACHE ?? path.join(os.tmpdir(), "olduvai-sources");
+// ⚠️ Not the temporary directory: a system clears that of files nobody has touched for some
+// days, and a year of 2009 would be asked for again every time it did.
+const DIR =
+  process.env.OLDUVAI_SOURCE_CACHE ?? path.join(process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), ".cache"), "olduvai-sources");
 const memory = new Map();
 
 /** Whether a year's readings can still change: the current year, and last year until March. */

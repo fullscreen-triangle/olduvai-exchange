@@ -71,8 +71,8 @@ export function readingSpec(rows, { columns: grid = 4, title = "Greenness readin
       part: { type: "nominal", title: "part in the answer", domain: present, palette: { ...PART_PALETTE } },
     },
     views: [
-      { id: "through-year", type: "scatter", title: "Through the year", x: "day", y: "greenness", color: "part", brush: "x", span: Math.min(2, wide), pointSize: 3 },
-      { id: "record", type: "scatter", title: "Across the record", x: "year", y: "greenness", color: "part", brush: "x", span: Math.min(2, wide), pointSize: 3 },
+      { id: "through-year", type: "scatter", title: "Through the year", x: "day", y: "greenness", color: "part", brush: "xy", span: Math.min(2, wide), pointSize: 3 },
+      { id: "record", type: "scatter", title: "Across the record", x: "year", y: "greenness", color: "part", brush: "xy", span: Math.min(2, wide), pointSize: 3 },
       { id: "part", type: "bars", title: "Part in the answer", field: "part", color: "part", brush: "select", span: Math.min(2, wide) },
       { id: "values", type: "histogram", title: "Greenness", field: "greenness", bins: 30, brush: "x", span: Math.min(2, wide) },
     ],
@@ -134,8 +134,8 @@ export function checkSpec(rows, { columns: grid = 4, title = "Past forecasts, he
       { id: "held", type: "matrix", title: "Class × held", x: "hit", y: "class", brush: "select", span: Math.min(2, wide) },
       { id: "hit", type: "bars", title: "Held?", field: "hit", color: "hit", brush: "select" },
       { id: "width", type: "histogram", title: "Width", field: "width", bins: 24, brush: "x" },
-      { id: "when", type: "scatter", title: "What was read, by when it was asked", x: "asked", y: "actual", color: "hit", brush: "x", span: Math.min(2, wide), pointSize: 3 },
-      { id: "season", type: "scatter", title: "Misses through the year", x: "day", y: "miss", color: "hit", brush: "x", span: Math.min(2, wide), pointSize: 3 },
+      { id: "when", type: "scatter", title: "What was read, by when it was asked", x: "asked", y: "actual", color: "hit", brush: "xy", span: Math.min(2, wide), pointSize: 3 },
+      { id: "season", type: "scatter", title: "Misses through the year", x: "day", y: "miss", color: "hit", brush: "xy", span: Math.min(2, wide), pointSize: 3 },
     ],
     layout: { columns: wide },
   };
