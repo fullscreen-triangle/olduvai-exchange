@@ -23,12 +23,14 @@ import { fileURLToPath } from "node:url";
 
 import { ENGINE_BUILD as GDC } from "./gdc/engine.js";
 import { ENGINE_BUILD as GDW } from "./gdw/engine.js";
+import { ENGINE_BUILD as DCS } from "./dcs/engine.js";
 import { ENGINE_BUILD as PHM } from "./phm/engine.js";
 import { ENGINE_BUILD as SPECTACULAR } from "./spectacular/runtime.js";
 
 const VENDORED = [
   ["gdc", GDC],
   ["gdw", GDW],
+  ["dcs", DCS],
   ["phm", PHM],
   ["spectacular", SPECTACULAR],
 ];

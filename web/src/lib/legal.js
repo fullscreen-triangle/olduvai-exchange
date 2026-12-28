@@ -46,7 +46,7 @@ export const OPERATOR = {
 };
 
 /** The day the terms and the privacy notice last changed. Change it when either does. */
-export const LEGAL_UPDATED = "17 December 2026";
+export const LEGAL_UPDATED = "28 December 2026";
 
 /** Whether an address is one a `mailto:` link can carry. */
 export function isEmail(text) {
@@ -66,10 +66,17 @@ export function isEmail(text) {
 export const PROCESSORS = [
   {
     name: "Open-Meteo",
-    hosts: ["api.open-meteo.com", "ensemble-api.open-meteo.com", "geocoding-api.open-meteo.com"],
-    purpose: "Weather forecasts, ground elevation, and finding a place by its name",
+    hosts: ["api.open-meteo.com", "ensemble-api.open-meteo.com", "geocoding-api.open-meteo.com", "archive-api.open-meteo.com"],
+    purpose: "Weather forecasts, past weather, ground elevation, and finding a place by its name",
     sent: "The coordinates of your position or of the place you chose, and the place name you typed",
     by: "server and browser",
+  },
+  {
+    name: "ORNL DAAC (NASA)",
+    hosts: ["modis.ornl.gov"],
+    purpose: "Satellite readings of vegetation and of burnt ground at a profile's place, for the Reasons page",
+    sent: "The coordinates of the place you chose",
+    by: "server",
   },
   {
     name: "TomTom",

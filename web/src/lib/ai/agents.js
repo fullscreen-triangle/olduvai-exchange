@@ -57,6 +57,9 @@ const DOMAINS = {
   // A profile is an agronomic schema — stages and what a crop needs at each — so the questions
   // asked here are agronomy's: why frost at flowering matters, what a threshold should be.
   "/dashboard/crop-weather": "agronomy",
+  // What is asked here is what an interval means, why a class of past years was taken, why a
+  // slot is open: questions about measurement and evidence.
+  "/dashboard/reasons": "scientific",
   "/dashboard/traffic": "logistics",
   "/dashboard/prices": "economics",
   "/dashboard/advisories": "agronomy",

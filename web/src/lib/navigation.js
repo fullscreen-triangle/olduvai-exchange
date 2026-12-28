@@ -180,6 +180,25 @@ export const LEFT_RAIL = [
     kind: "context",
     blockedBy: null,
   },
+  /**
+   * ⭐ The one entry that is not about a source. A reason is what the exchange sets out to find
+   * for a profile; an extension is assembled for it from the registered ones and dropped after
+   * the run (`lib/reason`, note 57).
+   *
+   * `kind: "context"`: every reading it uses is a provider's, for a declared place, and nothing
+   * it concludes enters a coalition. ⚠️ `api: null` and `blockedBy: null` for the reason Crop
+   * weather gives: both engines run in the tab, and the readings come from `/api/sources`, one
+   * route per dataset. A slot that cannot be filled says so on the page, per slot; there is no
+   * single gate that describes that.
+   */
+  {
+    href: "/dashboard/reasons",
+    label: "Reasons",
+    blurb: "What the exchange sets out to find for this profile, the extension it assembles to find it, and how the answer has held",
+    api: null,
+    kind: "context",
+    blockedBy: null,
+  },
   {
     href: "/dashboard/traffic",
     label: "Traffic",

@@ -1,0 +1,205 @@
+/**
+ * The exchange's registry: what each extension and engine can state or derive here.
+ *
+ * # ⭐ Why the exchange keeps one
+ *
+ * A profile is slots to be filled. Writing a new extension for every profile does not hold:
+ * profiles are generated for a reason (`lib/reason/reasons.js`), and reasons are many. So the
+ * extensions that exist are **combined for one reason into an extension that lasts as long as
+ * the run** (`lib/reason/assemble.js`). To combine them the exchange has to know, in one place,
+ * what each can fill. That is this file: one entry per extension or engine, in the terms of
+ * contract K6: the slots it derives and the tool that derives each.
+ *
+ * hinde keeps such a registry for the science extensions. This is the exchange's, for what is
+ * used here, and it says of each entry **how it is mounted here**, because a tool that is not
+ * mounted fills nothing however well it is declared.
+ *
+ * # What an entry holds
+ *
+ * - `mounted`: `"page"` (a compiled package the page runs), `"server"` (a program the server
+ *   runs), `"exchange"` (arithmetic in this repository), or `null` (declared, not mounted).
+ * - `tools`: what it derives. `takes` and `gives` are slot names; a tool whose `takes` are all
+ *   filled can fill its `gives`. ⚠️ For an engine that describes itself (`manifest: true`) the
+ *   list here is only the tools a reason has used so far; the engine's own manifest is the
+ *   full list and is read at run time, never transcribed.
+ *
+ * ⚠️ An entry is a statement about a tool **as used here**. The tools were not written for the
+ * exchange; `note` says what the exchange takes from each.
+ */
+
+export const EXTENSIONS = Object.freeze([
+  {
+    id: "geodcat-ap-plus-consumer",
+    label: "Dataset records",
+    repository: "fullscreen-triangle/sighthound (geodcat-ap-plus-consumer)",
+    mounted: "page",
+    module: "lib/gdc/engine.js",
+    note:
+      "Describes a dataset as a GeoDCAT-AP record: where it covers, when, what it carries, where it is read from and under what licence. The exchange writes every source of readings in that record (lib/registry/catalogue.js). Its recording engine (FIT, GPX, TCX, KML) is the Tracks page.",
+    tools: [],
+  },
+  {
+    id: "geodcat-ap-plus-weather",
+    label: "Weather",
+    repository: "gitlab.com/k.sachikonye/geodcat-ap-plus-weather",
+    mounted: "page",
+    module: "lib/gdw/engine.js",
+    manifest: true,
+    note:
+      "45 tools over quantities of the air, each a band in and a band out or one refusal sentence. A reason uses `covering` to choose, among the catalogue's datasets, those that cover its place, its window and the variable a slot needs.",
+    tools: [
+      {
+        name: "covering",
+        takes: ["claim", "catalogue"],
+        gives: ["covering"],
+        question: "Which datasets of this catalogue cover this place and window for these variables?",
+      },
+    ],
+  },
+  {
+    id: "decisions",
+    label: "Decisions",
+    repository: "git.uni-greifswald.de/sachikonyk/decisions",
+    mounted: "page",
+    module: "lib/dcs/engine.js",
+    manifest: true,
+    note:
+      "Estimates as intervals whose ends say what they rest on, and a check of whether past estimates held. A reason uses `reference-class` for what lies ahead and `coverage-monitor` to hold that estimate to the past.",
+    tools: [
+      {
+        name: "reference-class",
+        takes: ["past", "alpha"],
+        gives: ["estimate"],
+        question: "What interval do past values of the same kind give for the next one, at this error budget?",
+      },
+      {
+        name: "coverage-monitor",
+        takes: ["outcomes"],
+        gives: ["hits", "rate"],
+        question: "Did past estimates hold?",
+      },
+    ],
+  },
+  {
+    id: "exchange",
+    label: "Exchange",
+    repository: "this repository (lib/reason/series.js)",
+    mounted: "exchange",
+    module: "lib/reason/series.js",
+    note:
+      "Arithmetic on a series that draws no conclusion: the value at a date, a total over a window, the values at the same time of other years. Kept here because none of it is a decision; every decision is an engine's.",
+    tools: [
+      { name: "value-at", takes: ["series", "as_of"], gives: ["value"], question: "What is the latest reading at or before this date?" },
+      { name: "total-over", takes: ["series", "as_of", "days"], gives: ["total"], question: "What do the readings of the days before this date add up to?" },
+      { name: "latest-event", takes: ["series", "as_of"], gives: ["event"], question: "When was the latest event at or before this date?" },
+      { name: "same-time-of-year", takes: ["series", "as_of", "horizon_days"], gives: ["past"], question: "What did this quantity read at the target's time of year, in each earlier year?" },
+      { name: "years-alike", takes: ["past", "series", "as_of", "days"], gives: ["past"], question: "Which earlier years were most like this one in the days before?" },
+    ],
+  },
+  // Declared, not mounted. A reason that needs one of these has its slot left open, with
+  // "mounting" as what it needs. They are listed so the registry says what exists.
+  {
+    id: "geodcat-ap-plus-terrain",
+    label: "Terrain",
+    repository: "fullscreen-triangle/sighthound (geodcat-ap-plus-terrain)",
+    mounted: null,
+    note: "Elevation as counts of a declared floor over cells: cover, surface, drainage, change. Not mounted; the Terrain page reads two elevation models directly.",
+    tools: [],
+  },
+  {
+    id: "kage",
+    label: "Recordings (kage)",
+    repository: "vision/helicopter (kage)",
+    mounted: null,
+    note: "Whether one acquisition explains a recording's physical imprints. Its reports are read on the Witness page; the tool itself is not mounted.",
+    tools: [],
+  },
+  {
+    id: "plasmata",
+    label: "Physics (plasmata)",
+    repository: "plasmata",
+    mounted: null,
+    note: "Whether a sensor's measurement keeps to physics: terms with units, joins, and a verdict of consistent, contested or unfinished. Not mounted.",
+    tools: [],
+  },
+  {
+    id: "svar",
+    label: "Plans over sources (svar)",
+    repository: "semantics/four-sided-triangle (svar)",
+    mounted: null,
+    note: "Runs a written plan across declared sources and says of each leaf whether it was answered, empty or never reached. Not mounted.",
+    tools: [],
+  },
+  {
+    id: "shigenaga",
+    label: "Cuts (shigenaga)",
+    repository: "physics/maxwell (shigenaga)",
+    mounted: null,
+    note: "Which items come away together, and at what cost. Not mounted.",
+    tools: [],
+  },
+  {
+    id: "ndombolo",
+    label: "Semantics (ndombolo)",
+    repository: "semantics/kwasa-kwasa (ndombolo)",
+    mounted: null,
+    note: "A person's words laid over a profile's slots: stated, missing, to be asked. Not mounted.",
+    tools: [],
+  },
+  {
+    id: "dcat-ap-plus-compound",
+    label: "Compound",
+    repository: "bioinformatics/borgia (dcat-ap-plus-compound)",
+    mounted: null,
+    note: "Formula, element counts and masses of a compound from its structure. Not mounted.",
+    tools: [],
+  },
+  {
+    id: "dcat-ap-plus-catalysis",
+    label: "Catalysis",
+    repository: "physics/maxwell (dcat-ap-plus-catalysis)",
+    mounted: null,
+    note: "Balances, thermodynamics and kinetics of a reaction. Not mounted.",
+    tools: [],
+  },
+  {
+    id: "mobility-dcat-ap-plus-route",
+    label: "Custody (route)",
+    repository: "distributed/verum (mobility-dcat-ap-plus-route)",
+    mounted: null,
+    note: "Custody of an item by hand-overs. Being mounted as its own page on another branch; not available to a reason yet.",
+    tools: [],
+  },
+  {
+    id: "mobility-dcat-ap-plus-vehicle",
+    label: "Conduct (vehicle)",
+    repository: "distributed/verum (mobility-dcat-ap-plus-vehicle)",
+    mounted: null,
+    note: "Conduct of an automated driving system from its audit trail, against an asker's profile. Not mounted.",
+    tools: [],
+  },
+]);
+
+/** The entry with this id, or `null`. */
+export const extension = (id) => EXTENSIONS.find((e) => e.id === id) ?? null;
+
+/**
+ * The mounted tool with this name: `{entry, tool}`, or `null`.
+ *
+ * `entryId` narrows it to one entry. ⚠️ A tool of an entry that is not mounted is not found:
+ * the caller is told nothing can run it, which is the truth here.
+ */
+export function findTool(name, entryId = null) {
+  for (const entry of EXTENSIONS) {
+    if (!entry.mounted) continue;
+    if (entryId && entry.id !== entryId) continue;
+    const tool = entry.tools.find((t) => t.name === name);
+    if (tool) return { entry, tool };
+  }
+  return null;
+}
+
+/** The entry that declares this tool, mounted or not. Says *who would* answer, when nothing can. */
+export function declaredBy(name) {
+  return EXTENSIONS.find((e) => e.tools.some((t) => t.name === name)) ?? null;
+}

@@ -87,6 +87,16 @@ export const ITEMS = Object.freeze({
     reads: ["place"],
     layer: "traffic",
   },
+  "/dashboard/reasons": {
+    key: "reasons",
+    label: "Reasons",
+    band: "decision",
+    question: "What will the vegetation on this ground be doing, and how far can that be trusted?",
+    method:
+      "The exchange generates a reason for the profile and writes it as slots. Each slot is bound through the registry: a reading to a catalogued dataset the weather extension's covering tool says covers the place, an estimate to the decisions engine. The answer is an interval from past years, asked again of every past day and compared with what was then read; the verdict is the narrowest interval that kept its error budget.",
+    reads: ["place"],
+    layer: null,
+  },
   "/dashboard/prices": {
     key: "prices",
     label: "Economics",
@@ -110,6 +120,7 @@ export const ITEMS = Object.freeze({
 export const FAMILIES = Object.freeze([
   { key: "weather", label: "Weather", of: "geodcat-ap-plus-weather", profile: true, items: ["/dashboard/crop-weather", "/dashboard/weather"] },
   { key: "ground", label: "Ground", of: "two elevation models", profile: true, items: ["/dashboard/terrain"] },
+  { key: "life", label: "Flora and fauna", of: "extensions assembled per reason", profile: true, items: ["/dashboard/reasons"] },
   { key: "sky", label: "Sky", of: "olduvai-core orbit", profile: true, items: ["/dashboard/satellites"] },
   { key: "roads", label: "Roads", of: "traffic provider", profile: true, items: ["/dashboard/traffic"] },
   { key: "markets", label: "Markets", of: "not connected", profile: true, items: ["/dashboard/prices", "/dashboard/advisories"] },

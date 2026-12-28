@@ -1,0 +1,658 @@
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { Field, PlaceFields, Refusal, Values } from "@/components/ext/parts";
+import SpectacularView from "@/components/spectacular/SpectacularView";
+import { ENGINE_BUILD as DCS_BUILD, load as loadDcs } from "@/lib/dcs/engine";
+import { ENGINE_BUILD as GDW_BUILD, load as loadGdw } from "@/lib/gdw/engine";
+import { PROFILES_HREF } from "@/lib/profile/items";
+import { artText, assemble } from "@/lib/reason/assemble";
+import { check } from "@/lib/reason/check";
+import { makeReader } from "@/lib/reason/read";
+import { paramsOf, reasonsFor } from "@/lib/reason/reasons";
+import { answer, readAll, record } from "@/lib/reason/run";
+import { readingFor } from "@/lib/reason/series";
+import { MIN_CHECKS, verdict } from "@/lib/reason/verdict";
+import { checkColumns, checkRows, checkSpec, readingColumns, readingRows, readingSpec } from "@/lib/reason/views";
+import { DATASETS, catalogueTurtle } from "@/lib/registry/catalogue";
+import { EXTENSIONS } from "@/lib/registry/extensions";
+
+/**
+ * A reason, run for the selected profile.
+ *
+ * # What happens when this mounts
+ *
+ * 1. The reasons that apply to the profile are generated (`lib/reason/reasons.js`).
+ * 2. For the one shown, an extension is **assembled**: each slot is bound through the
+ *    registry, readings to a dataset the weather engine's `covering` tool says covers the
+ *    place (`assemble.js`).
+ * 3. The readings are fetched (`read.js`), the slots answered as of the day asked for
+ *    (`run.js`), and the same answer asked of every past day (`check.js`).
+ * 4. The exchange gives its verdict (`verdict.js`), with each engine's statement beneath.
+ * 5. The extension is dropped; the record of the run is kept in this browser.
+ *
+ * Both engines run in this tab. The server is asked only for readings, and it is told the
+ * place and nothing else.
+ *
+ * ⚠️ The check takes about a second of arithmetic. It runs after the answer is on the page,
+ * so a reader sees the estimate, marked as not yet held to the past, and then the verdict.
+ */
+
+const KEPT_KEY = "olduvai.reasons.v1";
+const KEPT_MAX = 20;
+
+const today = () => new Date().toISOString().slice(0, 10);
+const n3 = (x) => (typeof x === "number" ? x.toFixed(3) : "—");
+const pct = (x) => `${Math.round(x * 100)}%`;
+
+function readKept() {
+  try {
+    const list = JSON.parse(window.localStorage.getItem(KEPT_KEY) ?? "[]");
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function keepRecord(rec) {
+  const same = (a) => a.reason === rec.reason && a.as_of === rec.as_of && a.params?.horizon_days === rec.params.horizon_days && a.place?.latitude === rec.place.latitude && a.place?.longitude === rec.place.longitude;
+  const list = [rec, ...readKept().filter((a) => !same(a))].slice(0, KEPT_MAX);
+  try {
+    window.localStorage.setItem(KEPT_KEY, JSON.stringify(list));
+  } catch {
+    // Storage switched off or full: the record lasts as long as the page, and can be downloaded.
+  }
+  return list.length;
+}
+
+function download(name, type, body) {
+  const url = URL.createObjectURL(new Blob([body], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const STATUS_WORDS = {
+  answered: "answered",
+  unchecked: "not yet held to the past",
+  "not-held": "not held",
+  open: "open",
+};
+
+export default function ReasonDesk({ profile, tab }) {
+  const applicable = useMemo(() => reasonsFor({ profile }), [profile]);
+  const [reasonId, setReasonId] = useState(null);
+  const chosenReason = applicable.find((a) => a.reason.id === reasonId) ?? applicable[0] ?? null;
+  const r = chosenReason?.reason ?? null;
+
+  const [chosen, setChosen] = useState({});
+  const params = useMemo(() => (r ? paramsOf(r, chosen) : null), [r, chosen]);
+  const [asOf, setAsOf] = useState(null);
+  const [state, setState] = useState({ phase: "idle" });
+  const [progress, setProgress] = useState({});
+  const [kept, setKept] = useState(0);
+
+  useEffect(() => {
+    setAsOf(today());
+    setKept(readKept().length);
+  }, []);
+
+  const latitude = profile.place.latitude;
+  const longitude = profile.place.longitude;
+  const horizon = params?.horizon_days;
+
+  useEffect(() => {
+    if (!r || !asOf || !params) return undefined;
+    let gone = false;
+    const place = { latitude, longitude };
+    setProgress({});
+    setState({ phase: "engines" });
+
+    (async () => {
+      const [g, d] = await Promise.allSettled([loadGdw(), loadDcs()]);
+      if (gone) return;
+      const gdw = g.status === "fulfilled" ? g.value : null;
+      const dcs = d.status === "fulfilled" ? d.value : null;
+      const extension = assemble(r, { place, asOf, params, gdw });
+      setState({ phase: "reading", extension });
+
+      const read = await readAll(extension, makeReader(today()), (slot, done, total) => {
+        if (!gone) setProgress((p) => ({ ...p, [slot]: [done, total] }));
+      });
+      if (gone) return;
+
+      const a = answer(r, extension, read, asOf, params, dcs);
+      const base = { extension, read, slots: a.slots, target: a.target };
+      setState({ phase: "checking", ...base, checked: null, verdict: verdict(r, a.slots, null, params) });
+
+      // Let the answer paint before a second of arithmetic holds the tab.
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      if (gone) return;
+      const checked = dcs ? check(r, extension, read, params, dcs) : null;
+      const v = verdict(r, a.slots, checked, params);
+      const rec = record({
+        reason: r,
+        extension,
+        params,
+        slots: a.slots,
+        target: a.target,
+        verdict: v,
+        check: checked,
+        builds: { "geodcat-ap-plus-weather": GDW_BUILD.commit, decisions: DCS_BUILD.commit },
+        made: new Date().toISOString(),
+      });
+      setKept(keepRecord(rec));
+      setState({ phase: "done", ...base, checked, verdict: v, record: rec });
+    })().catch((err) => {
+      if (!gone) setState({ phase: "failed", error: String(err?.message ?? err) });
+    });
+
+    return () => {
+      gone = true;
+    };
+    // `params` changes identity with `chosen`; the horizon is the part of it a run depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r, asOf, horizon, latitude, longitude]);
+
+  if (!r) {
+    return (
+      <Refusal label="no reason" blocker="profile" needs="a profile that some reason applies to. Every reason so far needs a declared place." />
+    );
+  }
+
+  const { extension, slots, verdict: v, checked, read } = state;
+  const defs = new Map(r.slots.map((s) => [s.slot, s]));
+
+  return (
+    <>
+      {tab === "report" && (
+        <>
+          <div className="x-grid">
+            <section className="x-inputs" aria-label="Inputs">
+              <h2 className="x-h2">Inputs</h2>
+              <Field name="profile" doc="what this reason was generated for">
+                <span>{profile.title}</span>{" "}
+                <Link href={PROFILES_HREF} className="x-small" style={{ color: "var(--accent)" }}>
+                  change
+                </Link>
+              </Field>
+              {applicable.length > 1 && (
+                <Field name="reason" doc="what the exchange sets out to find">
+                  <select className="x-in" value={r.id} onChange={(e) => setReasonId(e.target.value)} aria-label="reason">
+                    {applicable.map((a) => (
+                      <option key={a.reason.id} value={a.reason.id}>
+                        {a.reason.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              <PlaceFields place={profile.place} />
+              <Field name="as_of" unit="date" doc="the day the question is asked for; an earlier day shows what then happened">
+                <input
+                  className="x-in"
+                  type="date"
+                  style={{ width: "11rem" }}
+                  value={asOf ?? ""}
+                  max={today()}
+                  min="2001-01-01"
+                  onChange={(e) => e.target.value && setAsOf(e.target.value)}
+                  aria-label="as of"
+                />
+              </Field>
+              <Field name="horizon_days" unit="d" doc="how far ahead">
+                <span className="x-seg">
+                  {r.choices.horizon_days.map((h) => (
+                    <button key={h} type="button" className={`x-btn ${h === params.horizon_days ? "on" : ""}`} aria-pressed={h === params.horizon_days} onClick={() => setChosen((c) => ({ ...c, horizon_days: h }))}>
+                      {h}
+                    </button>
+                  ))}
+                </span>
+              </Field>
+              <Field name="alpha" unit="1" doc="the error budget: the interval may miss this often">
+                <input className="x-in" style={{ width: "5rem" }} readOnly value={params.alpha} aria-label="error budget" />
+              </Field>
+              <p className="x-muted x-small" style={{ marginBottom: 0 }}>
+                Generated because {chosenReason.why}.
+              </p>
+            </section>
+
+            <section className="x-result" aria-label="Answer" aria-live="polite">
+              <h2 className="x-h2">Answer</h2>
+              {(state.phase === "idle" || state.phase === "engines") && <p className="x-muted">Loading the engines…</p>}
+              {state.phase === "reading" && <Reading extension={extension} progress={progress} />}
+              {state.phase === "failed" && <Refusal label="failed" blocker="engine" needs="the run to finish; it stopped" sentence={state.error} />}
+              {v && <Verdict r={r} v={v} slots={slots} params={params} target={state.target} checking={state.phase === "checking"} truth={read?.series?.[r.goal.truth.series]} />}
+            </section>
+          </div>
+
+          {slots && (
+            <section style={{ marginTop: "1.2rem" }}>
+              <h2 className="x-h2">Slots</h2>
+              <p className="x-muted x-small">
+                The profile this reason needs filled, in order. A slot that is open says what it needs; one that takes an open slot is open too.
+              </p>
+              <div className="x-scroll">
+                <table className="x-table">
+                  <thead>
+                    <tr>
+                      <th>slot</th>
+                      <th>status</th>
+                      <th>value</th>
+                      <th>filled by</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {extension.slots.map((s) => (
+                      <tr key={s.slot}>
+                        <td>
+                          <code>{s.slot}</code>
+                          {s.unit && <span className="x-muted"> ({s.unit})</span>}
+                          <div className="x-muted x-small">{s.doc}</div>
+                        </td>
+                        <td>
+                          <span className={`x-tag ${slots[s.slot].status === "open" ? "" : "x-accent"}`}>{slots[s.slot].status}</span>
+                        </td>
+                        <td>{slotText(defs.get(s.slot), slots[s.slot])}</td>
+                        <td className="x-small">{bindingText(s)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {slots && read?.series?.greenness && state.phase !== "reading" && (
+            <section style={{ marginTop: "1.2rem" }}>
+              <h2 className="x-h2">The readings behind it</h2>
+              <p className="x-muted x-small">
+                Every reading of the cell, coloured by its part in the answer. Brush a view to see the same readings in the others.
+              </p>
+              <ReadingViews r={r} series={read.series.greenness} slots={slots} verdict={v} asOf={asOf} />
+            </section>
+          )}
+
+          {state.record && (
+            <section style={{ marginTop: "1.2rem" }}>
+              <h2 className="x-h2">Record</h2>
+              <p className="x-muted x-small">
+                The extension is dropped when you leave; the record of the run is kept in this browser ({kept} kept, the newest {KEPT_MAX} at most). It
+                holds the past values each estimate was given, so the interval can be recomputed from it by sorting them.
+              </p>
+              <div className="x-actions">
+                <button type="button" className="x-btn" onClick={() => download(`${r.id}.${state.record.as_of}.record.json`, "application/json", JSON.stringify(state.record, null, 2))}>
+                  Download this record
+                </button>
+                <button type="button" className="x-btn" onClick={() => download("reason-records.json", "application/json", JSON.stringify(readKept(), null, 2))}>
+                  Download all kept
+                </button>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      {tab === "check" && <CheckTab r={r} state={state} params={params} />}
+      {tab === "extension" && <ExtensionTab extension={extension} />}
+      {tab === "sources" && <SourcesTab extension={extension} slots={slots} />}
+    </>
+  );
+}
+
+function Reading({ extension, progress }) {
+  const reading = extension.slots.filter((s) => s.role === "reading" && s.status === "bound");
+  return (
+    <div>
+      <p className="x-muted">Reading. The first read of a place takes a few minutes; the server keeps what it has read.</p>
+      <dl className="x-facts">
+        {reading.map((s) => {
+          const [done, total] = progress[s.slot] ?? [0, null];
+          return (
+            <div key={s.slot} style={{ display: "contents" }}>
+              <dt>{s.slot}</dt>
+              <dd>
+                {s.binding.dataset}: {total ? `${done} of ${total}` : "asking…"}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
+}
+
+function Verdict({ r, v, slots, params, target, checking, truth }) {
+  const happened = truth && target ? readingFor(truth, target) : null;
+  const rows = [];
+  if (v.slot) {
+    rows.push({ slot: r.goal.slot, doc: `on ${target}, ${params.horizon_days} days ahead`, low: v.low, high: v.high, unit: "" });
+  }
+  const now = slots.greenness_now;
+  if (now?.status === "derived") rows.push({ slot: "greenness_now", doc: `reading of ${now.date}, ${now.age_days} days old`, low: now.value, high: now.value, unit: "" });
+  const rain = slots.rain_before;
+  if (rain?.status === "derived") rows.push({ slot: "rain_before", doc: `${rain.from} to ${rain.to}`, low: Math.round(rain.value * 10) / 10, high: Math.round(rain.value * 10) / 10, unit: "mm" });
+  const burn = slots.last_burn;
+  if (burn?.status === "derived") rows.push({ slot: "last_burn", doc: burn.value ? `${burn.age_days} days before` : `in ${burn.read} monthly layers`, text: burn.value ?? `none since ${burn.none_since}` });
+  if (happened && v.slot) {
+    const inside = happened.value >= v.low && happened.value <= v.high;
+    rows.push({ slot: "what_then_happened", doc: `reading of ${happened.date}: ${n3(happened.value)}, ${inside ? "inside" : "outside"} the interval`, yes: inside });
+  }
+
+  const status = checking && v.status === "unchecked" ? "holding it to the past…" : STATUS_WORDS[v.status];
+  return (
+    <>
+      <p style={{ marginTop: 0 }}>
+        <span className={`x-tag ${v.status === "answered" ? "x-accent" : ""}`}>{status}</span>
+      </p>
+      <p>{v.sentence}</p>
+      {v.status === "open" && (
+        <ul className="x-small">
+          {v.needs.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+      {rows.length > 0 && <Values rows={rows} />}
+      <details className="x-details" style={{ marginTop: "0.8rem" }}>
+        <summary>What each estimate said ({v.statements.length})</summary>
+        <ul className="x-small" style={{ paddingLeft: "1.1rem" }}>
+          {v.statements.map((s) => (
+            <li key={s.slot} style={{ marginBottom: "0.3rem" }}>
+              <code>{s.slot}</code> <span className="x-muted">({s.of}{s.class ? `, ${s.class}` : ""})</span>
+              <br />
+              {s.text}
+              {s.kept === false && <span className="x-held"> — did not keep its budget</span>}
+              {s.sentence && <code className="x-sentence">{s.sentence}</code>}
+            </li>
+          ))}
+        </ul>
+      </details>
+      <p className="x-muted x-small" style={{ marginBottom: 0 }}>
+        Greenness is the vegetation index of one satellite cell about 230 m across, between 0 (bare) and 1 (dense green). It is not a count of plants or animals.
+      </p>
+    </>
+  );
+}
+
+function slotText(def, f) {
+  if (f.status === "open") {
+    return (
+      <>
+        <strong>needs </strong>
+        {f.needs}
+        {f.sentence && <code className="x-sentence">{f.sentence}</code>}
+      </>
+    );
+  }
+  if (f.status === "stated") {
+    if (def.slot === "place") return `${f.value.latitude.toFixed(5)}, ${f.value.longitude.toFixed(5)}`;
+    return String(f.value);
+  }
+  if (f.status === "read") {
+    const lost = Object.entries(f.dropped ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`);
+    return `${f.readings.toLocaleString("en")} readings, ${f.first} to ${f.last}${f.lag_days ? `; the newest is ${f.lag_days} days late` : ""}${lost.length ? `; dropped: ${lost.join(", ")}` : ""}`;
+  }
+  if (f.status === "estimated") return `${n3(f.low)} – ${n3(f.high)}, promising ${pct(f.coverage)}, from ${f.records} past values (median ${n3(f.median)})`;
+  // derived
+  if (Array.isArray(f.past)) {
+    const span = f.past.length ? `${Math.min(...f.past.map((p) => p.value)).toFixed(3)} – ${Math.max(...f.past.map((p) => p.value)).toFixed(3)}` : "none";
+    if (f.of != null) return `${f.count} of ${f.of} earlier years, nearest ${def.with.measure === "total" ? `${f.now.toFixed(1)} mm` : n3(f.now)}; they read ${span}`;
+    return `${f.count} earlier years for ${f.target}${f.missing ? ` (${f.missing} had no usable reading)` : ""}; they read ${span}`;
+  }
+  if (def.tool === "value-at") return `${n3(f.value)}, the reading of ${f.date} (${f.age_days} days old)`;
+  if (def.tool === "total-over") return `${f.value.toFixed(1)} mm over ${f.days} days, ${f.from} to ${f.to}`;
+  if (def.tool === "latest-event") return f.value ? `${f.value}, ${f.age_days} days before` : `none in ${f.read} monthly layers since ${f.none_since}`;
+  return JSON.stringify(f.value);
+}
+
+function bindingText(s) {
+  if (s.status === "open") return <span className="x-muted">nothing</span>;
+  if (s.binding.kind === "stated") return `stated by the ${s.binding.by}`;
+  if (s.binding.kind === "dataset") {
+    return (
+      <>
+        dataset <code>{s.binding.dataset}</code>
+        <div className="x-muted">chosen by {s.binding.chosen_by}{s.covering?.length > 1 ? ` among ${s.covering.join(", ")}` : ""}</div>
+      </>
+    );
+  }
+  return (
+    <code>
+      {s.binding.entry}.{s.binding.tool}
+    </code>
+  );
+}
+
+function ReadingViews({ r, series, slots, verdict: v, asOf }) {
+  const pastSlot = v?.slot ? r.slots.find((s) => s.slot === v.slot)?.takes.past : null;
+  const given = pastSlot && slots[pastSlot]?.past ? slots[pastSlot].past : NONE;
+  const sameTime = slots.past_same_time?.past ?? NONE;
+  const rows = useMemo(() => readingRows(series, { given, sameTime, asOf }), [series, given, sameTime, asOf]);
+  const cols = useMemo(() => readingColumns(rows), [rows]);
+  const build = useCallback((grid) => readingSpec(rows, { columns: grid }), [rows]);
+  return <SpectacularView spec={build} columns={cols} minHeight={260} />;
+}
+
+function CheckTab({ r, state, params }) {
+  const { checked, verdict: v } = state;
+  const labels = useMemo(() => Object.fromEntries(r.slots.filter((s) => s.role === "estimated").map((s) => [s.slot, s.class])), [r]);
+  const rows = useMemo(() => (checked ? checkRows(checked, labels) : []), [checked, labels]);
+  const cols = useMemo(() => (rows.length ? checkColumns(rows) : null), [rows]);
+  const build = useCallback((grid) => checkSpec(rows, { columns: grid }), [rows]);
+
+  if (state.phase !== "done") return <p className="x-muted">The check runs once the readings are in. {state.phase === "failed" ? state.error : "Still working…"}</p>;
+  if (!checked || !rows.length) {
+    return <Refusal label="not checked" blocker="engine" needs="the decisions engine and enough past readings: the same question is asked of every earlier day and compared with what was then read" />;
+  }
+  const budget = 1 - params.alpha;
+  return (
+    <article>
+      <h2 className="x-h2">Held to the past</h2>
+      <p className="x-method">
+        The same extension was answered as of every earlier day on which the series gained a reading, from what was known that day, and each interval
+        was compared with the reading of its target day. Readings were taken to be as late then as they are today. The forecasts overlap, so the rate
+        says how this procedure has done on this ground; it is not a probability with an error bar.
+      </p>
+      <div className="x-scroll">
+        <table className="x-table">
+          <thead>
+            <tr>
+              <th>past years given</th>
+              <th className="x-num">checked</th>
+              <th className="x-num">held</th>
+              <th className="x-num">below</th>
+              <th className="x-num">above</th>
+              <th className="x-num">rate</th>
+              <th className="x-num">median width</th>
+              <th>kept its budget ({pct(budget)})</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.goal.among.map((slot) => {
+              const c = checked.classes[slot];
+              const kept = c?.total >= MIN_CHECKS && c.rate >= budget;
+              return (
+                <tr key={slot}>
+                  <td>
+                    {labels[slot]}
+                    {v?.slot === slot && <span className="x-tag x-accent" style={{ marginLeft: "0.4rem" }}>the verdict&apos;s</span>}
+                    <div className="x-muted x-small">
+                      <code>{slot}</code>
+                      {c?.first ? `, ${c.first} to ${c.last}` : ""}
+                      {c?.declined ? `; ${c.declined} days had too few earlier years` : ""}
+                    </div>
+                  </td>
+                  <td className="x-num">{c?.total ?? 0}</td>
+                  <td className="x-num">{c?.within ?? "—"}</td>
+                  <td className="x-num">{c?.below ?? "—"}</td>
+                  <td className="x-num">{c?.above ?? "—"}</td>
+                  <td className="x-num">{c?.total ? pct(c.rate) : "—"}</td>
+                  <td className="x-num">{c?.total ? n3(c.median_width) : "—"}</td>
+                  <td>{c?.total ? <span className={kept ? "x-yes" : "x-no"}>{String(kept)}</span> : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="x-muted x-small">
+        The verdict takes the narrowest class that kept its budget over at least {MIN_CHECKS} past forecasts. &ldquo;Below&rdquo; and &ldquo;above&rdquo; say where the reading
+        fell when the interval missed.
+      </p>
+      <div style={{ marginTop: "1rem" }}>{cols && <SpectacularView spec={build} columns={cols} minHeight={260} />}</div>
+    </article>
+  );
+}
+
+function ExtensionTab({ extension }) {
+  const text = useMemo(() => (extension ? artText(extension) : ""), [extension]);
+  if (!extension) return <p className="x-muted">The extension is assembled once the engines are loaded…</p>;
+  const used = new Set(extension.entries);
+  return (
+    <article>
+      <h2 className="x-h2">The extension assembled for this reason</h2>
+      <p className="x-method">
+        It is generated for this reason, this place and this day from the entries of the exchange&apos;s registry, in the form the extensions declare
+        themselves. It is not written anywhere and is gone when you leave; the record of the run is what is kept.
+      </p>
+      <div className="x-actions">
+        <button type="button" className="x-btn" onClick={() => navigator.clipboard?.writeText(text)}>
+          Copy
+        </button>
+      </div>
+      <pre className="x-rdf">{text}</pre>
+
+      <h2 className="x-h2" style={{ marginTop: "1.4rem" }}>The registry it was assembled from</h2>
+      <div className="x-scroll">
+        <table className="x-table">
+          <thead>
+            <tr>
+              <th>entry</th>
+              <th>mounted here</th>
+              <th>what the exchange takes from it</th>
+            </tr>
+          </thead>
+          <tbody>
+            {EXTENSIONS.map((e) => (
+              <tr key={e.id}>
+                <td>
+                  {e.label}
+                  {used.has(e.id) && <span className="x-tag x-accent" style={{ marginLeft: "0.4rem" }}>in this extension</span>}
+                  <div className="x-muted x-small">
+                    <code>{e.id}</code>
+                  </div>
+                </td>
+                <td>{e.mounted ? MOUNTED[e.mounted] : <span className="x-muted">no</span>}</td>
+                <td className="x-small">
+                  {e.note}
+                  {e.tools.length > 0 && (
+                    <div className="x-muted">
+                      tools: {e.tools.map((t) => t.name).join(", ")}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </article>
+  );
+}
+
+const NONE = Object.freeze([]);
+
+const MOUNTED = { page: "in the page", server: "on the server", exchange: "the exchange's own" };
+
+function SourcesTab({ extension, slots }) {
+  const text = useMemo(() => catalogueTurtle(), []);
+  const bySlot = new Map((extension?.slots ?? []).filter((s) => s.role === "reading").map((s) => [s.binding?.dataset, s]));
+  return (
+    <article>
+      <h2 className="x-h2">The catalogue</h2>
+      <p className="x-method">
+        Every source of readings the exchange knows, as a dataset record. Which of them fills a slot is decided for each run by the weather
+        extension&apos;s <code>covering</code> tool: a dataset is taken when it covers the place, the window and the variable, and something here can read it.
+      </p>
+      <div className="x-scroll">
+        <table className="x-table">
+          <thead>
+            <tr>
+              <th>dataset</th>
+              <th>carries</th>
+              <th>covers</th>
+              <th>read here</th>
+              <th>in this run</th>
+            </tr>
+          </thead>
+          <tbody>
+            {DATASETS.map((d) => {
+              const s = bySlot.get(d.id);
+              const f = s && slots ? slots[s.slot] : null;
+              const considered = (extension?.slots ?? []).some((x) => x.covering?.includes(d.id));
+              return (
+                <tr key={d.id}>
+                  <td>
+                    <a href={d.landing} target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>
+                      {d.title}
+                    </a>
+                    <div className="x-muted x-small">
+                      <code>{d.id}</code>, {d.publisher}
+                    </div>
+                    <div className="x-muted x-small">{d.rights}</div>
+                  </td>
+                  <td className="x-small">
+                    {d.provides.map((v) => (
+                      <div key={v}>
+                        <code>{v}</code> ({d.carries[v].unit}): {d.carries[v].doc}
+                      </div>
+                    ))}
+                  </td>
+                  <td className="x-small">
+                    {d.spatial.west === -180 && d.spatial.east === 180 ? "the world" : `${d.spatial.south}° to ${d.spatial.north}°, ${d.spatial.west}° to ${d.spatial.east}°`}
+                    <br />
+                    {d.temporal.start} to {d.temporal.end ?? "now"}
+                    {d.resolution_m ? <><br />cells of {d.resolution_m} m</> : null}
+                    <br />
+                    {d.cadence}
+                  </td>
+                  <td>{d.reader ? <span className="x-yes">yes</span> : <span className="x-no">not yet</span>}</td>
+                  <td className="x-small">
+                    {s ? (
+                      <>
+                        fills <code>{s.slot}</code>
+                        {f?.status === "read" && <div className="x-muted">{f.readings.toLocaleString("en")} readings, to {f.last}</div>}
+                      </>
+                    ) : considered ? (
+                      "covers a slot; not the one taken"
+                    ) : (
+                      <span className="x-muted">not asked for</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <h2 className="x-h2" style={{ marginTop: "1.4rem" }}>As GeoDCAT-AP</h2>
+      <p className="x-muted x-small">
+        In the vocabulary <code>geodcat-ap-plus-consumer</code> reads a catalogue in. A dataset still being added to is written with no end date.
+      </p>
+      <div className="x-actions">
+        <button type="button" className="x-btn" onClick={() => navigator.clipboard?.writeText(text)}>
+          Copy
+        </button>
+        <button type="button" className="x-btn" onClick={() => download("olduvai-sources.ttl", "text/turtle", text)}>
+          Download .ttl
+        </button>
+      </div>
+      <pre className="x-rdf">{text}</pre>
+    </article>
+  );
+}

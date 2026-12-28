@@ -31,6 +31,17 @@ const NOT_A_REQUEST = new Set([
   "aistudio.google.com", // named in a message about where a key comes from
   "example.com",
   "exchange.groupbench.com",
+  "xmlns.com", // the FOAF namespace, in the catalogue's Turtle
+  "creativecommons.org", // licence identifiers of catalogued datasets
+  "cdla.io",
+  "open-meteo.com", // landing pages of catalogued datasets, which a reader may follow
+  "www.gbif.org",
+  "lila.science",
+  // ⚠️ Where two catalogued datasets are read from. They are in the catalogue and have no
+  // reader (`lib/registry/catalogue.js`), so nothing asks these hosts. The day a reader is
+  // written for either, its host leaves this list and goes in the privacy notice.
+  "api.gbif.org",
+  "storage.googleapis.com",
 ]);
 
 function files(dir, out = []) {

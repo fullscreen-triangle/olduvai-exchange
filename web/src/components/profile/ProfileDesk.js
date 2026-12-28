@@ -7,6 +7,7 @@ import { geocode } from "@/lib/api/geocode";
 import { profileScene } from "@/lib/dendra/scene";
 import { CROPS, buildProfile, checkProfile, parseRequest, profileTurtle } from "@/lib/gdw/profile";
 import { hasRequirements, placeProfile, usable } from "@/lib/profile/store";
+import { EXAMPLE_PLACE, EXAMPLE_TITLE } from "@/lib/reason/example";
 import useProfiles from "@/lib/profile/useProfiles";
 
 import { placeTurtle } from "@/components/ext/ProfileRdf";
@@ -74,6 +75,18 @@ export default function ProfileDesk() {
     }
   };
 
+  // The example terrain (`lib/reason/example.js`): a place only, whatever the crop select says.
+  const example = () => {
+    try {
+      const p = placeProfile({ place: { ...EXAMPLE_PLACE }, title: EXAMPLE_TITLE });
+      add(p);
+      setCandidates(null);
+      setStatus({ kind: "ok", text: `“${p.title}” is kept and selected. Its record of vegetation, fire and rain goes back to 2000; see Reasons.` });
+    } catch (err) {
+      setStatus({ kind: "error", text: err.message });
+    }
+  };
+
   const open = (p) => {
     if (!usable(p)) return setStatus({ kind: "error", text: "That file is not a profile these pages read: it needs an id, a place and the profile version." });
     add(p);
@@ -109,6 +122,9 @@ export default function ProfileDesk() {
             Find the place
           </button>
           <LoadProfile onLoad={open} />
+          <button type="button" className="x-btn" onClick={example} title="A place in Africa with a long open record: vegetation, fire and rain since 2000">
+            Add the example: Skukuza
+          </button>
         </form>
         <p className="x-muted x-small">
           A crop gives the profile that crop&apos;s template of stages and requirements, which you then set to your

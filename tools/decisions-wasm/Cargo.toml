@@ -1,0 +1,30 @@
+# The decisions tool, compiled for the browser.
+#
+# `decisions` (physics/stella-lorraine/decisions, its own repository) answers through one
+# function, `decisions_tool::call(op, json)`. This crate exports that function and nothing else,
+# so the page calls the same code the `decisions` command line runs. The built package is
+# vendored in `web/public/dcs/`; `web/src/lib/dcs/engine.js` records what it was built from.
+#
+# It is not a member of the exchange's workspace: it depends on a checkout of another
+# repository beside it, which CI does not have. `scripts/build-decisions-wasm.sh` builds it.
+[package]
+name = "dcs-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+decisions-tool = { path = "../decisions/tool" }
+serde_json = "1"
+wasm-bindgen = "=0.2.130"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+
+[workspace]

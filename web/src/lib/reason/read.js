@@ -1,0 +1,101 @@
+/**
+ * The page's reader: a catalogued dataset's readings for a place, through `/api/sources`.
+ *
+ * `run.js:readAll` takes any function of this shape; the tests hand it recorded series. This
+ * one asks the server, a year at a time for the satellite products (the service answers ten
+ * dates a request and takes several seconds a year), and reports how far it has got so the
+ * page can say so. ⚠️ The first read of a place takes minutes, not seconds; the server keeps
+ * finished years, so the second is immediate.
+ *
+ * A series read today carries `lag_days`: how late the provider is running (`series.js`).
+ */
+
+import { dataset as datasetOf } from "../registry/catalogue.js";
+import { placeParam } from "../profile/store.js";
+import { lagOn } from "./series.js";
+
+const promises = new Map();
+
+async function getJson(url) {
+  const r = await fetch(url);
+  let body;
+  try {
+    body = await r.json();
+  } catch {
+    throw new Error(`the server answered ${r.status} with no reading`);
+  }
+  if (!body.ok) throw new Error(body.note ?? body.detail ?? body.reason ?? `the server answered ${r.status}`);
+  return body.data;
+}
+
+/** Run `jobs` (functions returning promises) at most `width` at a time, in order. */
+async function pooled(jobs, width, onDone) {
+  const out = new Array(jobs.length);
+  let next = 0;
+  let done = 0;
+  async function worker() {
+    while (next < jobs.length) {
+      const i = next;
+      next += 1;
+      out[i] = await jobs[i]();
+      done += 1;
+      onDone(done, jobs.length);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(width, jobs.length) }, worker));
+  return out;
+}
+
+/**
+ * A reader for `today` (`YYYY-MM-DD`). The returned function is `read(datasetId, place,
+ * window, onProgress)`; a series already asked for in this tab is not asked for again.
+ */
+export function makeReader(today) {
+  return function read(datasetId, place, window, onProgress = () => {}) {
+    const d = datasetOf(datasetId);
+    const to = window.to > today ? today : window.to;
+    const from = window.from && window.from > d.temporal.start ? window.from : d.temporal.start;
+    const key = `${datasetId}|${placeParam(place)}|${from}|${to}`;
+    if (promises.has(key)) {
+      onProgress(1, 1);
+      return promises.get(key);
+    }
+    const at = placeParam(place);
+    const variable = d.provides[0];
+    const base = { dataset: datasetId, variable, unit: d.carries[variable].unit, period_days: d.period_days };
+
+    const job = (async () => {
+      let rows = [];
+      const dropped = {};
+      let cell = null;
+      const take = (part) => {
+        rows.push(...part.rows);
+        cell ??= part.cell;
+        for (const [k, v] of Object.entries(part.dropped ?? {})) dropped[k] = (dropped[k] ?? 0) + v;
+      };
+
+      if (d.reader === "ornl-modis") {
+        const years = [];
+        for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y += 1) years.push(y);
+        const parts = await pooled(
+          years.map((year) => () => getJson(`/api/sources/${datasetId}?at=${at}&year=${year}`)),
+          2,
+          onProgress
+        );
+        parts.forEach(take);
+        rows = rows.filter(([date]) => date >= from && date <= to);
+      } else {
+        take(await getJson(`/api/sources/${datasetId}?at=${at}&from=${from}&to=${to}`));
+        onProgress(1, 1);
+      }
+      rows.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+      const series = { ...base, rows, dropped, cell };
+      series.lag_days = lagOn(series, today);
+      return series;
+    })();
+
+    promises.set(key, job);
+    job.catch(() => promises.delete(key));
+    return job;
+  };
+}
