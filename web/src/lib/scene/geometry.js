@@ -17,10 +17,11 @@
  *
  * The exchange's rule for a provider's readings is one mark per reading and nothing between
  * them (`components/WeatherGrid.js`). The scene keeps it: a weather cell is a tile of its own
- * ground extent with a gap round it, an incident is the provider's own line. Only the terrain
- * is a surface, because a height raster's neighbouring samples are adjacent ground
- * (`components/TerrainGrid.js` makes the same distinction); where samples are missing the
- * surface has a hole.
+ * ground extent with a gap round it, an incident is the provider's own line. The terrain a
+ * field wide is the terrain extension's cells, one box each and nothing between them
+ * (`lib/gdt/scene.js`). Only the terrain a district wide is a surface, because it is thinned
+ * from a height raster whose neighbouring samples are adjacent ground; where samples are
+ * missing the surface has a hole.
  */
 
 const M_PER_DEG_LAT = 111_320;

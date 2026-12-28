@@ -305,7 +305,8 @@ function Declaration({ declaration }) {
           </>
         )}
         <dt>Readings</dt>
-        <dd>{declaration.readings?.length ? `${declaration.readings.length}` : "none"}</dd>
+        {/* A route whose readings are too many to list says how many there are. */}
+        <dd>{declaration.readings_count != null ? declaration.readings_count.toLocaleString("en") : declaration.readings?.length ? `${declaration.readings.length}` : "none"}</dd>
       </dl>
       {/* The note states what these readings do NOT resolve: the grid step, what is not drawn
           between samples, which quantities are deliberately not computed. */}

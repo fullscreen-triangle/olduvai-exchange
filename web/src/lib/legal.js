@@ -79,6 +79,13 @@ export const PROCESSORS = [
     by: "server",
   },
   {
+    name: "Copernicus elevation model (hosted on Amazon S3)",
+    hosts: ["copernicus-dem-30m.s3.amazonaws.com"],
+    purpose: "The elevation model the ground at a profile's place is read from, for the Terrain page",
+    sent: "The name of the one-degree tile the place lies in. The place itself is not sent",
+    by: "server",
+  },
+  {
     name: "TomTom",
     hosts: ["api.tomtom.com"],
     purpose: "Traffic incidents, places along a road, and routes with their travel times",

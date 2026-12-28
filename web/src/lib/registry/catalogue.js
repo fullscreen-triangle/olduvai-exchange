@@ -14,10 +14,11 @@
  *
  * - `reader`: how the readings are fetched here (`lib/api/sources.js`), or `null`. ⚠️ A
  *   dataset that covers a claim and has no reader fills nothing; the slot says a reader is
- *   what it needs. Two of the five below are in that state on purpose: they are registered
+ *   what it needs. Two of those below are in that state on purpose: they are registered
  *   so a reason about animals finds them, and reading them is not built.
  * - `period_days`: how long one reading stands for. A 16-day composite is not known until
- *   its sixteen days are over, and a check of a forecast must not read it earlier.
+ *   its sixteen days are over, and a check of a forecast must not read it earlier. `null`
+ *   for a dataset that is one survey and not a series.
  * - `carries`: per variable, the unit and what a reading is.
  *
  * ⚠️ `temporal.end: null` means *still being added to*. `covering` needs both ends, so
@@ -140,9 +141,42 @@ export const DATASETS = Object.freeze([
     carries: { occurrence: { unit: "image", doc: "a camera-trap image labelled with what is in it" } },
     note: "10,072 images in 4,747 sequences, 46 categories: impala 1,379, elephant 470, buffalo 252; 6,532 are empty.",
   },
+  {
+    id: "copernicus-glo30",
+    title: "Copernicus elevation model GLO-30, public release 2021",
+    publisher: "European Union and ESA; produced by Airbus Defence and Space; hosted on Amazon S3 by Sinergise",
+    landing: "https://registry.opendata.aws/copernicus-dem/",
+    access_url: "https://copernicus-dem-30m.s3.amazonaws.com/",
+    format: "image/tiff",
+    // ⚠️ The world's box. A file exists only for a degree that holds land.
+    spatial: WORLD,
+    // ⚠️ Years, not days: the terrain extension's manifest of datasets says the radar was
+    // flown from 2011 to 2015, and the ends written here are the ends of those years.
+    temporal: { start: "2011-01-01", end: "2015-12-31" },
+    resolution_m: 30,
+    period_days: null,
+    cadence: "one survey; not repeated",
+    rights: "Licence for Copernicus DEM instance COP-DEM-GLO-30-F Global 30m Full, Free & Open.",
+    license: null,
+    // The wording the licence requires beside anything published from the model.
+    notice:
+      "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+    reader: "terrain-engine",
+    provides: ["surface_height"],
+    carries: {
+      surface_height: {
+        unit: "dm",
+        doc: "height of the top surface in each cell of one arc second: the ground, or what stands on it (canopy, roofs). An interval of whole decimetres, the stated height give or take the product's band",
+      },
+    },
+    note: "Tile S26_00_E031_00, fetched 28 Dec 2026. Around Skukuza the terrain extension read 16,384 cells, all measured by the radar and none filled in, between 310 m and 374 m.",
+  },
 ]);
 
 export const dataset = (id) => DATASETS.find((d) => d.id === id) ?? null;
+
+/** The notice a licence requires beside anything drawn from a dataset, or `null`. */
+export const noticeOf = (id) => dataset(id)?.notice ?? null;
 
 const stamp = (date) => `${date}T00:00:00Z`;
 
@@ -196,7 +230,7 @@ export function catalogueTurtle(datasets = DATASETS) {
       `  dct:temporal [ a dct:PeriodOfTime ; dcat:startDate "${d.temporal.start}"^^xsd:date${d.temporal.end ? ` ; dcat:endDate "${d.temporal.end}"^^xsd:date` : ""} ] ;`,
       ...d.provides.map((v) => `  dcat:keyword ${lit(v)} ;`),
       d.resolution_m != null ? `  dcat:spatialResolutionInMeters ${d.resolution_m} ;` : null,
-      `  dcat:temporalResolution "P${d.period_days}D"^^xsd:duration ;`,
+      d.period_days != null ? `  dcat:temporalResolution "P${d.period_days}D"^^xsd:duration ;` : null,
       d.license ? `  dct:license <${d.license}> ;` : null,
       `  dct:rights ${lit(d.rights)} ;`,
       `  dcat:distribution [ a dcat:Distribution ; dcat:accessURL <${d.access_url}> ; dcat:mediaType ${lit(d.format)} ] .`,

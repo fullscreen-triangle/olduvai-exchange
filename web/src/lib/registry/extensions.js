@@ -96,16 +96,26 @@ export const EXTENSIONS = Object.freeze([
       { name: "years-alike", takes: ["past", "series", "as_of", "days"], gives: ["past"], question: "Which earlier years were most like this one in the days before?" },
     ],
   },
-  // Declared, not mounted. A reason that needs one of these has its slot left open, with
-  // "mounting" as what it needs. They are listed so the registry says what exists.
   {
     id: "geodcat-ap-plus-terrain",
     label: "Terrain",
-    repository: "fullscreen-triangle/sighthound (geodcat-ap-plus-terrain)",
-    mounted: null,
-    note: "Elevation as counts of a declared floor over cells: cover, surface, drainage, change. Not mounted; the Terrain page reads two elevation models directly.",
-    tools: [],
+    repository: "gitlab.bitspark.com/chombo/geodcat-ap-plus-terrain",
+    mounted: "server",
+    module: "lib/api/gdt.js",
+    manifest: true,
+    note:
+      "Elevation as whole counts of a declared floor over cells, read from a file of heights: an interval for every cell, whether it was measured or filled in, coarser cells as exact sums, and where a cell drains as far as the intervals decide. The exchange starts its command with a terrain script for the profile's place (lib/gdt/record.js) and draws the record by its rules (lib/gdt/scene.js). Its nine tools, its columns and its comparison of two models are not used yet.",
+    tools: [
+      {
+        name: "terrain-script",
+        takes: ["place", "surface_height"],
+        gives: ["ground", "drainage"],
+        question: "What does this file of heights settle about the ground around this place, cell by cell?",
+      },
+    ],
   },
+  // Declared, not mounted. A reason that needs one of these has its slot left open, with
+  // "mounting" as what it needs. They are listed so the registry says what exists.
   {
     id: "kage",
     label: "Recordings (kage)",

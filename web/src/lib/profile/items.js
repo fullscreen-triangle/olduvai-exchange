@@ -64,7 +64,7 @@ export const ITEMS = Object.freeze({
     band: "asserted",
     question: "What is the ground doing at the profile's place?",
     method:
-      "Elevation sampled on the provider's 90 m model around the place, then narrowed against a second, finer model in the browser. Two models that agree give a narrower band; two that disagree are shown as disagreeing.",
+      "The terrain extension reads the Copernicus elevation model around the place: one height for every cell of one arc second, about 30 m. Each height is an interval, the stated value give or take the product's band, and a cell is marked by whether the radar measured it or it was filled in. Nothing is drawn or computed between cells.",
     reads: ["place"],
     layer: "terrain",
   },
@@ -120,7 +120,7 @@ export const ITEMS = Object.freeze({
 
 export const FAMILIES = Object.freeze([
   { key: "weather", label: "Weather", of: "geodcat-ap-plus-weather", profile: true, items: ["/dashboard/crop-weather", "/dashboard/weather"] },
-  { key: "ground", label: "Ground", of: "two elevation models", profile: true, items: ["/dashboard/terrain"] },
+  { key: "ground", label: "Ground", of: "geodcat-ap-plus-terrain", profile: true, items: ["/dashboard/terrain"] },
   { key: "life", label: "Flora and fauna", of: "extensions assembled per reason", profile: true, items: ["/dashboard/reasons"] },
   { key: "sky", label: "Sky", of: "olduvai-core orbit", profile: true, items: ["/dashboard/satellites"] },
   { key: "roads", label: "Roads", of: "traffic provider", profile: true, items: ["/dashboard/traffic"] },

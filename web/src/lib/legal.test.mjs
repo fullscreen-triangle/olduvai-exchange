@@ -37,6 +37,7 @@ const NOT_A_REQUEST = new Set([
   "open-meteo.com", // landing pages of catalogued datasets, which a reader may follow
   "www.gbif.org",
   "lila.science",
+  "registry.opendata.aws",
   // ⚠️ Where two catalogued datasets are read from. They are in the catalogue and have no
   // reader (`lib/registry/catalogue.js`), so nothing asks these hosts. The day a reader is
   // written for either, its host leaves this list and goes in the privacy notice.

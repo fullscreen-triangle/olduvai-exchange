@@ -98,14 +98,18 @@ export const LEFT_RAIL = [
    * the change: the rail would have told a participant that a reading which cannot constrain
    * position does constrain it. `constrains` is dropped rather than softened — a context feed
    * constrains nothing, and a field claiming otherwise is what note 33 exists to prevent.
+   *
+   * ⭐ Since note 59 the page asks the catalogue's elevation model, read by the terrain
+   * extension (`/api/sources/copernicus-glo30`), in place of nine by nine samples of a
+   * provider's 90 m model. `/api/feeds/terrain` still answers; no page asks it.
    */
   {
     href: "/dashboard/terrain",
     label: "Terrain",
-    blurb: "Ground elevation under your holding, on the provider's own DEM",
-    api: "/api/feeds/terrain",
+    blurb: "The ground at the profile's place, cell by cell, as the terrain extension reads it",
+    api: "/api/sources/copernicus-glo30",
     kind: "context",
-    blockedBy: "no-observations",
+    blockedBy: "terrain-engine",
   },
   {
     href: "/dashboard/satellites",
@@ -625,6 +629,28 @@ export const GATES = {
     detail:
       "A prediction shown here would have to be recomputable from the ledger years later by someone without the model that produced it. No method meeting that has been chosen, and it is an open question whether one exists at the resolution a single holding needs. Until then this page shows nothing rather than a number that would be read as evidence.",
     reference: "notes/30-programming-structure.md §7 step 4",
+  },
+  /**
+   * The three ways the terrain extension gives no record (`lib/api/gdt.js:readTerrain`). Each
+   * comes with the sentence of what happened, which the page prints under the gate.
+   */
+  "terrain-engine": {
+    title: "The terrain engine is not installed",
+    detail:
+      "The ground is read by the terrain extension's own program, started on the server. It is not on this machine, so no height was read and none is shown in its place.",
+    reference: "scripts/build-terrain-engine.sh; notes/59-terrain-from-the-extension.md",
+  },
+  "terrain-no-tile": {
+    title: "No file of heights holds this place",
+    detail:
+      "The elevation model is published as files of one degree by one degree, and only where there is land. The file for this place does not exist.",
+    reference: "web/src/lib/gdt/record.js (tileOf)",
+  },
+  "terrain-refused": {
+    title: "The terrain engine refused",
+    detail:
+      "The terrain extension read the script and gave a refusal in place of a record. Its own sentence is below; nothing was drawn from a record it did not give.",
+    reference: "web/src/lib/api/gdt.js",
   },
 };
 

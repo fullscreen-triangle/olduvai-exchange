@@ -1,10 +1,12 @@
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 import { band, num } from "@/components/ext/answers";
+import { Controls, Label, Pin, Redraw, useTheme } from "@/components/scene/kit";
+import Boxes from "@/components/terrain/Boxes";
 import { heightField } from "@/lib/dendra/terrain";
+import { BAND_M, groundOf } from "@/lib/gdt/record";
 import { GATES } from "@/lib/navigation";
 import { LAYERS } from "@/lib/profile/items";
 import { placeParam } from "@/lib/profile/store";
@@ -20,7 +22,8 @@ import { SCALES, cellRect, heightAt, heightRange, ramp, rampCss, skyDirection, t
  * cell the field stands in, whether the road with the incident is the one down the valley,
  * where in the sky the satellites are from there.
  *
- *   - **Terrain** is the ground itself, a surface from a height raster.
+ *   - **Terrain** is the ground itself: a field wide, the terrain extension's cells, one box
+ *     each; a district wide, a surface from a height raster.
  *   - **Weather** is the provider's grid cells: a tile coloured by temperature, a column for
  *     rain, an arrow for wind, one of each per cell.
  *   - **Traffic** is the box the provider was asked about and the incidents in it.
@@ -43,14 +46,17 @@ import { SCALES, cellRect, heightAt, heightRange, ramp, rampCss, skyDirection, t
  *
  * The item's own page hands over what it already fetched (`seed`). Any other layer is asked
  * for when it is switched on, from the same routes the items use, for the same declared place.
- * The terrain is read in the browser (`lib/dendra/terrain.js`): tiles where a map token is
- * configured, the keyless 9×9 samples where not, and the caption says which.
+ * A field wide, the terrain is the record the terrain extension gives for the place
+ * (`/api/sources/copernicus-glo30`, the Terrain item's own route). A district wide, or where
+ * that record cannot be had, it is read in the browser (`lib/dendra/terrain.js`): tiles where
+ * a map token is configured, the keyless 9×9 samples where not. The caption says which.
  *
  * Props: `profile`; `focus`, the layer of the item the scene was opened from; `seed`,
  * `{ [layer]: data }` already fetched.
  */
 
 const FEEDS = {
+  terrain: "/api/sources/copernicus-glo30",
   weather: "/api/feeds/weather",
   traffic: "/api/feeds/traffic",
   satellites: "/api/observe/satellites",
@@ -82,7 +88,9 @@ export default function ProfileScene({ profile, focus = null, seed = null }) {
   const weather = useFeed(`${FEEDS.weather}?at=${at}`, on.weather, seed?.weather);
   const traffic = useFeed(`${FEEDS.traffic}?at=${at}`, on.traffic, seed?.traffic);
   const sky = useFeed(`${FEEDS.satellites}?at=${at}`, on.satellites, seed?.satellites);
-  const ground = useGround(place, scale, on.terrain);
+  // The extension's cells cover a field. A district is thinned from a wider raster.
+  const cellsFeed = useFeed(`${FEEDS.terrain}?at=${at}`, on.terrain && scale === "field", seed?.terrain);
+  const ground = useGround(place, scale, on.terrain, cellsFeed);
 
   const grid = ground.status === "ready" ? ground.grid : null;
   const half = grid ? Math.max(Math.abs(grid.x[0]), Math.abs(grid.x[grid.cols - 1]), Math.abs(grid.z[0]), Math.abs(grid.z[grid.rows - 1])) : SCALES[scale].halfM ?? 3500;
@@ -140,7 +148,8 @@ export default function ProfileScene({ profile, focus = null, seed = null }) {
           <Controls />
           <Redraw when={[theme, on, show, scale, vx, grid, cells, incidents, passes]} />
 
-          {on.terrain && grid && <Terrain grid={grid} k={k} vx={vx} h0={h0} range={range} theme={theme} />}
+          {on.terrain && grid && !grid.top && <Terrain grid={grid} k={k} vx={vx} h0={h0} range={range} theme={theme} />}
+          {on.terrain && grid && grid.top && <Cells grid={grid} k={k} vx={vx} h0={h0} range={range} theme={theme} />}
           {!grid && <Plate half={GROUND_UNITS / 2} theme={theme} />}
           <Pin theme={theme} />
           <Label text="N" position={[0, 0.25, -GROUND_UNITS / 2 - 0.35]} color={theme.muted} size={0.5} />
@@ -170,6 +179,7 @@ export default function ProfileScene({ profile, focus = null, seed = null }) {
               {ground.status === "ready" && (
                 <>
                   {ground.text}{" "}
+                  {ground.why && <span style={{ color: "var(--warn)" }}>{ground.why} </span>}
                   {grid.stride > 1 && <>Drawn from every {ordinal(grid.stride)} sample, skipping the rest and averaging none. </>}
                   {range && (
                     <>
@@ -287,12 +297,37 @@ function useFeed(url, wanted, seeded) {
   return state;
 }
 
-/** The ground under the place at a scale, thinned to a mesh. */
-function useGround(place, scale, wanted) {
+/**
+ * The ground under the place at a scale.
+ *
+ * A field wide it is the terrain extension's record, when `cells` has it: every cell as read,
+ * none skipped. Otherwise it is a raster thinned to a mesh, and `why` says what kept the
+ * extension's cells from being drawn.
+ */
+function useGround(place, scale, wanted, cells) {
   const [state, setState] = useState({ status: "idle" });
   const { latitude, longitude } = place;
+  const field = scale === "field";
+  const waiting = field && (cells.status === "loading" || cells.status === "idle");
+  const terrain = field && cells.status === "ready" ? cells.data?.terrain ?? null : null;
+  const why = !field || terrain || waiting
+    ? null
+    : cells.status === "offline"
+      ? "The terrain extension's cells could not be asked for; this is the coarser fallback."
+      : `The terrain extension gave no record (${cells.body?.note ?? cells.body?.detail ?? "no answer"}); this is the coarser fallback.`;
   useEffect(() => {
     if (!wanted) return undefined;
+    if (waiting) return setState({ status: "loading" });
+    if (terrain) {
+      const grid = groundOf(terrain, { latitude, longitude });
+      if (grid) {
+        return setState({
+          status: "ready",
+          grid,
+          text: `${(grid.rows * grid.cols).toLocaleString("en")} cells of about ${Math.round(grid.width)} m by ${Math.round(grid.depth)} m, read by the terrain extension from the Copernicus elevation model. A box is one cell: solid up to the lowest height the reading leaves, translucent up to the highest (the stated height give or take ${BAND_M} m). Nothing is drawn between cells.`,
+        });
+      }
+    }
     let cancelled = false;
     setState({ status: "loading" });
     const halfM = SCALES[scale].halfM;
@@ -307,7 +342,7 @@ function useGround(place, scale, wanted) {
         const all = thin(r.heightmap, { latitude, longitude }, 160);
         // A coarser raster reaches far past the ground wanted; keep the part that was asked for.
         const grid = halfM ? crop(all, halfM * 1.1) : all;
-        setState({ status: "ready", grid, text: r.resolutionText });
+        setState({ status: "ready", grid, text: r.resolutionText, why });
       })
       .catch((e) => {
         if (!cancelled) setState({ status: "refused", reason: e?.message ?? "the ground could not be read" });
@@ -315,7 +350,9 @@ function useGround(place, scale, wanted) {
     return () => {
       cancelled = true;
     };
-  }, [latitude, longitude, scale, wanted]);
+    // `why` is a sentence made of the values listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latitude, longitude, scale, wanted, waiting, terrain]);
   return state;
 }
 
@@ -330,59 +367,7 @@ function crop(grid, halfM) {
   return { cols: is.length, rows: js.length, stride: grid.stride, x: is.map((i) => grid.x[i]), z: js.map((j) => grid.z[j]), h };
 }
 
-/** The page's colours, for a renderer that cannot read CSS variables. */
-function useTheme() {
-  const read = () => {
-    const style = getComputedStyle(document.documentElement);
-    const colour = (name) => `rgb(${style.getPropertyValue(name).trim().split(/\s+/).join(",")})`;
-    return {
-      paper: colour("--paper-rgb"),
-      raise: colour("--raise-rgb"),
-      line: colour("--line-rgb"),
-      muted: colour("--muted-rgb"),
-      ink: colour("--ink-rgb"),
-      accent: colour("--accent-rgb"),
-      warn: colour("--warn-rgb"),
-      hold: colour("--hold-rgb"),
-    };
-  };
-  // Read once: the site has one theme, so the colours do not change under the page.
-  const [theme] = useState(read);
-  return theme;
-}
-
 // ---------------------------------------------------------------------------------- drawing
-
-function Controls() {
-  const { camera, gl, invalidate } = useThree();
-  const narrow = useThree((s) => s.size.width < s.size.height);
-  useEffect(() => {
-    // The field of view is vertical, so a canvas taller than it is wide (a phone) sees less
-    // to the sides. The camera stands further back there, and the whole ground is in view.
-    camera.position.set(0, narrow ? 15 : 9.5, narrow ? 29 : 18.5);
-    const controls = new OrbitControls(camera, gl.domElement);
-    controls.enableDamping = false;
-    controls.maxPolarAngle = Math.PI / 2 - 0.03; // never from under the ground
-    controls.minDistance = 2;
-    controls.maxDistance = 60;
-    controls.target.set(0, 1, 0);
-    controls.addEventListener("change", invalidate);
-    controls.update();
-    return () => {
-      controls.removeEventListener("change", invalidate);
-      controls.dispose();
-    };
-  }, [camera, gl, invalidate, narrow]);
-  return null;
-}
-
-/** The canvas draws on demand; this asks for a frame when what is drawn changes. */
-function Redraw({ when }) {
-  const invalidate = useThree((s) => s.invalidate);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => invalidate(), when);
-  return null;
-}
 
 function Terrain({ grid, k, vx, h0, range, theme }) {
   const geometry = useMemo(() => {
@@ -421,6 +406,47 @@ function Terrain({ grid, k, vx, h0, range, theme }) {
   );
 }
 
+/**
+ * The terrain extension's cells in the scene's frame: one box for one cell.
+ *
+ * A box is solid from a base under the lowest cell up to the lowest height its reading leaves,
+ * and translucent from there to the highest. Heights are in the scene's own scale (`k`, and
+ * the factor `vx` the reader chose), so a box stands as high as the layers over it expect.
+ */
+function Cells({ grid, k, vx, h0, range, theme }) {
+  const { solid, bandBoxes } = useMemo(() => {
+    const low = new THREE.Color(theme.raise);
+    const high = new THREE.Color(theme.ink);
+    const span = range && range.high > range.low ? range.high - range.low : 1;
+    const base = ((range?.low ?? h0) - h0) * k * vx - 0.12;
+    const [w, d] = [grid.width * k * 0.94, grid.depth * k * 0.94];
+    const c = new THREE.Color();
+    const solid = [];
+    const bandBoxes = [];
+    for (let j = 0; j < grid.rows; j++) {
+      for (let i = 0; i < grid.cols; i++) {
+        const at = j * grid.cols + i;
+        const v = grid.h[at];
+        if (Number.isNaN(v)) continue;
+        const y1 = (v - h0) * k * vx;
+        const y2 = (grid.top[at] - h0) * k * vx;
+        // Low ground dim, high ground lighter, on the muted half of the page's own greys.
+        c.copy(low).lerp(high, 0.15 + 0.45 * (range ? (v - range.low) / span : 0));
+        const color = [c.r, c.g, c.b];
+        solid.push({ x: grid.x[i] * k, z: grid.z[j] * k, y: (y1 + base) / 2, w, d, h: y1 - base, color, linear: true });
+        if (y2 > y1) bandBoxes.push({ x: grid.x[i] * k, z: grid.z[j] * k, y: (y1 + y2) / 2, w, d, h: y2 - y1, color, linear: true });
+      }
+    }
+    return { solid, bandBoxes };
+  }, [grid, k, vx, h0, range, theme]);
+  return (
+    <>
+      <Boxes boxes={solid} />
+      <Boxes boxes={bandBoxes} opacity={0.28} />
+    </>
+  );
+}
+
 /** A plain plate where there is no ground to draw, so the layers still have a floor. */
 function Plate({ half, theme }) {
   return (
@@ -428,21 +454,6 @@ function Plate({ half, theme }) {
       <planeGeometry args={[half * 2, half * 2]} />
       <meshBasicMaterial color={theme.raise} side={THREE.DoubleSide} />
     </mesh>
-  );
-}
-
-function Pin({ theme }) {
-  return (
-    <group>
-      <mesh position={[0, 0.3, 0]} rotation={[Math.PI, 0, 0]}>
-        <coneGeometry args={[0.09, 0.6, 12]} />
-        <meshBasicMaterial color={theme.accent} />
-      </mesh>
-      <mesh position={[0, 0.62, 0]}>
-        <sphereGeometry args={[0.1, 16, 12]} />
-        <meshBasicMaterial color={theme.accent} />
-      </mesh>
-    </group>
   );
 }
 
@@ -580,31 +591,4 @@ function Dome({ detail, theme }) {
       ))}
     </group>
   );
-}
-
-/** A word that always faces the reader. */
-function Label({ text, position, color, size = 0.4 }) {
-  const { material, aspect } = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    const font = '600 44px system-ui, -apple-system, "Segoe UI", sans-serif';
-    ctx.font = font;
-    canvas.width = Math.ceil(ctx.measureText(text).width) + 16;
-    canvas.height = 60;
-    const draw = canvas.getContext("2d");
-    draw.font = font;
-    draw.fillStyle = color;
-    draw.textBaseline = "middle";
-    draw.fillText(text, 8, 32);
-    const texture = new THREE.CanvasTexture(canvas);
-    return { material: new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true }), aspect: canvas.width / canvas.height };
-  }, [text, color]);
-  useEffect(
-    () => () => {
-      material.map.dispose();
-      material.dispose();
-    },
-    [material]
-  );
-  return <sprite position={position} scale={[size * aspect, size, 1]} material={material} />;
 }

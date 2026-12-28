@@ -7,7 +7,7 @@ import { simplify } from "@/lib/silk/geodesy";
  *
  * # ⭐ Why there is no map under this
  *
- * `PositionMap`, `WeatherGrid` and `TerrainGrid` all draw on Mapbox, and the obvious thing is
+ * `PositionMap` and `WeatherGrid` draw on Mapbox, and the obvious thing is
  * to put this on Mapbox too. It is drawn on a bare canvas instead, on a metre grid, for two
  * reasons that are both about what the drawing would otherwise say.
  *

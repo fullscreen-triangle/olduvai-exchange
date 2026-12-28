@@ -1,0 +1,5003 @@
+{
+  "format": "terrain-run/0",
+  "exit": 0,
+  "diagnostics": [],
+  "outcomes": [
+    {
+      "line": 1,
+      "text": "terrain floor 1 dm",
+      "kind": "done",
+      "says": "one count of height is 1 dm"
+    },
+    {
+      "line": 3,
+      "text": "record new ground",
+      "kind": "done",
+      "says": "record ground"
+    },
+    {
+      "line": 5,
+      "text": "terrain grid from \"Copernicus_DSM_COG_10_S26_00_E031_00_DEM.tif\" around lat=-25.0197 lon=31.4969 rows=8 cols=8",
+      "kind": "done",
+      "says": "a grid of 8 rows and 8 columns from Copernicus_DSM_COG_10_S26_00_E031_00_DEM.tif\nsha256 10c5bd10eb45c048f290d6d48096c5654b1503f7b497d8b1dfa131676be8d143\nrows 67 to 74 and columns 1785 to 1792 of 3600 by 3600; each cell 1 arc second\nthe first cell at -25.01861111111111 north, 31.495833333333334 east; reference system EPSG:4326\n32-bit floating point, deflate; a value stands for the centre of its cell; the file names no value that stands for a missing one"
+    },
+    {
+      "line": 6,
+      "text": "terrain surface G unit=\"dm\" range=-500..9000 m ground=topSurface",
+      "kind": "done",
+      "says": "surface G for the ground set rock, soil, ice, water, cover: 64 cells, each in [-5000, 90000] dm"
+    },
+    {
+      "line": 7,
+      "text": "terrain read G from \"Copernicus_DSM_COG_10_S26_00_E031_00_DEM.tif\" where \"Copernicus_DSM_COG_10_S26_00_E031_00_FLM.tif\" is 2 missing=-32767 band=4 m method=\"radar interferometry (Copernicus DEM GLO-30)\" ground=index source=\"Copernicus DEM on AWS, tile S26_00_E031_00\"",
+      "kind": "done",
+      "says": "64 cells of G read from Copernicus_DSM_COG_10_S26_00_E031_00_DEM.tif where Copernicus_DSM_COG_10_S26_00_E031_00_FLM.tif is 2 by radar interferometry (Copernicus DEM GLO-30) (index); 0 cells hold no value; 0 cells have another value in the mask\nsha256 10c5bd10eb45c048f290d6d48096c5654b1503f7b497d8b1dfa131676be8d143"
+    },
+    {
+      "line": 8,
+      "text": "terrain read G from \"Copernicus_DSM_COG_10_S26_00_E031_00_DEM.tif\" where \"Copernicus_DSM_COG_10_S26_00_E031_00_FLM.tif\" is 1, 3, 4, 5, 6, 7, 8, 9 missing=-32767 band=4 m method=\"edited or filled (Copernicus DEM GLO-30)\" ground=icon source=\"Copernicus DEM on AWS, tile S26_00_E031_00\"",
+      "kind": "done",
+      "says": "0 cells of G read from Copernicus_DSM_COG_10_S26_00_E031_00_DEM.tif where Copernicus_DSM_COG_10_S26_00_E031_00_FLM.tif is 1, 3, 4, 5, 6, 7, 8, 9 by edited or filled (Copernicus DEM GLO-30) (icon); 0 cells hold no value; 64 cells have another value in the mask\nsha256 10c5bd10eb45c048f290d6d48096c5654b1503f7b497d8b1dfa131676be8d143"
+    },
+    {
+      "line": 9,
+      "text": "terrain pyramid G by=2",
+      "kind": "done",
+      "says": "level 1 of G: 4 rows and 4 columns"
+    },
+    {
+      "line": 10,
+      "text": "terrain pyramid G by=2",
+      "kind": "done",
+      "says": "level 2 of G: 2 rows and 2 columns"
+    },
+    {
+      "line": 11,
+      "text": "terrain drain G",
+      "kind": "answer",
+      "says": "G: of 36 inner cells, 0 drain to one neighbour, 0 are pits and 36 are open; the 28 cells on the edge are open"
+    },
+    {
+      "line": 12,
+      "text": "terrain show G as band",
+      "kind": "done",
+      "says": "show G as band at level 0"
+    }
+  ],
+  "tally": {
+    "statements": 10,
+    "done": 9,
+    "answers": 1,
+    "refusals": 0,
+    "proved": 0,
+    "refuted": 0,
+    "open": 0,
+    "failed": 0
+  },
+  "records": [
+    {
+      "name": "ground",
+      "consistent": true,
+      "terms": [
+        {
+          "name": "G[0,0]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3590,
+            3670
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 0, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[0,1]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3592,
+            3672
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 1, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[0,2]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3583,
+            3663
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 2, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[0,3]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3581,
+            3661
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 3, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[0,4]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3571,
+            3651
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 4, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[0,5]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3556,
+            3636
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 5, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[0,6]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3553,
+            3633
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 6, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[0,7]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3547,
+            3627
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 7, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[1,0]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3594,
+            3674
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 0, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[1,1]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3592,
+            3672
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 1, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[1,2]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3585,
+            3665
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 2, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[1,3]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3573,
+            3653
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 3, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[1,4]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3562,
+            3642
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 4, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[1,5]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3553,
+            3633
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 5, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[1,6]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3555,
+            3635
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 6, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[1,7]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3538,
+            3618
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 7, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[2,0]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3583,
+            3663
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 0, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[2,1]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3604,
+            3684
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 1, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[2,2]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3582,
+            3662
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 2, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[2,3]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3570,
+            3650
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 3, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[2,4]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3555,
+            3635
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 4, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[2,5]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3549,
+            3629
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 5, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[2,6]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3538,
+            3618
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 6, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[2,7]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3535,
+            3615
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 7, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[3,0]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3576,
+            3656
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 0, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[3,1]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3577,
+            3657
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 1, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[3,2]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3565,
+            3645
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 2, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[3,3]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3554,
+            3634
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 3, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[3,4]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3546,
+            3626
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 4, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[3,5]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3530,
+            3610
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 5, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[3,6]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3519,
+            3599
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 6, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[3,7]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3515,
+            3595
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 7, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[4,0]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3579,
+            3659
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 0, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[4,1]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3578,
+            3658
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 1, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[4,2]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3565,
+            3645
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 2, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[4,3]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3557,
+            3637
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 3, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[4,4]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3558,
+            3638
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 4, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[4,5]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3527,
+            3607
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 5, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[4,6]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3512,
+            3592
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 6, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[4,7]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3526,
+            3606
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 7, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[5,0]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3575,
+            3655
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 0, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[5,1]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3566,
+            3646
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 1, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[5,2]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3554,
+            3634
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 2, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[5,3]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3544,
+            3624
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 3, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[5,4]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3525,
+            3605
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 4, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[5,5]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3509,
+            3589
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 5, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[5,6]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3502,
+            3582
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 6, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[5,7]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3490,
+            3570
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 7, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[6,0]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3559,
+            3639
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 6, column 0, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[6,1]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3556,
+            3636
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 6, column 1, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[6,2]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3558,
+            3638
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 6, column 2, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[6,3]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3534,
+            3614
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 6, column 3, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[6,4]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3521,
+            3601
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 6, column 4, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[6,5]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3503,
+            3583
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 6, column 5, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[6,6]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3494,
+            3574
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 6, column 6, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[6,7]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3483,
+            3563
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 6, column 7, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[7,0]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3548,
+            3628
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 7, column 0, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[7,1]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3541,
+            3621
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 7, column 1, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[7,2]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3542,
+            3622
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 7, column 2, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[7,3]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3536,
+            3616
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 7, column 3, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[7,4]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3508,
+            3588
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 7, column 4, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[7,5]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3500,
+            3580
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 7, column 5, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[7,6]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3490,
+            3570
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 7, column 6, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G[7,7]",
+          "unit": "dm",
+          "declared": [
+            -5000,
+            90000
+          ],
+          "interval": [
+            3483,
+            3563
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 7, column 7, for the ground set rock, soil, ice, water, cover."
+        },
+        {
+          "name": "G^1[0,0]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14368,
+            14688
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 0, column 0 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[0,1]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14322,
+            14642
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 0, column 1 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[0,2]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14242,
+            14562
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 0, column 2 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[0,3]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14193,
+            14513
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 0, column 3 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[1,0]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14340,
+            14660
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 1, column 0 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[1,1]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14271,
+            14591
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 1, column 1 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[1,2]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14180,
+            14500
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 1, column 2 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[1,3]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14107,
+            14427
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 1, column 3 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[2,0]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14298,
+            14618
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 2, column 0 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[2,1]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14220,
+            14540
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 2, column 1 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[2,2]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14119,
+            14439
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 2, column 2 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[2,3]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14030,
+            14350
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 2, column 3 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[3,0]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14204,
+            14524
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 3, column 0 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[3,1]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14170,
+            14490
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 3, column 1 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[3,2]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            14032,
+            14352
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 3, column 2 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^1[3,3]",
+          "unit": "dm",
+          "declared": [
+            -20000,
+            360000
+          ],
+          "interval": [
+            13950,
+            14270
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 3, column 3 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^2[0,0]",
+          "unit": "dm",
+          "declared": [
+            -80000,
+            1440000
+          ],
+          "interval": [
+            57301,
+            58581
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 0, column 0 at level 2: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^2[0,1]",
+          "unit": "dm",
+          "declared": [
+            -80000,
+            1440000
+          ],
+          "interval": [
+            56722,
+            58002
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 0, column 1 at level 2: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^2[1,0]",
+          "unit": "dm",
+          "declared": [
+            -80000,
+            1440000
+          ],
+          "interval": [
+            56892,
+            58172
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 1, column 0 at level 2: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "G^2[1,1]",
+          "unit": "dm",
+          "declared": [
+            -80000,
+            1440000
+          ],
+          "interval": [
+            56131,
+            57411
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 1, column 1 at level 2: the sum over the 4 cells it merges."
+        }
+      ],
+      "rules": [
+        {
+          "name": "open:G^1[0,0]",
+          "weights": [
+            [
+              "G^1[0,0]",
+              1
+            ],
+            [
+              "G[0,0]",
+              -1
+            ],
+            [
+              "G[0,1]",
+              -1
+            ],
+            [
+              "G[1,0]",
+              -1
+            ],
+            [
+              "G[1,1]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[0,0]"
+            ],
+            "residual": [
+              -34688,
+              345632
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[0,1]",
+          "weights": [
+            [
+              "G^1[0,1]",
+              1
+            ],
+            [
+              "G[0,2]",
+              -1
+            ],
+            [
+              "G[0,3]",
+              -1
+            ],
+            [
+              "G[1,2]",
+              -1
+            ],
+            [
+              "G[1,3]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[0,1]"
+            ],
+            "residual": [
+              -34642,
+              345678
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[0,2]",
+          "weights": [
+            [
+              "G^1[0,2]",
+              1
+            ],
+            [
+              "G[0,4]",
+              -1
+            ],
+            [
+              "G[0,5]",
+              -1
+            ],
+            [
+              "G[1,4]",
+              -1
+            ],
+            [
+              "G[1,5]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[0,2]"
+            ],
+            "residual": [
+              -34562,
+              345758
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[0,3]",
+          "weights": [
+            [
+              "G^1[0,3]",
+              1
+            ],
+            [
+              "G[0,6]",
+              -1
+            ],
+            [
+              "G[0,7]",
+              -1
+            ],
+            [
+              "G[1,6]",
+              -1
+            ],
+            [
+              "G[1,7]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[0,3]"
+            ],
+            "residual": [
+              -34513,
+              345807
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[1,0]",
+          "weights": [
+            [
+              "G^1[1,0]",
+              1
+            ],
+            [
+              "G[2,0]",
+              -1
+            ],
+            [
+              "G[2,1]",
+              -1
+            ],
+            [
+              "G[3,0]",
+              -1
+            ],
+            [
+              "G[3,1]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[1,0]"
+            ],
+            "residual": [
+              -34660,
+              345660
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[1,1]",
+          "weights": [
+            [
+              "G^1[1,1]",
+              1
+            ],
+            [
+              "G[2,2]",
+              -1
+            ],
+            [
+              "G[2,3]",
+              -1
+            ],
+            [
+              "G[3,2]",
+              -1
+            ],
+            [
+              "G[3,3]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[1,1]"
+            ],
+            "residual": [
+              -34591,
+              345729
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[1,2]",
+          "weights": [
+            [
+              "G^1[1,2]",
+              1
+            ],
+            [
+              "G[2,4]",
+              -1
+            ],
+            [
+              "G[2,5]",
+              -1
+            ],
+            [
+              "G[3,4]",
+              -1
+            ],
+            [
+              "G[3,5]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[1,2]"
+            ],
+            "residual": [
+              -34500,
+              345820
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[1,3]",
+          "weights": [
+            [
+              "G^1[1,3]",
+              1
+            ],
+            [
+              "G[2,6]",
+              -1
+            ],
+            [
+              "G[2,7]",
+              -1
+            ],
+            [
+              "G[3,6]",
+              -1
+            ],
+            [
+              "G[3,7]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[1,3]"
+            ],
+            "residual": [
+              -34427,
+              345893
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[2,0]",
+          "weights": [
+            [
+              "G^1[2,0]",
+              1
+            ],
+            [
+              "G[4,0]",
+              -1
+            ],
+            [
+              "G[4,1]",
+              -1
+            ],
+            [
+              "G[5,0]",
+              -1
+            ],
+            [
+              "G[5,1]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[2,0]"
+            ],
+            "residual": [
+              -34618,
+              345702
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[2,1]",
+          "weights": [
+            [
+              "G^1[2,1]",
+              1
+            ],
+            [
+              "G[4,2]",
+              -1
+            ],
+            [
+              "G[4,3]",
+              -1
+            ],
+            [
+              "G[5,2]",
+              -1
+            ],
+            [
+              "G[5,3]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[2,1]"
+            ],
+            "residual": [
+              -34540,
+              345780
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[2,2]",
+          "weights": [
+            [
+              "G^1[2,2]",
+              1
+            ],
+            [
+              "G[4,4]",
+              -1
+            ],
+            [
+              "G[4,5]",
+              -1
+            ],
+            [
+              "G[5,4]",
+              -1
+            ],
+            [
+              "G[5,5]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[2,2]"
+            ],
+            "residual": [
+              -34439,
+              345881
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[2,3]",
+          "weights": [
+            [
+              "G^1[2,3]",
+              1
+            ],
+            [
+              "G[4,6]",
+              -1
+            ],
+            [
+              "G[4,7]",
+              -1
+            ],
+            [
+              "G[5,6]",
+              -1
+            ],
+            [
+              "G[5,7]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[2,3]"
+            ],
+            "residual": [
+              -34350,
+              345970
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[3,0]",
+          "weights": [
+            [
+              "G^1[3,0]",
+              1
+            ],
+            [
+              "G[6,0]",
+              -1
+            ],
+            [
+              "G[6,1]",
+              -1
+            ],
+            [
+              "G[7,0]",
+              -1
+            ],
+            [
+              "G[7,1]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[3,0]"
+            ],
+            "residual": [
+              -34524,
+              345796
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[3,1]",
+          "weights": [
+            [
+              "G^1[3,1]",
+              1
+            ],
+            [
+              "G[6,2]",
+              -1
+            ],
+            [
+              "G[6,3]",
+              -1
+            ],
+            [
+              "G[7,2]",
+              -1
+            ],
+            [
+              "G[7,3]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[3,1]"
+            ],
+            "residual": [
+              -34490,
+              345830
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[3,2]",
+          "weights": [
+            [
+              "G^1[3,2]",
+              1
+            ],
+            [
+              "G[6,4]",
+              -1
+            ],
+            [
+              "G[6,5]",
+              -1
+            ],
+            [
+              "G[7,4]",
+              -1
+            ],
+            [
+              "G[7,5]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[3,2]"
+            ],
+            "residual": [
+              -34352,
+              345968
+            ]
+          }
+        },
+        {
+          "name": "open:G^1[3,3]",
+          "weights": [
+            [
+              "G^1[3,3]",
+              1
+            ],
+            [
+              "G[6,6]",
+              -1
+            ],
+            [
+              "G[6,7]",
+              -1
+            ],
+            [
+              "G[7,6]",
+              -1
+            ],
+            [
+              "G[7,7]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^1[3,3]"
+            ],
+            "residual": [
+              -34270,
+              346050
+            ]
+          }
+        },
+        {
+          "name": "open:G^2[0,0]",
+          "weights": [
+            [
+              "G^2[0,0]",
+              1
+            ],
+            [
+              "G^1[0,0]",
+              -1
+            ],
+            [
+              "G^1[0,1]",
+              -1
+            ],
+            [
+              "G^1[1,0]",
+              -1
+            ],
+            [
+              "G^1[1,1]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^2[0,0]"
+            ],
+            "residual": [
+              -138581,
+              1382699
+            ]
+          }
+        },
+        {
+          "name": "open:G^2[0,1]",
+          "weights": [
+            [
+              "G^2[0,1]",
+              1
+            ],
+            [
+              "G^1[0,2]",
+              -1
+            ],
+            [
+              "G^1[0,3]",
+              -1
+            ],
+            [
+              "G^1[1,2]",
+              -1
+            ],
+            [
+              "G^1[1,3]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^2[0,1]"
+            ],
+            "residual": [
+              -138002,
+              1383278
+            ]
+          }
+        },
+        {
+          "name": "open:G^2[1,0]",
+          "weights": [
+            [
+              "G^2[1,0]",
+              1
+            ],
+            [
+              "G^1[2,0]",
+              -1
+            ],
+            [
+              "G^1[2,1]",
+              -1
+            ],
+            [
+              "G^1[3,0]",
+              -1
+            ],
+            [
+              "G^1[3,1]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^2[1,0]"
+            ],
+            "residual": [
+              -138172,
+              1383108
+            ]
+          }
+        },
+        {
+          "name": "open:G^2[1,1]",
+          "weights": [
+            [
+              "G^2[1,1]",
+              1
+            ],
+            [
+              "G^1[2,2]",
+              -1
+            ],
+            [
+              "G^1[2,3]",
+              -1
+            ],
+            [
+              "G^1[3,2]",
+              -1
+            ],
+            [
+              "G^1[3,3]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "G^2[1,1]"
+            ],
+            "residual": [
+              -137411,
+              1383869
+            ]
+          }
+        }
+      ],
+      "assumptions": [],
+      "readings": [
+        {
+          "number": 0,
+          "term": "G[0,0]",
+          "range": [
+            3590,
+            3670
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 1,
+          "term": "G[0,1]",
+          "range": [
+            3592,
+            3672
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 2,
+          "term": "G[0,2]",
+          "range": [
+            3583,
+            3663
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 3,
+          "term": "G[0,3]",
+          "range": [
+            3581,
+            3661
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 4,
+          "term": "G[0,4]",
+          "range": [
+            3571,
+            3651
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 5,
+          "term": "G[0,5]",
+          "range": [
+            3556,
+            3636
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 6,
+          "term": "G[0,6]",
+          "range": [
+            3553,
+            3633
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 7,
+          "term": "G[0,7]",
+          "range": [
+            3547,
+            3627
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 8,
+          "term": "G[1,0]",
+          "range": [
+            3594,
+            3674
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 9,
+          "term": "G[1,1]",
+          "range": [
+            3592,
+            3672
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 10,
+          "term": "G[1,2]",
+          "range": [
+            3585,
+            3665
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 11,
+          "term": "G[1,3]",
+          "range": [
+            3573,
+            3653
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 12,
+          "term": "G[1,4]",
+          "range": [
+            3562,
+            3642
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 13,
+          "term": "G[1,5]",
+          "range": [
+            3553,
+            3633
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 14,
+          "term": "G[1,6]",
+          "range": [
+            3555,
+            3635
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 15,
+          "term": "G[1,7]",
+          "range": [
+            3538,
+            3618
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 16,
+          "term": "G[2,0]",
+          "range": [
+            3583,
+            3663
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 17,
+          "term": "G[2,1]",
+          "range": [
+            3604,
+            3684
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 18,
+          "term": "G[2,2]",
+          "range": [
+            3582,
+            3662
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 19,
+          "term": "G[2,3]",
+          "range": [
+            3570,
+            3650
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 20,
+          "term": "G[2,4]",
+          "range": [
+            3555,
+            3635
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 21,
+          "term": "G[2,5]",
+          "range": [
+            3549,
+            3629
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 22,
+          "term": "G[2,6]",
+          "range": [
+            3538,
+            3618
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 23,
+          "term": "G[2,7]",
+          "range": [
+            3535,
+            3615
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 24,
+          "term": "G[3,0]",
+          "range": [
+            3576,
+            3656
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 25,
+          "term": "G[3,1]",
+          "range": [
+            3577,
+            3657
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 26,
+          "term": "G[3,2]",
+          "range": [
+            3565,
+            3645
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 27,
+          "term": "G[3,3]",
+          "range": [
+            3554,
+            3634
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 28,
+          "term": "G[3,4]",
+          "range": [
+            3546,
+            3626
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 29,
+          "term": "G[3,5]",
+          "range": [
+            3530,
+            3610
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 30,
+          "term": "G[3,6]",
+          "range": [
+            3519,
+            3599
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 31,
+          "term": "G[3,7]",
+          "range": [
+            3515,
+            3595
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 32,
+          "term": "G[4,0]",
+          "range": [
+            3579,
+            3659
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 33,
+          "term": "G[4,1]",
+          "range": [
+            3578,
+            3658
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 34,
+          "term": "G[4,2]",
+          "range": [
+            3565,
+            3645
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 35,
+          "term": "G[4,3]",
+          "range": [
+            3557,
+            3637
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 36,
+          "term": "G[4,4]",
+          "range": [
+            3558,
+            3638
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 37,
+          "term": "G[4,5]",
+          "range": [
+            3527,
+            3607
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 38,
+          "term": "G[4,6]",
+          "range": [
+            3512,
+            3592
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 39,
+          "term": "G[4,7]",
+          "range": [
+            3526,
+            3606
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 40,
+          "term": "G[5,0]",
+          "range": [
+            3575,
+            3655
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 41,
+          "term": "G[5,1]",
+          "range": [
+            3566,
+            3646
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 42,
+          "term": "G[5,2]",
+          "range": [
+            3554,
+            3634
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 43,
+          "term": "G[5,3]",
+          "range": [
+            3544,
+            3624
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 44,
+          "term": "G[5,4]",
+          "range": [
+            3525,
+            3605
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 45,
+          "term": "G[5,5]",
+          "range": [
+            3509,
+            3589
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 46,
+          "term": "G[5,6]",
+          "range": [
+            3502,
+            3582
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 47,
+          "term": "G[5,7]",
+          "range": [
+            3490,
+            3570
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 48,
+          "term": "G[6,0]",
+          "range": [
+            3559,
+            3639
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 49,
+          "term": "G[6,1]",
+          "range": [
+            3556,
+            3636
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 50,
+          "term": "G[6,2]",
+          "range": [
+            3558,
+            3638
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 51,
+          "term": "G[6,3]",
+          "range": [
+            3534,
+            3614
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 52,
+          "term": "G[6,4]",
+          "range": [
+            3521,
+            3601
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 53,
+          "term": "G[6,5]",
+          "range": [
+            3503,
+            3583
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 54,
+          "term": "G[6,6]",
+          "range": [
+            3494,
+            3574
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 55,
+          "term": "G[6,7]",
+          "range": [
+            3483,
+            3563
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 56,
+          "term": "G[7,0]",
+          "range": [
+            3548,
+            3628
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 57,
+          "term": "G[7,1]",
+          "range": [
+            3541,
+            3621
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 58,
+          "term": "G[7,2]",
+          "range": [
+            3542,
+            3622
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 59,
+          "term": "G[7,3]",
+          "range": [
+            3536,
+            3616
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 60,
+          "term": "G[7,4]",
+          "range": [
+            3508,
+            3588
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 61,
+          "term": "G[7,5]",
+          "range": [
+            3500,
+            3580
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 62,
+          "term": "G[7,6]",
+          "range": [
+            3490,
+            3570
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 63,
+          "term": "G[7,7]",
+          "range": [
+            3483,
+            3563
+          ],
+          "method": "radar interferometry (Copernicus DEM GLO-30)",
+          "ground": "index",
+          "source": "Copernicus DEM on AWS, tile S26_00_E031_00",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              -5000,
+              90000
+            ],
+            "across_epochs": false
+          }
+        }
+      ],
+      "cuts": [
+        {
+          "rule": "open:G^1[0,0]",
+          "term": "G^1[0,0]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14368,
+            14688
+          ]
+        },
+        {
+          "rule": "open:G^1[0,1]",
+          "term": "G^1[0,1]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14322,
+            14642
+          ]
+        },
+        {
+          "rule": "open:G^1[0,2]",
+          "term": "G^1[0,2]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14242,
+            14562
+          ]
+        },
+        {
+          "rule": "open:G^1[0,3]",
+          "term": "G^1[0,3]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14193,
+            14513
+          ]
+        },
+        {
+          "rule": "open:G^1[1,0]",
+          "term": "G^1[1,0]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14340,
+            14660
+          ]
+        },
+        {
+          "rule": "open:G^1[1,1]",
+          "term": "G^1[1,1]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14271,
+            14591
+          ]
+        },
+        {
+          "rule": "open:G^1[1,2]",
+          "term": "G^1[1,2]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14180,
+            14500
+          ]
+        },
+        {
+          "rule": "open:G^1[1,3]",
+          "term": "G^1[1,3]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14107,
+            14427
+          ]
+        },
+        {
+          "rule": "open:G^1[2,0]",
+          "term": "G^1[2,0]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14298,
+            14618
+          ]
+        },
+        {
+          "rule": "open:G^1[2,1]",
+          "term": "G^1[2,1]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14220,
+            14540
+          ]
+        },
+        {
+          "rule": "open:G^1[2,2]",
+          "term": "G^1[2,2]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14119,
+            14439
+          ]
+        },
+        {
+          "rule": "open:G^1[2,3]",
+          "term": "G^1[2,3]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14030,
+            14350
+          ]
+        },
+        {
+          "rule": "open:G^1[3,0]",
+          "term": "G^1[3,0]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14204,
+            14524
+          ]
+        },
+        {
+          "rule": "open:G^1[3,1]",
+          "term": "G^1[3,1]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14170,
+            14490
+          ]
+        },
+        {
+          "rule": "open:G^1[3,2]",
+          "term": "G^1[3,2]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            14032,
+            14352
+          ]
+        },
+        {
+          "rule": "open:G^1[3,3]",
+          "term": "G^1[3,3]",
+          "before": [
+            -20000,
+            360000
+          ],
+          "after": [
+            13950,
+            14270
+          ]
+        },
+        {
+          "rule": "open:G^2[0,0]",
+          "term": "G^2[0,0]",
+          "before": [
+            -80000,
+            1440000
+          ],
+          "after": [
+            57301,
+            58581
+          ]
+        },
+        {
+          "rule": "open:G^2[0,1]",
+          "term": "G^2[0,1]",
+          "before": [
+            -80000,
+            1440000
+          ],
+          "after": [
+            56722,
+            58002
+          ]
+        },
+        {
+          "rule": "open:G^2[1,0]",
+          "term": "G^2[1,0]",
+          "before": [
+            -80000,
+            1440000
+          ],
+          "after": [
+            56892,
+            58172
+          ]
+        },
+        {
+          "rule": "open:G^2[1,1]",
+          "term": "G^2[1,1]",
+          "before": [
+            -80000,
+            1440000
+          ],
+          "after": [
+            56131,
+            57411
+          ]
+        }
+      ],
+      "standings": true,
+      "scenes": [
+        {
+          "grid": {
+            "rows": 8,
+            "cols": 8,
+            "cell": "1 arc second"
+          },
+          "floor": "1 dm",
+          "georeference": {
+            "file": "Copernicus_DSM_COG_10_S26_00_E031_00_DEM.tif",
+            "sha256": "10c5bd10eb45c048f290d6d48096c5654b1503f7b497d8b1dfa131676be8d143",
+            "row": 67,
+            "col": 1785,
+            "system": "EPSG:4326",
+            "geographic": true,
+            "pixel_is_point": true,
+            "west": "31.495833333333334",
+            "north": "-25.01861111111111",
+            "step_across": "0.0002777777777777778",
+            "step_down": "0.0002777777777777778"
+          },
+          "surfaces": [
+            {
+              "name": "G",
+              "ground": [
+                "rock",
+                "soil",
+                "ice",
+                "water",
+                "cover"
+              ],
+              "unit": "dm",
+              "levels": [
+                {
+                  "rows": 8,
+                  "cols": 8,
+                  "span": 1,
+                  "cells": [
+                    {
+                      "row": 0,
+                      "col": 0,
+                      "term": "G[0,0]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3590,
+                        3670
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 1,
+                      "term": "G[0,1]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3592,
+                        3672
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 2,
+                      "term": "G[0,2]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3583,
+                        3663
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 3,
+                      "term": "G[0,3]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3581,
+                        3661
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 4,
+                      "term": "G[0,4]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3571,
+                        3651
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 5,
+                      "term": "G[0,5]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3556,
+                        3636
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 6,
+                      "term": "G[0,6]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3553,
+                        3633
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 7,
+                      "term": "G[0,7]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3547,
+                        3627
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 0,
+                      "term": "G[1,0]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3594,
+                        3674
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 1,
+                      "term": "G[1,1]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3592,
+                        3672
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 2,
+                      "term": "G[1,2]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3585,
+                        3665
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 3,
+                      "term": "G[1,3]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3573,
+                        3653
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 4,
+                      "term": "G[1,4]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3562,
+                        3642
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 5,
+                      "term": "G[1,5]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3553,
+                        3633
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 6,
+                      "term": "G[1,6]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3555,
+                        3635
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 7,
+                      "term": "G[1,7]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3538,
+                        3618
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 0,
+                      "term": "G[2,0]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3583,
+                        3663
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 1,
+                      "term": "G[2,1]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3604,
+                        3684
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 2,
+                      "term": "G[2,2]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3582,
+                        3662
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 3,
+                      "term": "G[2,3]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3570,
+                        3650
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 4,
+                      "term": "G[2,4]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3555,
+                        3635
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 5,
+                      "term": "G[2,5]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3549,
+                        3629
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 6,
+                      "term": "G[2,6]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3538,
+                        3618
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 7,
+                      "term": "G[2,7]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3535,
+                        3615
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 0,
+                      "term": "G[3,0]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3576,
+                        3656
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 1,
+                      "term": "G[3,1]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3577,
+                        3657
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 2,
+                      "term": "G[3,2]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3565,
+                        3645
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 3,
+                      "term": "G[3,3]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3554,
+                        3634
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 4,
+                      "term": "G[3,4]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3546,
+                        3626
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 5,
+                      "term": "G[3,5]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3530,
+                        3610
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 6,
+                      "term": "G[3,6]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3519,
+                        3599
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 7,
+                      "term": "G[3,7]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3515,
+                        3595
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 0,
+                      "term": "G[4,0]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3579,
+                        3659
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 1,
+                      "term": "G[4,1]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3578,
+                        3658
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 2,
+                      "term": "G[4,2]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3565,
+                        3645
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 3,
+                      "term": "G[4,3]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3557,
+                        3637
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 4,
+                      "term": "G[4,4]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3558,
+                        3638
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 5,
+                      "term": "G[4,5]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3527,
+                        3607
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 6,
+                      "term": "G[4,6]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3512,
+                        3592
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 7,
+                      "term": "G[4,7]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3526,
+                        3606
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 0,
+                      "term": "G[5,0]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3575,
+                        3655
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 1,
+                      "term": "G[5,1]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3566,
+                        3646
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 2,
+                      "term": "G[5,2]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3554,
+                        3634
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 3,
+                      "term": "G[5,3]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3544,
+                        3624
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 4,
+                      "term": "G[5,4]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3525,
+                        3605
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 5,
+                      "term": "G[5,5]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3509,
+                        3589
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 6,
+                      "term": "G[5,6]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3502,
+                        3582
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 7,
+                      "term": "G[5,7]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3490,
+                        3570
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 6,
+                      "col": 0,
+                      "term": "G[6,0]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3559,
+                        3639
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 6,
+                      "col": 1,
+                      "term": "G[6,1]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3556,
+                        3636
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 6,
+                      "col": 2,
+                      "term": "G[6,2]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3558,
+                        3638
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 6,
+                      "col": 3,
+                      "term": "G[6,3]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3534,
+                        3614
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 6,
+                      "col": 4,
+                      "term": "G[6,4]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3521,
+                        3601
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 6,
+                      "col": 5,
+                      "term": "G[6,5]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3503,
+                        3583
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 6,
+                      "col": 6,
+                      "term": "G[6,6]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3494,
+                        3574
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 6,
+                      "col": 7,
+                      "term": "G[6,7]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3483,
+                        3563
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 7,
+                      "col": 0,
+                      "term": "G[7,0]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3548,
+                        3628
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 7,
+                      "col": 1,
+                      "term": "G[7,1]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3541,
+                        3621
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 7,
+                      "col": 2,
+                      "term": "G[7,2]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3542,
+                        3622
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 7,
+                      "col": 3,
+                      "term": "G[7,3]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3536,
+                        3616
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 7,
+                      "col": 4,
+                      "term": "G[7,4]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3508,
+                        3588
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 7,
+                      "col": 5,
+                      "term": "G[7,5]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3500,
+                        3580
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 7,
+                      "col": 6,
+                      "term": "G[7,6]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3490,
+                        3570
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 7,
+                      "col": 7,
+                      "term": "G[7,7]",
+                      "cells": 1,
+                      "declared": [
+                        -5000,
+                        90000
+                      ],
+                      "interval": [
+                        3483,
+                        3563
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rows": 4,
+                  "cols": 4,
+                  "span": 2,
+                  "cells": [
+                    {
+                      "row": 0,
+                      "col": 0,
+                      "term": "G^1[0,0]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14368,
+                        14688
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 0,
+                      "col": 1,
+                      "term": "G^1[0,1]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14322,
+                        14642
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 0,
+                      "col": 2,
+                      "term": "G^1[0,2]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14242,
+                        14562
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 0,
+                      "col": 3,
+                      "term": "G^1[0,3]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14193,
+                        14513
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 1,
+                      "col": 0,
+                      "term": "G^1[1,0]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14340,
+                        14660
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 1,
+                      "col": 1,
+                      "term": "G^1[1,1]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14271,
+                        14591
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 1,
+                      "col": 2,
+                      "term": "G^1[1,2]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14180,
+                        14500
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 1,
+                      "col": 3,
+                      "term": "G^1[1,3]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14107,
+                        14427
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 2,
+                      "col": 0,
+                      "term": "G^1[2,0]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14298,
+                        14618
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 2,
+                      "col": 1,
+                      "term": "G^1[2,1]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14220,
+                        14540
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 2,
+                      "col": 2,
+                      "term": "G^1[2,2]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14119,
+                        14439
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 2,
+                      "col": 3,
+                      "term": "G^1[2,3]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14030,
+                        14350
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 3,
+                      "col": 0,
+                      "term": "G^1[3,0]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14204,
+                        14524
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 3,
+                      "col": 1,
+                      "term": "G^1[3,1]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14170,
+                        14490
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 3,
+                      "col": 2,
+                      "term": "G^1[3,2]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        14032,
+                        14352
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 3,
+                      "col": 3,
+                      "term": "G^1[3,3]",
+                      "cells": 4,
+                      "declared": [
+                        -20000,
+                        360000
+                      ],
+                      "interval": [
+                        13950,
+                        14270
+                      ],
+                      "status": "derived"
+                    }
+                  ]
+                },
+                {
+                  "rows": 2,
+                  "cols": 2,
+                  "span": 4,
+                  "cells": [
+                    {
+                      "row": 0,
+                      "col": 0,
+                      "term": "G^2[0,0]",
+                      "cells": 16,
+                      "declared": [
+                        -80000,
+                        1440000
+                      ],
+                      "interval": [
+                        57301,
+                        58581
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 0,
+                      "col": 1,
+                      "term": "G^2[0,1]",
+                      "cells": 16,
+                      "declared": [
+                        -80000,
+                        1440000
+                      ],
+                      "interval": [
+                        56722,
+                        58002
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 1,
+                      "col": 0,
+                      "term": "G^2[1,0]",
+                      "cells": 16,
+                      "declared": [
+                        -80000,
+                        1440000
+                      ],
+                      "interval": [
+                        56892,
+                        58172
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 1,
+                      "col": 1,
+                      "term": "G^2[1,1]",
+                      "cells": 16,
+                      "declared": [
+                        -80000,
+                        1440000
+                      ],
+                      "interval": [
+                        56131,
+                        57411
+                      ],
+                      "status": "derived"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "positions": [],
+          "show": {
+            "surface": "G",
+            "mode": "band",
+            "level": 0
+          }
+        }
+      ]
+    }
+  ],
+  "columns": []
+}

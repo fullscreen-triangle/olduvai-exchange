@@ -1,5 +1,6 @@
 import { fail, methodNotAllowed, notImplemented } from "@/lib/api/upstream";
 import { requireAccount } from "@/lib/api/session";
+import { ENGINE_BUILD, readTerrain } from "@/lib/api/gdt";
 import { MODIS, readArchive, readModisYear } from "@/lib/api/sources";
 import { parsePlaceParam } from "@/lib/profile/store";
 import { dataset as datasetOf } from "@/lib/registry/catalogue";
@@ -10,6 +11,11 @@ import { dataset as datasetOf } from "@/lib/registry/catalogue";
  *   GET /api/sources/mod13q1?at=lat,lon&year=2016
  *   GET /api/sources/mcd64a1?at=lat,lon&year=2016
  *   GET /api/sources/open-meteo-archive?at=lat,lon&from=2000-01-01&to=2026-12-20
+ *   GET /api/sources/copernicus-glo30?at=lat,lon
+ *
+ * The first three give rows of readings. The last gives a terrain record: the elevation model
+ * is read by the terrain extension, started as a program (`lib/api/gdt.js`), and what comes
+ * back is its answer for a window of cells around the place.
  *
  * A dataset is asked for by its id in `lib/registry/catalogue.js`. One with no reader is
  * refused by name: it is registered, and reading it is not built.
@@ -45,6 +51,8 @@ export default async function handler(req, res) {
   }
   const place = parsePlaceParam(String(req.query.at ?? ""));
   if (!place) return fail(res, 422, "bad_place", '`at` must be a latitude and a longitude ("lat,lon").');
+
+  if (record.reader === "terrain-engine") return terrain(res, { id, record, place, declaration });
 
   let got;
   let asked;
@@ -90,6 +98,54 @@ export default async function handler(req, res) {
       dropped: got.dropped,
       kept: got.kept,
       declaration: { ...declaration, centre: { ...place, declared: true, sigma_m: null } },
+    },
+  });
+}
+
+const TERRAIN_GATE = {
+  "engine-not-installed": "terrain-engine",
+  "no-tile": "terrain-no-tile",
+  "engine-refused": "terrain-refused",
+  "upstream-unreachable": "upstream-unreachable",
+};
+
+/** The terrain record of a place, or the reason there is none. */
+async function terrain(res, { id, record, place, declaration }) {
+  const got = await readTerrain(place);
+  if (!got.ok) {
+    return notImplemented(res, {
+      blockedBy: TERRAIN_GATE[got.blockedBy] ?? "terrain-refused",
+      upstream: got.reason,
+      note:
+        got.blockedBy === "upstream-unreachable"
+          ? `The bucket of the elevation model did not answer (${got.reason}). Nothing is known to be wrong with the heights; the file could not be fetched.`
+          : got.reason,
+      declaration,
+    });
+  }
+  const variable = record.provides[0];
+  const level = got.terrain.scene.surface.levels[0];
+  return res.status(200).json({
+    ok: true,
+    data: {
+      dataset: id,
+      variable,
+      unit: record.carries[variable].unit,
+      at: place,
+      asked: { rows: level.rows, cols: level.cols },
+      terrain: got.terrain,
+      script: got.script,
+      tile: got.tile,
+      engine: { ...got.engine, build: ENGINE_BUILD },
+      notice: record.notice ?? null,
+      read_at: got.read_at,
+      kept: got.kept,
+      declaration: {
+        ...declaration,
+        readings: got.terrain.readings.map((r) => `${r.cells} cells by ${r.method}`),
+        readings_count: got.terrain.record.readings,
+        centre: { ...place, declared: true, sigma_m: null },
+      },
     },
   });
 }

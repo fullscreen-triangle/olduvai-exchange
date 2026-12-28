@@ -1,0 +1,2831 @@
+{
+  "format": "terrain-run/0",
+  "exit": 0,
+  "diagnostics": [],
+  "outcomes": [
+    {
+      "line": 7,
+      "text": "terrain floor 1 dm",
+      "kind": "done",
+      "says": "one count of height is 1 dm"
+    },
+    {
+      "line": 8,
+      "text": "terrain grid rows=6 cols=6 cell=30 m",
+      "kind": "done",
+      "says": "a grid of 6 rows and 6 columns, each cell 30 m"
+    },
+    {
+      "line": 9,
+      "text": "terrain surface H unit=\"dm above the datum of the example\" range=0..400 m ground=bareEarth",
+      "kind": "done",
+      "says": "surface H for the ground set rock, soil: 36 cells, each in [0, 4000] dm above the datum of the example"
+    },
+    {
+      "line": 11,
+      "text": "terrain read H band=0.5 m method=\"airborne lidar\" ground=index source=\"constructed example\"",
+      "kind": "done",
+      "says": "35 cells of H read by airborne lidar (index); 1 cells have no reading"
+    },
+    {
+      "line": 22,
+      "text": "terrain pyramid H by=2",
+      "kind": "done",
+      "says": "level 1 of H: 3 rows and 3 columns"
+    },
+    {
+      "line": 23,
+      "text": "terrain pyramid H by=3",
+      "kind": "done",
+      "says": "level 2 of H: 1 rows and 1 columns"
+    },
+    {
+      "line": 26,
+      "text": "terrain drain H",
+      "kind": "answer",
+      "says": "H: of 16 inner cells, 8 drain to one neighbour, 0 are pits and 8 are open; the 20 cells on the edge are open"
+    },
+    {
+      "line": 29,
+      "text": "position rover at (2,3) range=0..400 m height in 24.9..25.1 m unit=\"dm above the datum of the example\" method=\"CyneScript position\" ground=icon source=\"constructed example\"",
+      "kind": "done",
+      "says": "position rover at (2, 3): height [249, 251] dm above the datum of the example"
+    },
+    {
+      "line": 30,
+      "text": "validate position rover above H expect=proved",
+      "kind": "proved",
+      "says": "rover on or above H at (2, 3): proved"
+    },
+    {
+      "line": 31,
+      "text": "validate position rover below H expect=refuted",
+      "kind": "refuted",
+      "says": "rover on or below H at (2, 3): refuted"
+    },
+    {
+      "line": 33,
+      "text": "terrain show H as band",
+      "kind": "done",
+      "says": "show H as band at level 0"
+    }
+  ],
+  "tally": {
+    "statements": 11,
+    "done": 8,
+    "answers": 1,
+    "refusals": 0,
+    "proved": 1,
+    "refuted": 1,
+    "open": 0,
+    "failed": 0
+  },
+  "records": [
+    {
+      "name": "main",
+      "consistent": true,
+      "terms": [
+        {
+          "name": "H[0,0]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            307,
+            317
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 0, for the ground set rock, soil."
+        },
+        {
+          "name": "H[0,1]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            296,
+            306
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 1, for the ground set rock, soil."
+        },
+        {
+          "name": "H[0,2]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            289,
+            299
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 2, for the ground set rock, soil."
+        },
+        {
+          "name": "H[0,3]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            285,
+            295
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 3, for the ground set rock, soil."
+        },
+        {
+          "name": "H[0,4]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            293,
+            303
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 4, for the ground set rock, soil."
+        },
+        {
+          "name": "H[0,5]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            305,
+            315
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 0, column 5, for the ground set rock, soil."
+        },
+        {
+          "name": "H[1,0]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            299,
+            309
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 0, for the ground set rock, soil."
+        },
+        {
+          "name": "H[1,1]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            277,
+            287
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 1, for the ground set rock, soil."
+        },
+        {
+          "name": "H[1,2]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            264,
+            274
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 2, for the ground set rock, soil."
+        },
+        {
+          "name": "H[1,3]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            256,
+            266
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 3, for the ground set rock, soil."
+        },
+        {
+          "name": "H[1,4]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            274,
+            284
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 4, for the ground set rock, soil."
+        },
+        {
+          "name": "H[1,5]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            297,
+            307
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 1, column 5, for the ground set rock, soil."
+        },
+        {
+          "name": "H[2,0]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            294,
+            304
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 0, for the ground set rock, soil."
+        },
+        {
+          "name": "H[2,1]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            265,
+            275
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 1, for the ground set rock, soil."
+        },
+        {
+          "name": "H[2,2]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            243,
+            253
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 2, for the ground set rock, soil."
+        },
+        {
+          "name": "H[2,3]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            230,
+            240
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 3, for the ground set rock, soil."
+        },
+        {
+          "name": "H[2,4]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            259,
+            269
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 4, for the ground set rock, soil."
+        },
+        {
+          "name": "H[2,5]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            292,
+            302
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 2, column 5, for the ground set rock, soil."
+        },
+        {
+          "name": "H[3,0]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            290,
+            300
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 0, for the ground set rock, soil."
+        },
+        {
+          "name": "H[3,1]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            256,
+            266
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 1, for the ground set rock, soil."
+        },
+        {
+          "name": "H[3,2]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            225,
+            235
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 2, for the ground set rock, soil."
+        },
+        {
+          "name": "H[3,3]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            0,
+            4000
+          ],
+          "status": "open",
+          "sentence": "Surface height of the cell in row 3, column 3, for the ground set rock, soil."
+        },
+        {
+          "name": "H[3,4]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            247,
+            257
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 4, for the ground set rock, soil."
+        },
+        {
+          "name": "H[3,5]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            286,
+            296
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 3, column 5, for the ground set rock, soil."
+        },
+        {
+          "name": "H[4,0]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            293,
+            303
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 0, for the ground set rock, soil."
+        },
+        {
+          "name": "H[4,1]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            263,
+            273
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 1, for the ground set rock, soil."
+        },
+        {
+          "name": "H[4,2]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            219,
+            229
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 2, for the ground set rock, soil."
+        },
+        {
+          "name": "H[4,3]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            205,
+            215
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 3, for the ground set rock, soil."
+        },
+        {
+          "name": "H[4,4]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            244,
+            254
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 4, for the ground set rock, soil."
+        },
+        {
+          "name": "H[4,5]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            288,
+            298
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 4, column 5, for the ground set rock, soil."
+        },
+        {
+          "name": "H[5,0]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            301,
+            311
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 0, for the ground set rock, soil."
+        },
+        {
+          "name": "H[5,1]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            284,
+            294
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 1, for the ground set rock, soil."
+        },
+        {
+          "name": "H[5,2]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            246,
+            256
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 2, for the ground set rock, soil."
+        },
+        {
+          "name": "H[5,3]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            197,
+            207
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 3, for the ground set rock, soil."
+        },
+        {
+          "name": "H[5,4]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            255,
+            265
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 4, for the ground set rock, soil."
+        },
+        {
+          "name": "H[5,5]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            295,
+            305
+          ],
+          "status": "read",
+          "sentence": "Surface height of the cell in row 5, column 5, for the ground set rock, soil."
+        },
+        {
+          "name": "H^1[0,0]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            16000
+          ],
+          "interval": [
+            1179,
+            1219
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 0, column 0 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "H^1[0,1]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            16000
+          ],
+          "interval": [
+            1094,
+            1134
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 0, column 1 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "H^1[0,2]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            16000
+          ],
+          "interval": [
+            1169,
+            1209
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 0, column 2 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "H^1[1,0]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            16000
+          ],
+          "interval": [
+            1105,
+            1145
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 1, column 0 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "H^1[1,1]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            16000
+          ],
+          "interval": [
+            698,
+            4728
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 1, column 1 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "H^1[1,2]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            16000
+          ],
+          "interval": [
+            1084,
+            1124
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 1, column 2 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "H^1[2,0]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            16000
+          ],
+          "interval": [
+            1141,
+            1181
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 2, column 0 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "H^1[2,1]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            16000
+          ],
+          "interval": [
+            867,
+            907
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 2, column 1 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "H^1[2,2]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            16000
+          ],
+          "interval": [
+            1082,
+            1122
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 2, column 2 at level 1: the sum over the 4 cells it merges."
+        },
+        {
+          "name": "H^2[0,0]",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            144000
+          ],
+          "interval": [
+            9419,
+            13769
+          ],
+          "status": "derived",
+          "sentence": "Volume count of the cell in row 0, column 0 at level 2: the sum over the 9 cells it merges."
+        },
+        {
+          "name": "rover.height",
+          "unit": "dm above the datum of the example",
+          "declared": [
+            0,
+            4000
+          ],
+          "interval": [
+            249,
+            251
+          ],
+          "status": "read",
+          "sentence": "Height of the position rover over the cell in row 2, column 3."
+        }
+      ],
+      "rules": [
+        {
+          "name": "open:H^1[0,0]",
+          "weights": [
+            [
+              "H^1[0,0]",
+              1
+            ],
+            [
+              "H[0,0]",
+              -1
+            ],
+            [
+              "H[0,1]",
+              -1
+            ],
+            [
+              "H[1,0]",
+              -1
+            ],
+            [
+              "H[1,1]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "H^1[0,0]"
+            ],
+            "residual": [
+              -1219,
+              14821
+            ]
+          }
+        },
+        {
+          "name": "open:H^1[0,1]",
+          "weights": [
+            [
+              "H^1[0,1]",
+              1
+            ],
+            [
+              "H[0,2]",
+              -1
+            ],
+            [
+              "H[0,3]",
+              -1
+            ],
+            [
+              "H[1,2]",
+              -1
+            ],
+            [
+              "H[1,3]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "H^1[0,1]"
+            ],
+            "residual": [
+              -1134,
+              14906
+            ]
+          }
+        },
+        {
+          "name": "open:H^1[0,2]",
+          "weights": [
+            [
+              "H^1[0,2]",
+              1
+            ],
+            [
+              "H[0,4]",
+              -1
+            ],
+            [
+              "H[0,5]",
+              -1
+            ],
+            [
+              "H[1,4]",
+              -1
+            ],
+            [
+              "H[1,5]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "H^1[0,2]"
+            ],
+            "residual": [
+              -1209,
+              14831
+            ]
+          }
+        },
+        {
+          "name": "open:H^1[1,0]",
+          "weights": [
+            [
+              "H^1[1,0]",
+              1
+            ],
+            [
+              "H[2,0]",
+              -1
+            ],
+            [
+              "H[2,1]",
+              -1
+            ],
+            [
+              "H[3,0]",
+              -1
+            ],
+            [
+              "H[3,1]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "H^1[1,0]"
+            ],
+            "residual": [
+              -1145,
+              14895
+            ]
+          }
+        },
+        {
+          "name": "open:H^1[1,1]",
+          "weights": [
+            [
+              "H^1[1,1]",
+              1
+            ],
+            [
+              "H[2,2]",
+              -1
+            ],
+            [
+              "H[2,3]",
+              -1
+            ],
+            [
+              "H[3,2]",
+              -1
+            ],
+            [
+              "H[3,3]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "H^1[1,1]",
+              "H[3,3]"
+            ],
+            "residual": [
+              -4728,
+              15302
+            ]
+          }
+        },
+        {
+          "name": "open:H^1[1,2]",
+          "weights": [
+            [
+              "H^1[1,2]",
+              1
+            ],
+            [
+              "H[2,4]",
+              -1
+            ],
+            [
+              "H[2,5]",
+              -1
+            ],
+            [
+              "H[3,4]",
+              -1
+            ],
+            [
+              "H[3,5]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "H^1[1,2]"
+            ],
+            "residual": [
+              -1124,
+              14916
+            ]
+          }
+        },
+        {
+          "name": "open:H^1[2,0]",
+          "weights": [
+            [
+              "H^1[2,0]",
+              1
+            ],
+            [
+              "H[4,0]",
+              -1
+            ],
+            [
+              "H[4,1]",
+              -1
+            ],
+            [
+              "H[5,0]",
+              -1
+            ],
+            [
+              "H[5,1]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "H^1[2,0]"
+            ],
+            "residual": [
+              -1181,
+              14859
+            ]
+          }
+        },
+        {
+          "name": "open:H^1[2,1]",
+          "weights": [
+            [
+              "H^1[2,1]",
+              1
+            ],
+            [
+              "H[4,2]",
+              -1
+            ],
+            [
+              "H[4,3]",
+              -1
+            ],
+            [
+              "H[5,2]",
+              -1
+            ],
+            [
+              "H[5,3]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "H^1[2,1]"
+            ],
+            "residual": [
+              -907,
+              15133
+            ]
+          }
+        },
+        {
+          "name": "open:H^1[2,2]",
+          "weights": [
+            [
+              "H^1[2,2]",
+              1
+            ],
+            [
+              "H[4,4]",
+              -1
+            ],
+            [
+              "H[4,5]",
+              -1
+            ],
+            [
+              "H[5,4]",
+              -1
+            ],
+            [
+              "H[5,5]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "H^1[2,2]"
+            ],
+            "residual": [
+              -1122,
+              14918
+            ]
+          }
+        },
+        {
+          "name": "open:H^2[0,0]",
+          "weights": [
+            [
+              "H^2[0,0]",
+              1
+            ],
+            [
+              "H^1[0,0]",
+              -1
+            ],
+            [
+              "H^1[0,1]",
+              -1
+            ],
+            [
+              "H^1[0,2]",
+              -1
+            ],
+            [
+              "H^1[1,0]",
+              -1
+            ],
+            [
+              "H^1[1,1]",
+              -1
+            ],
+            [
+              "H^1[1,2]",
+              -1
+            ],
+            [
+              "H^1[2,0]",
+              -1
+            ],
+            [
+              "H^1[2,1]",
+              -1
+            ],
+            [
+              "H^1[2,2]",
+              -1
+            ]
+          ],
+          "sentence": "The volume count of a cell is the sum of those of its children.",
+          "kind": "sum",
+          "status": {
+            "label": "idle",
+            "known_twice": [],
+            "lacking": [
+              "H^2[0,0]"
+            ],
+            "residual": [
+              -13769,
+              134581
+            ]
+          }
+        }
+      ],
+      "assumptions": [],
+      "readings": [
+        {
+          "number": 0,
+          "term": "H[0,0]",
+          "range": [
+            307,
+            317
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 1,
+          "term": "H[0,1]",
+          "range": [
+            296,
+            306
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 2,
+          "term": "H[0,2]",
+          "range": [
+            289,
+            299
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 3,
+          "term": "H[0,3]",
+          "range": [
+            285,
+            295
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 4,
+          "term": "H[0,4]",
+          "range": [
+            293,
+            303
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 5,
+          "term": "H[0,5]",
+          "range": [
+            305,
+            315
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 6,
+          "term": "H[1,0]",
+          "range": [
+            299,
+            309
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 7,
+          "term": "H[1,1]",
+          "range": [
+            277,
+            287
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 8,
+          "term": "H[1,2]",
+          "range": [
+            264,
+            274
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 9,
+          "term": "H[1,3]",
+          "range": [
+            256,
+            266
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 10,
+          "term": "H[1,4]",
+          "range": [
+            274,
+            284
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 11,
+          "term": "H[1,5]",
+          "range": [
+            297,
+            307
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 12,
+          "term": "H[2,0]",
+          "range": [
+            294,
+            304
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 13,
+          "term": "H[2,1]",
+          "range": [
+            265,
+            275
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 14,
+          "term": "H[2,2]",
+          "range": [
+            243,
+            253
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 15,
+          "term": "H[2,3]",
+          "range": [
+            230,
+            240
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 16,
+          "term": "H[2,4]",
+          "range": [
+            259,
+            269
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 17,
+          "term": "H[2,5]",
+          "range": [
+            292,
+            302
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 18,
+          "term": "H[3,0]",
+          "range": [
+            290,
+            300
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 19,
+          "term": "H[3,1]",
+          "range": [
+            256,
+            266
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 20,
+          "term": "H[3,2]",
+          "range": [
+            225,
+            235
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 21,
+          "term": "H[3,4]",
+          "range": [
+            247,
+            257
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 22,
+          "term": "H[3,5]",
+          "range": [
+            286,
+            296
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 23,
+          "term": "H[4,0]",
+          "range": [
+            293,
+            303
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 24,
+          "term": "H[4,1]",
+          "range": [
+            263,
+            273
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 25,
+          "term": "H[4,2]",
+          "range": [
+            219,
+            229
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 26,
+          "term": "H[4,3]",
+          "range": [
+            205,
+            215
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 27,
+          "term": "H[4,4]",
+          "range": [
+            244,
+            254
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 28,
+          "term": "H[4,5]",
+          "range": [
+            288,
+            298
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 29,
+          "term": "H[5,0]",
+          "range": [
+            301,
+            311
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 30,
+          "term": "H[5,1]",
+          "range": [
+            284,
+            294
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 31,
+          "term": "H[5,2]",
+          "range": [
+            246,
+            256
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 32,
+          "term": "H[5,3]",
+          "range": [
+            197,
+            207
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 33,
+          "term": "H[5,4]",
+          "range": [
+            255,
+            265
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 34,
+          "term": "H[5,5]",
+          "range": [
+            295,
+            305
+          ],
+          "method": "airborne lidar",
+          "ground": "index",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        },
+        {
+          "number": 35,
+          "term": "rover.height",
+          "range": [
+            249,
+            251
+          ],
+          "method": "CyneScript position",
+          "ground": "icon",
+          "source": "constructed example",
+          "standing": {
+            "label": "unbalanced",
+            "against": [
+              0,
+              4000
+            ],
+            "across_epochs": false
+          }
+        }
+      ],
+      "cuts": [
+        {
+          "rule": "open:H^1[0,0]",
+          "term": "H^1[0,0]",
+          "before": [
+            0,
+            16000
+          ],
+          "after": [
+            1179,
+            1219
+          ]
+        },
+        {
+          "rule": "open:H^1[0,1]",
+          "term": "H^1[0,1]",
+          "before": [
+            0,
+            16000
+          ],
+          "after": [
+            1094,
+            1134
+          ]
+        },
+        {
+          "rule": "open:H^1[0,2]",
+          "term": "H^1[0,2]",
+          "before": [
+            0,
+            16000
+          ],
+          "after": [
+            1169,
+            1209
+          ]
+        },
+        {
+          "rule": "open:H^1[1,0]",
+          "term": "H^1[1,0]",
+          "before": [
+            0,
+            16000
+          ],
+          "after": [
+            1105,
+            1145
+          ]
+        },
+        {
+          "rule": "open:H^1[1,1]",
+          "term": "H^1[1,1]",
+          "before": [
+            0,
+            16000
+          ],
+          "after": [
+            698,
+            4728
+          ]
+        },
+        {
+          "rule": "open:H^1[1,2]",
+          "term": "H^1[1,2]",
+          "before": [
+            0,
+            16000
+          ],
+          "after": [
+            1084,
+            1124
+          ]
+        },
+        {
+          "rule": "open:H^1[2,0]",
+          "term": "H^1[2,0]",
+          "before": [
+            0,
+            16000
+          ],
+          "after": [
+            1141,
+            1181
+          ]
+        },
+        {
+          "rule": "open:H^1[2,1]",
+          "term": "H^1[2,1]",
+          "before": [
+            0,
+            16000
+          ],
+          "after": [
+            867,
+            907
+          ]
+        },
+        {
+          "rule": "open:H^1[2,2]",
+          "term": "H^1[2,2]",
+          "before": [
+            0,
+            16000
+          ],
+          "after": [
+            1082,
+            1122
+          ]
+        },
+        {
+          "rule": "open:H^2[0,0]",
+          "term": "H^2[0,0]",
+          "before": [
+            0,
+            144000
+          ],
+          "after": [
+            9419,
+            13769
+          ]
+        }
+      ],
+      "standings": true,
+      "scenes": [
+        {
+          "grid": {
+            "rows": 6,
+            "cols": 6,
+            "cell": "30 m"
+          },
+          "floor": "1 dm",
+          "georeference": null,
+          "surfaces": [
+            {
+              "name": "H",
+              "ground": [
+                "rock",
+                "soil"
+              ],
+              "unit": "dm above the datum of the example",
+              "levels": [
+                {
+                  "rows": 6,
+                  "cols": 6,
+                  "span": 1,
+                  "cells": [
+                    {
+                      "row": 0,
+                      "col": 0,
+                      "term": "H[0,0]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        307,
+                        317
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 1,
+                      "term": "H[0,1]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        296,
+                        306
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 2,
+                      "term": "H[0,2]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        289,
+                        299
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 3,
+                      "term": "H[0,3]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        285,
+                        295
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 4,
+                      "term": "H[0,4]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        293,
+                        303
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 0,
+                      "col": 5,
+                      "term": "H[0,5]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        305,
+                        315
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 0,
+                      "term": "H[1,0]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        299,
+                        309
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 1,
+                      "term": "H[1,1]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        277,
+                        287
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 2,
+                      "term": "H[1,2]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        264,
+                        274
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "receiver",
+                        "to": "south"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 3,
+                      "term": "H[1,3]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        256,
+                        266
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "receiver",
+                        "to": "south"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 4,
+                      "term": "H[1,4]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        274,
+                        284
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 1,
+                      "col": 5,
+                      "term": "H[1,5]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        297,
+                        307
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 0,
+                      "term": "H[2,0]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        294,
+                        304
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 1,
+                      "term": "H[2,1]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        265,
+                        275
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "receiver",
+                        "to": "east"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 2,
+                      "term": "H[2,2]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        243,
+                        253
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 3,
+                      "term": "H[2,3]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        230,
+                        240
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 4,
+                      "term": "H[2,4]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        259,
+                        269
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "receiver",
+                        "to": "west"
+                      }
+                    },
+                    {
+                      "row": 2,
+                      "col": 5,
+                      "term": "H[2,5]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        292,
+                        302
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 0,
+                      "term": "H[3,0]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        290,
+                        300
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 1,
+                      "term": "H[3,1]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        256,
+                        266
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "receiver",
+                        "to": "east"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 2,
+                      "term": "H[3,2]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        225,
+                        235
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 3,
+                      "term": "H[3,3]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        0,
+                        4000
+                      ],
+                      "status": "open",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 4,
+                      "term": "H[3,4]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        247,
+                        257
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 3,
+                      "col": 5,
+                      "term": "H[3,5]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        286,
+                        296
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 0,
+                      "term": "H[4,0]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        293,
+                        303
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 1,
+                      "term": "H[4,1]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        263,
+                        273
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "receiver",
+                        "to": "east"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 2,
+                      "term": "H[4,2]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        219,
+                        229
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "receiver",
+                        "to": "east"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 3,
+                      "term": "H[4,3]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        205,
+                        215
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 4,
+                      "term": "H[4,4]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        244,
+                        254
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "receiver",
+                        "to": "west"
+                      }
+                    },
+                    {
+                      "row": 4,
+                      "col": 5,
+                      "term": "H[4,5]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        288,
+                        298
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 0,
+                      "term": "H[5,0]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        301,
+                        311
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 1,
+                      "term": "H[5,1]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        284,
+                        294
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 2,
+                      "term": "H[5,2]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        246,
+                        256
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 3,
+                      "term": "H[5,3]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        197,
+                        207
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 4,
+                      "term": "H[5,4]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        255,
+                        265
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    },
+                    {
+                      "row": 5,
+                      "col": 5,
+                      "term": "H[5,5]",
+                      "cells": 1,
+                      "declared": [
+                        0,
+                        4000
+                      ],
+                      "interval": [
+                        295,
+                        305
+                      ],
+                      "status": "read",
+                      "drain": {
+                        "verdict": "open"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "rows": 3,
+                  "cols": 3,
+                  "span": 2,
+                  "cells": [
+                    {
+                      "row": 0,
+                      "col": 0,
+                      "term": "H^1[0,0]",
+                      "cells": 4,
+                      "declared": [
+                        0,
+                        16000
+                      ],
+                      "interval": [
+                        1179,
+                        1219
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 0,
+                      "col": 1,
+                      "term": "H^1[0,1]",
+                      "cells": 4,
+                      "declared": [
+                        0,
+                        16000
+                      ],
+                      "interval": [
+                        1094,
+                        1134
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 0,
+                      "col": 2,
+                      "term": "H^1[0,2]",
+                      "cells": 4,
+                      "declared": [
+                        0,
+                        16000
+                      ],
+                      "interval": [
+                        1169,
+                        1209
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 1,
+                      "col": 0,
+                      "term": "H^1[1,0]",
+                      "cells": 4,
+                      "declared": [
+                        0,
+                        16000
+                      ],
+                      "interval": [
+                        1105,
+                        1145
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 1,
+                      "col": 1,
+                      "term": "H^1[1,1]",
+                      "cells": 4,
+                      "declared": [
+                        0,
+                        16000
+                      ],
+                      "interval": [
+                        698,
+                        4728
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 1,
+                      "col": 2,
+                      "term": "H^1[1,2]",
+                      "cells": 4,
+                      "declared": [
+                        0,
+                        16000
+                      ],
+                      "interval": [
+                        1084,
+                        1124
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 2,
+                      "col": 0,
+                      "term": "H^1[2,0]",
+                      "cells": 4,
+                      "declared": [
+                        0,
+                        16000
+                      ],
+                      "interval": [
+                        1141,
+                        1181
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 2,
+                      "col": 1,
+                      "term": "H^1[2,1]",
+                      "cells": 4,
+                      "declared": [
+                        0,
+                        16000
+                      ],
+                      "interval": [
+                        867,
+                        907
+                      ],
+                      "status": "derived"
+                    },
+                    {
+                      "row": 2,
+                      "col": 2,
+                      "term": "H^1[2,2]",
+                      "cells": 4,
+                      "declared": [
+                        0,
+                        16000
+                      ],
+                      "interval": [
+                        1082,
+                        1122
+                      ],
+                      "status": "derived"
+                    }
+                  ]
+                },
+                {
+                  "rows": 1,
+                  "cols": 1,
+                  "span": 6,
+                  "cells": [
+                    {
+                      "row": 0,
+                      "col": 0,
+                      "term": "H^2[0,0]",
+                      "cells": 36,
+                      "declared": [
+                        0,
+                        144000
+                      ],
+                      "interval": [
+                        9419,
+                        13769
+                      ],
+                      "status": "derived"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "positions": [
+            {
+              "name": "rover",
+              "row": 2,
+              "col": 3,
+              "term": "rover.height",
+              "unit": "dm above the datum of the example",
+              "interval": [
+                249,
+                251
+              ]
+            }
+          ],
+          "show": {
+            "surface": "H",
+            "mode": "band",
+            "level": 0
+          }
+        }
+      ]
+    }
+  ],
+  "columns": []
+}

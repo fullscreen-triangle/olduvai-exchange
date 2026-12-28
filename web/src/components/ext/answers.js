@@ -14,6 +14,8 @@
  * word, or `{ slot, doc, yes }` for a yes or no.
  */
 
+import { BAND_M, summaryOf } from "../../lib/gdt/record.js";
+
 const finite = (xs) => xs.filter((x) => typeof x === "number" && Number.isFinite(x));
 
 /** The lowest and highest of the finite values, or `null` when there are none. */
@@ -44,20 +46,30 @@ export function conditionsAnswer(data) {
   ];
 }
 
-/** Terrain: the elevation samples around the place (`/api/feeds/terrain`). */
+/**
+ * Terrain: the terrain extension's record of the cells around the place
+ * (`/api/sources/copernicus-glo30`).
+ *
+ * ⚠️ The height row is a band of another kind than the others in this file. It runs from the
+ * lowest end to the highest end of the cells' intervals, so it holds both the spread of the
+ * ground across the window and the band of each reading. The row says so.
+ */
 export function terrainAnswer(data) {
-  const points = Array.isArray(data?.points) ? data.points : [];
-  const over = (n) => `across ${n} ${n === 1 ? "sample" : "samples"}`;
+  const terrain = data?.terrain;
+  if (!terrain) return [{ slot: "cells", doc: "cells the terrain extension read", text: "none" }];
+  const s = summaryOf(terrain);
+  const count = (n) => n.toLocaleString("en");
   const rows = [
-    { slot: "samples", doc: "elevation samples read", text: String(points.length) },
-    quantity("elevation", "ground height on the provider's model", points.map((p) => p.elevation_m), "m", over),
+    { slot: "cells", doc: `cells read: ${s.rows} rows by ${s.cols} columns`, text: count(s.cells) },
+    { slot: "measured", doc: "cells whose height the radar measured", text: count(s.measured) },
+    { slot: "filled_in", doc: "cells edited or filled from another model", text: count(s.computed) },
   ];
-  if (typeof data?.relief_m === "number") {
-    rows.push({ slot: "relief", doc: "highest sample minus lowest", low: data.relief_m, high: data.relief_m, unit: "m", over: "" });
+  if (s.open + s.contested > 0) rows.push({ slot: "not_known", doc: "cells with no height, or with readings that contradict", text: count(s.open + s.contested) });
+  if (s.low_m != null) {
+    rows.push({ slot: "surface_height", doc: "top surface, from the lowest end to the highest end of the cells' intervals", low: s.low_m, high: s.high_m, unit: "m", over: `across ${count(s.known)} cells, each give or take ${BAND_M} m` });
   }
-  if (typeof data?.distinct === "number") {
-    rows.push({ slot: "distinct_heights", doc: "different heights among the samples", text: String(data.distinct) });
-  }
+  if (s.cell_m) rows.push({ slot: "cell", doc: "one cell on the ground, across by down", text: `${num(s.cell_m.across)} m × ${num(s.cell_m.down)} m` });
+  rows.push({ slot: "drains_settled", doc: "inner cells whose lowest neighbour the intervals decide", text: `${count(s.receiver + s.pit)} of ${count(s.receiver + s.pit + s.undecided)}` });
   return rows;
 }
 
