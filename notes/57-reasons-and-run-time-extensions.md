@@ -197,7 +197,7 @@ The promise is 80%. All three classes kept it; the verdict takes the narrowest o
 Today's three intervals are almost the same, which is itself the finding: late January at
 Skukuza has read between 0.39 and 0.73 in nearly every year.
 
-Asked as of 15 January 2016, the drought season, the reading on the target day (0.270) lay
+Asked as of 15 January 2016, the drought season, the reading on the target day (0.267) lay
 below every interval. The check counts it as a miss.
 
 These series are `web/src/lib/reason/fixtures/skukuza.json`, and the tests run on them.
@@ -244,8 +244,8 @@ Open-Meteo's archive.
   - an earlier day shows what then happened;
   - a longer horizon runs without reading again;
   - at 390 px nothing overflows, and the page is near-black.
-- **Timing.** The first read of Skukuza took 259 s on the server. With the readings kept, the
-  same run took 4 to 6 s.
+- **Timing.** The first read of Skukuza's greenness took 259 s on the server, and the whole
+  burn record a further 127 s. With the readings kept, the same run took 4 to 6 s.
 - **Live.** Deployed; the page, the engine files and the privacy notice answer, and a source
   route refuses a request that is not signed in.
 
