@@ -59,7 +59,7 @@ export const REASONS = Object.freeze([
         doc: "greenness of the ground, every reading there is",
       },
       { slot: "rain", role: "reading", variable: "precipitation_amount", unit: "mm", doc: "rain of each day, as far back as greenness is read", since: "1999-01-01" },
-      { slot: "burn", role: "reading", variable: "burn_date", unit: "date", doc: "when the ground burnt", optional: true, years: 3 },
+      { slot: "burn", role: "reading", variable: "burn_date", unit: "date", doc: "when the ground burnt, every layer there is", optional: true },
       { slot: "greenness_now", role: "derived", tool: "value-at", takes: { series: "greenness", as_of: "as_of" }, unit: "1", doc: "the latest complete reading" },
       {
         slot: "rain_before",

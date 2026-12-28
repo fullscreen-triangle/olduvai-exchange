@@ -29,7 +29,7 @@ whole thing rests on is in
 | [`crates/olduvai-wasm/`](crates/olduvai-wasm/) | Rust | WASM bindings for the web client. |
 | [`analysis/`](analysis/) | Python | Coordinate design, calibration, the cohesion test. |
 | [`web/`](web/) | JS | Next.js client. |
-| [`web/public/gdc/`](web/public/gdc/), [`gdw/`](web/public/gdw/), [`phm/`](web/public/phm/), [`spectacular/`](web/public/spectacular/) | built | Vendored builds from other repositories: the track engine, the weather engine, the machine engine and the chart runtime. Each loader records the commit and SHA-256 it was built from, and a test checks them. |
+| [`web/public/gdc/`](web/public/gdc/), [`gdw/`](web/public/gdw/), [`dcs/`](web/public/dcs/), [`phm/`](web/public/phm/), [`spectacular/`](web/public/spectacular/) | built | Vendored builds from other repositories: the track engine, the weather engine, the decisions engine, the machine engine and the chart runtime. Each loader records the commit and SHA-256 it was built from, and a test checks them. |
 
 ## Why the core is in Rust
 
@@ -68,12 +68,12 @@ Web client:
 
 ```bash
 cd web && npm install && npm run dev
-node --test $(find src -name '*.test.mjs')    # from web/: 765 tests, no browser and no server
+node --test $(find src -name '*.test.mjs')    # from web/: 794 tests, no browser and no server
 ```
 
-The web tests need nothing running. The ones under `lib/gdw` and `lib/machines` start the
-vendored weather and machine engines under Node, so the engine they test is the file the page
-loads.
+The web tests need nothing running. The ones under `lib/gdw`, `lib/machines` and `lib/reason`
+start the vendored weather, machine and decisions engines under Node, so the engine they test is
+the file the page loads. The reason tests run on the readings recorded for the example terrain.
 
 ## ⚠️ Current state: before the gate
 
@@ -127,6 +127,15 @@ Philharmonic's core vendored as built. See
 [`notes/48-weather-profiles.md`](notes/48-weather-profiles.md),
 [`notes/49-one-tree.md`](notes/49-one-tree.md) and
 [`notes/53-machines.md`](notes/53-machines.md).
+
+Reasons is the one page that does not start from a source. The exchange generates a reason for
+the selected profile, writes it as slots, and assembles an extension for it from a registry of
+the extensions and engines it has: a reading is bound to the catalogued dataset that covers the
+place, an estimate to the decisions engine. The answer is an interval from past years; the same
+answer is asked of every past day and the verdict is the narrowest interval that kept its error
+budget. The first reason asks how green a piece of ground will be some days ahead, and Skukuza
+in Kruger National Park is the example terrain. See
+[`notes/57-reasons-and-run-time-extensions.md`](notes/57-reasons-and-run-time-extensions.md).
 
 Search does not jump it either. `/dashboard/search` (and Ctrl+K on every dashboard page)
 searches three things:

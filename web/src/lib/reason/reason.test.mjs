@@ -143,7 +143,8 @@ test("assembly binds every slot through the registry: readings by covering, the 
   assert.equal(ext.kept, false);
 
   const burn = R.slots.find((s) => s.slot === "burn");
-  assert.deepEqual(windowOf(burn, "2026-12-28"), { from: "2023-12-28", to: "2026-12-28" });
+  assert.deepEqual(windowOf(burn, "2026-12-28"), { from: null, to: "2026-12-28" });
+  assert.deepEqual(windowOf({ ...burn, years: 3 }, "2026-12-28"), { from: "2023-12-28", to: "2026-12-28" });
   assert.deepEqual(windowOf(R.slots.find((s) => s.slot === "rain"), "2026-12-28"), { from: "1999-01-01", to: "2026-12-28" });
 });
 
@@ -215,7 +216,7 @@ test("readAll asks for each bound reading once, with its window, and keeps a fai
     return id === "mod13q1" ? series.greenness : series.rain;
   });
   assert.deepEqual(asked.sort(), [
-    ["mcd64a1", "2023-12-28", TODAY, PLACE.latitude],
+    ["mcd64a1", null, TODAY, PLACE.latitude],
     ["mod13q1", null, TODAY, PLACE.latitude],
     ["open-meteo-archive", "1999-01-01", TODAY, PLACE.latitude],
   ]);
