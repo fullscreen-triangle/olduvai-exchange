@@ -5,8 +5,7 @@ import { Field, PlaceFields, Refusal, Tabs, Title } from "@/components/ext/parts
 import CropWeather from "@/components/weather/CropWeather";
 import WeatherTools from "@/components/weather/WeatherTools";
 import { ITEMS, PROFILES_HREF, familyOf } from "@/lib/profile/items";
-import { hasRequirements } from "@/lib/profile/store";
-import useProfiles from "@/lib/profile/useProfiles";
+import { PROFILE, hasRequirements } from "@/lib/profile/store";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -19,12 +18,15 @@ const ProfileScene = dynamic(() => import("@/components/scene/ProfileScene"), {
 const HREF = "/dashboard/crop-weather";
 
 /**
- * Requirements: the selected profile's requirements, checked against a forecast for its place.
+ * Requirements: the profile's requirements, checked against a forecast for its place.
  *
  * ⭐ This is the item a profile was invented for (note 48), and the one whose answer is a
- * decision: a verdict per requirement per hour. It was a three-step page that wrote its own
- * profile and forgot it. The profile is now written and kept on the Profiles page, and this
- * page reports for whichever is selected, like every other item.
+ * decision: a verdict per requirement per hour.
+ *
+ * ⚠️ The exchange's one profile (`lib/profile/store.js`, note 58) is a place alone and states
+ * no requirement, so the report says that and decides nothing. The check itself is kept: a
+ * profile that states requirements is checked as before. The scene, the RDF and the weather
+ * engine's own tools do not wait on requirements.
  *
  * ⚠️ None of it reaches the exchange's server: the forecast is asked of Open-Meteo from this
  * tab and the engine runs in this tab (`components/weather/CropWeather.js`).
@@ -33,7 +35,7 @@ export default function Page() {
   const router = useRouter();
   const item = ITEMS[HREF];
   const family = familyOf(HREF);
-  const { ready, selected: profile } = useProfiles();
+  const profile = PROFILE;
   const tabs = [
     { id: "report", label: "Report" },
     { id: "scene", label: "Scene" },
@@ -46,7 +48,7 @@ export default function Page() {
   return (
     <DashboardLayout title={item.label}>
       <main className="x-main" style={{ maxWidth: "1500px" }}>
-        <Title badges={[{ text: family.label.toLowerCase(), title: family.of }, { text: item.band, accent: true }, profile && { text: "declared place" }]}>
+        <Title badges={[{ text: family.label.toLowerCase(), title: family.of }, { text: item.band, accent: true }, { text: "declared place" }]}>
           {item.label}
         </Title>
         <p className="x-question">{item.question}</p>
@@ -54,26 +56,14 @@ export default function Page() {
 
         <Tabs tabs={tabs} current={tab} hrefFor={(id) => ({ pathname: HREF, query: id === "report" ? {} : { tab: id } })} />
 
-        {!ready && <p className="x-muted">Reading the profiles kept in this browser…</p>}
-
-        {ready && !profile && tab !== "tools" && (
-          <Refusal label="absent" blocker="profile" needs="a profile: a place, a crop, and what the crop needs of the weather. Write one on the Profiles page.">
-            <p>
-              <Link href={PROFILES_HREF} className="x-btn x-primary">
-                New profile…
-              </Link>
-            </p>
-          </Refusal>
-        )}
-
-        {profile && tab === "report" && (
+        {tab === "report" && (
           <>
             <section className="x-inputs" aria-label="Inputs" style={{ marginBottom: "1.2rem" }}>
               <h2 className="x-h2">Inputs</h2>
               <Field name="profile" doc="what this item is reported for">
                 <span>{profile.title}</span>{" "}
                 <Link href={PROFILES_HREF} className="x-small" style={{ color: "var(--accent)" }}>
-                  edit
+                  about
                 </Link>
               </Field>
               <PlaceFields place={profile.place} />
@@ -102,14 +92,14 @@ export default function Page() {
               <Refusal
                 label="absent"
                 blocker="plan"
-                needs="requirements. This profile is a place only, so nothing is required of its weather and there is nothing to decide. Its conditions are on the Conditions item; a crop profile has requirements."
+                needs="requirements. The profile is a place alone: nothing is required of its weather, so there is nothing to decide here. What the exchange sets out to find for this ground is on the Reasons item, and its weather is on Conditions."
               />
             )}
           </>
         )}
 
-        {profile && tab === "scene" && <ProfileScene profile={profile} focus="weather" seed={null} />}
-        {profile && tab === "rdf" && <ProfileRdf profile={profile} />}
+        {tab === "scene" && <ProfileScene profile={profile} focus="weather" seed={null} />}
+        {tab === "rdf" && <ProfileRdf profile={profile} />}
 
         {/* ⭐ The engine's whole surface, not only what a crop profile uses: any of the weather
             extension's tools, with its own inputs. It needs no profile. */}

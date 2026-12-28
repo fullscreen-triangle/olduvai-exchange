@@ -5,8 +5,7 @@ import ProfileRdf from "@/components/ext/ProfileRdf";
 import { Field, PlaceFields, Refusal, Tabs, Title, Values } from "@/components/ext/parts";
 import { GATES, findEntry } from "@/lib/navigation";
 import { ITEMS, PROFILES_HREF, familyOf, labelOf } from "@/lib/profile/items";
-import { placeParam } from "@/lib/profile/store";
-import useProfiles from "@/lib/profile/useProfiles";
+import { PROFILE, placeParam } from "@/lib/profile/store";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -65,7 +64,7 @@ export default function RailPage({ children, answer }) {
   const entry = findEntry(router.pathname);
   const item = ITEMS[router.pathname] ?? null;
   const family = familyOf(router.pathname);
-  const { ready, selected: profile } = useProfiles();
+  const profile = PROFILE;
   const [state, setState] = useState({ status: "loading" });
   /**
    * ⚠️ Bumped when a position is recorded, to re-run the fetch below.
@@ -83,12 +82,9 @@ export default function RailPage({ children, answer }) {
     return () => window.removeEventListener("olduvai:position-recorded", bump);
   }, []);
 
-  // An item that reads the profile's place is asked for that place, and waits for a profile.
+  // An item that reads the profile's place is asked for that place.
   const placed = !!item && item.reads.includes("place");
-  const at = placed && profile ? placeParam(profile.place) : null;
-  const url = !entry ? null : placed ? (at ? `${entry.api}?at=${at}` : null) : entry.api;
-  const waiting = placed && !ready;
-  const noProfile = placed && ready && !profile;
+  const url = !entry ? null : placed ? `${entry.api}?at=${placeParam(profile.place)}` : entry.api;
 
   useEffect(() => {
     if (!url) return;
@@ -120,7 +116,7 @@ export default function RailPage({ children, answer }) {
   const declaration = state.body?.declaration ?? state.data?.declaration ?? null;
   const label = labelOf(router.pathname);
 
-  const tabs = item && profile ? [
+  const tabs = item ? [
     { id: "report", label: "Report" },
     { id: "scene", label: "Scene" },
     { id: "rdf", label: "RDF" },
@@ -156,23 +152,23 @@ export default function RailPage({ children, answer }) {
 
         {tabs && <Tabs tabs={tabs} current={tab} hrefFor={(id) => ({ pathname: router.pathname, query: id === "report" ? {} : { tab: id } })} />}
 
-        {tab === "scene" && profile && (
+        {tab === "scene" && item && (
           <ProfileScene profile={profile} focus={item.layer} seed={state.status === "ready" && item.layer ? { [item.layer]: state.data } : null} />
         )}
 
-        {tab === "rdf" && profile && <ProfileRdf profile={profile} />}
+        {tab === "rdf" && item && <ProfileRdf profile={profile} />}
 
         {tab === "report" && (
           <>
             <div className="x-grid">
               <section className="x-inputs" aria-label="Inputs">
                 <h2 className="x-h2">{item ? "Inputs" : "Declared as"}</h2>
-                {item && profile && (
+                {item && (
                   <>
                     <Field name="profile" doc="what this item is reported for">
                       <span>{profile.title}</span>{" "}
                       <Link href={PROFILES_HREF} className="x-small" style={{ color: "var(--accent)" }}>
-                        change
+                        about
                       </Link>
                     </Field>
                     {item.reads.includes("place") && <PlaceFields place={profile.place} />}
@@ -182,15 +178,6 @@ export default function RailPage({ children, answer }) {
                       </Field>
                     )}
                   </>
-                )}
-                {item && noProfile && (
-                  <p className="x-muted">
-                    No profile is selected, so there is no place to ask for.{" "}
-                    <Link href={PROFILES_HREF} style={{ color: "var(--accent)" }}>
-                      Write a profile
-                    </Link>
-                    .
-                  </p>
                 )}
                 {/* A blocked page still knows its own units and provenance, and stating them is
                     not filler: `asserted` is the fact that this reading would never carry
@@ -204,17 +191,7 @@ export default function RailPage({ children, answer }) {
 
               <section className="x-result" aria-label="Answer" aria-live="polite">
                 <h2 className="x-h2">Answer</h2>
-                {(waiting || (url && state.status === "loading")) && <p className="x-muted">Asking…</p>}
-
-                {noProfile && (
-                  <Refusal label="absent" blocker="profile" needs="a profile: a place, and what matters there. Write one on the Profiles page.">
-                    <p>
-                      <Link href={PROFILES_HREF} className="x-btn x-primary">
-                        New profile…
-                      </Link>
-                    </p>
-                  </Refusal>
-                )}
+                {url && state.status === "loading" && <p className="x-muted">Asking…</p>}
 
                 {state.status === "offline" && (
                   <Refusal

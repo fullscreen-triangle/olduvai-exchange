@@ -1,14 +1,13 @@
 import Assistant from "@/components/Assistant";
 import DashboardLayout from "@/components/DashboardLayout";
-import { Refusal, Tabs, Title } from "@/components/ext/parts";
+import { Tabs, Title } from "@/components/ext/parts";
 import ReasonDesk from "@/components/reason/ReasonDesk";
-import { ITEMS, PROFILES_HREF, familyOf } from "@/lib/profile/items";
-import useProfiles from "@/lib/profile/useProfiles";
-import Link from "next/link";
+import { ITEMS, familyOf } from "@/lib/profile/items";
+import { PROFILE } from "@/lib/profile/store";
 import { useRouter } from "next/router";
 
 /**
- * What the exchange sets out to find for the selected profile, and how it found it.
+ * What the exchange sets out to find for the profile, and how it found it.
  *
  * # ⭐ The page is not about a source
  *
@@ -32,7 +31,7 @@ export default function Page() {
   const router = useRouter();
   const item = ITEMS[HREF];
   const family = familyOf(HREF);
-  const { ready, selected: profile } = useProfiles();
+  const profile = PROFILE;
   const tabs = [
     { id: "report", label: "Report" },
     { id: "check", label: "Check" },
@@ -44,7 +43,7 @@ export default function Page() {
   return (
     <DashboardLayout title={item.label}>
       <main className="x-main" style={{ maxWidth: "1500px" }}>
-        <Title badges={[{ text: family.label.toLowerCase(), title: family.of }, { text: item.band, accent: true }, profile && { text: "declared place", title: "The place is the profile's, as declared. It is not an observed position." }]}>
+        <Title badges={[{ text: family.label.toLowerCase(), title: family.of }, { text: item.band, accent: true }, { text: "declared place", title: "The place is the profile's, as declared. It is not an observed position." }]}>
           {item.label}
         </Title>
         <p className="x-question">{item.question}</p>
@@ -52,19 +51,7 @@ export default function Page() {
 
         <Tabs tabs={tabs} current={tab} hrefFor={(id) => ({ pathname: HREF, query: id === "report" ? {} : { tab: id } })} />
 
-        {!ready && <p className="x-muted">Reading the profiles kept in this browser…</p>}
-
-        {ready && !profile && (
-          <Refusal label="absent" blocker="profile" needs="a profile: a place, and what matters there. A reason is generated for a profile. Write one, or add the example, on the Profiles page.">
-            <p>
-              <Link href={PROFILES_HREF} className="x-btn x-primary">
-                New profile…
-              </Link>
-            </p>
-          </Refusal>
-        )}
-
-        {profile && <ReasonDesk key={profile.id} profile={profile} tab={tab} />}
+        <ReasonDesk profile={profile} tab={tab} />
 
         <section style={{ marginTop: "2.5rem", borderTop: "1px solid var(--line)", paddingTop: "1.2rem", maxWidth: "46rem" }}>
           <h2 className="x-h2">Ask about this reason</h2>

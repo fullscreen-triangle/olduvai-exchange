@@ -1,37 +1,27 @@
 /**
- * The profiles a participant keeps, and which one the pages are reporting for.
+ * The profile the exchange works toward. There is one.
  *
- * # ⭐ What changed: a profile is no longer one page's working state
+ * # ⭐ What changed: one profile, the exchange's, and not a book of them
  *
- * Note 48 made a profile a schema: a place, a season, and what the crop needs of the weather.
- * It lived in the Crop weather page's memory and was gone on the next navigation, and every
- * other page reported for somewhere else: wherever the participant's position had been folded.
- * So a grower in one town who wrote a profile for a field in another read a weather report for
- * the field and a terrain, a sky and a traffic page for the town.
+ * Note 54 kept a book of profiles in each browser and reported every item for whichever was
+ * selected. A participant who had written "maize near Gaborone" was then shown Gaborone's
+ * weather, ground, sky and roads, while the reasons (note 57) were worked out for Skukuza: two
+ * places on one exchange, and every tool pulling toward a different one.
  *
- * Now the profile is kept, one of them is selected, and every item that describes a place
- * (the conditions, the ground, the sky, the roads, and the requirements) is reported for the
- * selected profile's place. `items.js` says which pages those are.
+ * There is now **one profile** ([`PROFILE`]), for one piece of ground (`lib/reason/example.js`),
+ * and every item, every reason and every extension assembled at run time is for it. Nothing is
+ * written, chosen or removed by a participant, and nothing about it is kept in the browser: it
+ * is the same for everyone who signs in (note 58).
  *
- * # ⚠️ Kept in this browser, and nowhere else
- *
- * The book of profiles is in `localStorage`. The exchange's server does not hold it: note 48
- * records that the server sees neither the place nor the crop of a weather profile, and
- * keeping profiles there would end that. A profile therefore does not follow an account to
- * another device; the Profiles page exports one as JSON and opens one from a file.
- *
- * ⚠️ A profile's place is **declared**, not observed. A page that reports for it says so
+ * ⚠️ The profile's place is **declared**, not observed. A page that reports for it says so
  * (`centre.declared` from the feeds), and nothing a profile says enters the position log.
  *
- * This file is the arithmetic on the book, with no browser in it. `useProfiles.js` is the hook.
+ * ⚠️ A book kept by an earlier build (`localStorage` key `olduvai.profiles.v1`) is no longer
+ * read. It is left where it is: removing something a participant wrote is not this file's to do.
  */
 
 import { PROFILE_VERSION, WX } from "../gdw/profile.js";
-
-/** Where the book is kept. The number is the book's own version, not the profile's. */
-export const STORAGE_KEY = "olduvai.profiles.v1";
-
-export const emptyBook = () => ({ selected: null, profiles: [] });
+import { EXAMPLE_PLACE, EXAMPLE_TITLE } from "../reason/example.js";
 
 /** A profile of a place alone: nothing is required of the weather there. */
 export function placeProfile({ place, title }) {
@@ -90,71 +80,16 @@ export function usable(p) {
 export const hasRequirements = (p) => Array.isArray(p?.requirements) && p.requirements.length > 0 && !!p.season;
 
 /**
- * The book as it was stored, or an empty one.
+ * The one profile: a place alone, so nothing is required of its weather.
  *
- * ⚠️ Anything unreadable is dropped and counted, never repaired: a profile whose place did not
- * survive would be reported for a default coordinate, which is a place nobody declared.
+ * ⚠️ Frozen, with its place. A page that changed it would change it for every other page in the
+ * tab and for nobody else, which is the disagreement this file was rewritten to end.
  */
-export function parseBook(text) {
-  let raw;
-  try {
-    raw = JSON.parse(text ?? "null");
-  } catch {
-    return { ...emptyBook(), dropped: text ? 1 : 0 };
-  }
-  if (!raw || !Array.isArray(raw.profiles)) return { ...emptyBook(), dropped: 0 };
-  const profiles = [];
-  const seen = new Set();
-  let dropped = 0;
-  for (const p of raw.profiles) {
-    if (!usable(p) || seen.has(p.id)) {
-      dropped += 1;
-      continue;
-    }
-    seen.add(p.id);
-    profiles.push(p);
-  }
-  const selected = seen.has(raw.selected) ? raw.selected : profiles[0]?.id ?? null;
-  return { selected, profiles, dropped };
-}
-
-export const serialise = (book) => JSON.stringify({ selected: book.selected, profiles: book.profiles });
-
-export const selectedOf = (book) => book.profiles.find((p) => p.id === book.selected) ?? null;
-
-/** An id no profile in the book has yet: `maize-gaborone-2026`, then `-2`, `-3`. */
-export function freeId(book, id) {
-  const taken = new Set(book.profiles.map((p) => p.id));
-  if (!taken.has(id)) return id;
-  let n = 2;
-  while (taken.has(`${id}-${n}`)) n += 1;
-  return `${id}-${n}`;
-}
-
-/** Add a new profile and select it. Its id is changed if another profile has it. */
-export function added(book, profile) {
-  if (!usable(profile)) throw new Error("not a profile the pages can report for: it needs an id, a place and the profile version");
-  const p = { ...profile, id: freeId(book, profile.id) };
-  return { selected: p.id, profiles: [...book.profiles, p] };
-}
-
-/** Replace the profile that has this id. The selection does not move. */
-export function replaced(book, id, profile) {
-  if (!usable(profile)) throw new Error("not a profile the pages can report for");
-  if (!book.profiles.some((p) => p.id === id)) throw new Error(`no profile \`${id}\``);
-  return { selected: book.selected, profiles: book.profiles.map((p) => (p.id === id ? { ...profile, id } : p)) };
-}
-
-/** Remove a profile. If it was the selected one, the first that is left is selected. */
-export function removed(book, id) {
-  const profiles = book.profiles.filter((p) => p.id !== id);
-  const selected = book.selected === id ? profiles[0]?.id ?? null : book.selected;
-  return { selected, profiles };
-}
-
-export function selecting(book, id) {
-  return book.profiles.some((p) => p.id === id) ? { ...book, selected: id } : book;
-}
+export const PROFILE = (() => {
+  const p = placeProfile({ place: EXAMPLE_PLACE, title: EXAMPLE_TITLE });
+  Object.freeze(p.place);
+  return Object.freeze(p);
+})();
 
 /** `lat,lon` to five places (about a metre), the form the feeds read as `at=`. */
 export const placeParam = (place) => `${place.latitude.toFixed(5)},${place.longitude.toFixed(5)}`;

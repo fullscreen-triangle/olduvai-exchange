@@ -4,13 +4,12 @@ import assert from "node:assert/strict";
 import { buildProfile } from "../gdw/profile.js";
 import { LEFT_RAIL, RIGHT_RAIL } from "../navigation.js";
 import { FAMILIES, ITEMS, LAYERS, PROFILES_HREF, familyOf, labelOf, listedFamilies } from "./items.js";
-import {
-  added, emptyBook, freeId, hasRequirements, parseBook, parsePlaceParam, placeParam, placeProfile, removed, replaced,
-  selectedOf, selecting, serialise, usable,
-} from "./store.js";
+import { EXAMPLE_PLACE, EXAMPLE_TITLE } from "../reason/example.js";
+import { DATASETS } from "../registry/catalogue.js";
+import { PROFILE, hasRequirements, parsePlaceParam, placeParam, placeProfile, usable } from "./store.js";
+import * as store from "./store.js";
 
-const gaborone = { name: "Gaborone", country: "Botswana", latitude: -24.6545, longitude: 25.9086 };
-const maize = () => buildProfile({ crop: "maize", place: gaborone, now: "2026-12-11T00:00:00Z" });
+const maize = () => buildProfile({ crop: "maize", place: EXAMPLE_PLACE, now: "2026-12-11T00:00:00Z" });
 
 test("the list covers every page of the two rails, names none twice, and invents none", () => {
   const filed = FAMILIES.flatMap((f) => f.items);
@@ -44,56 +43,46 @@ test("an item belongs to a family that is about the profile, and names a layer t
 
 test("a crop profile and a place profile are both usable; only the first has requirements", () => {
   const crop = maize();
-  const place = placeProfile({ place: gaborone });
+  const place = placeProfile({ place: EXAMPLE_PLACE });
   assert.ok(usable(crop) && usable(place));
   assert.equal(hasRequirements(crop), true);
   assert.equal(hasRequirements(place), false);
-  assert.equal(place.title, "Gaborone, Botswana");
+  assert.equal(place.title, "Skukuza, South Africa");
   assert.throws(() => placeProfile({ place: { name: "nowhere" } }), /latitude/);
 });
 
-test("adding selects, a second profile with the same id gets its own, and removing reselects", () => {
-  let book = added(emptyBook(), maize());
-  assert.equal(book.selected, "maize-gaborone-2026");
-  book = added(book, maize());
-  assert.equal(book.selected, "maize-gaborone-2026-2");
-  assert.equal(freeId(book, "maize-gaborone-2026"), "maize-gaborone-2026-3");
-  book = selecting(book, "maize-gaborone-2026");
-  assert.equal(selectedOf(book).id, "maize-gaborone-2026");
-  assert.equal(selecting(book, "no-such").selected, "maize-gaborone-2026");
-  book = removed(book, "maize-gaborone-2026");
-  assert.equal(book.selected, "maize-gaborone-2026-2");
-  assert.equal(removed(book, "maize-gaborone-2026-2").selected, null);
+test("there is one profile, for the exchange's piece of ground, and nothing can change it", () => {
+  assert.ok(usable(PROFILE));
+  assert.equal(PROFILE.id, "place-skukuza");
+  assert.equal(PROFILE.title, EXAMPLE_TITLE);
+  assert.equal(PROFILE.place.latitude, EXAMPLE_PLACE.latitude);
+  assert.equal(PROFILE.place.longitude, EXAMPLE_PLACE.longitude);
+  assert.equal(hasRequirements(PROFILE), false, "a place alone: nothing is required of its weather");
+  assert.ok(Object.isFrozen(PROFILE) && Object.isFrozen(PROFILE.place));
+  assert.throws(() => {
+    "use strict";
+    PROFILE.place.latitude = 0;
+  }, TypeError);
+  assert.equal(placeParam(PROFILE.place), "-25.01970,31.49690");
 });
 
-test("replacing keeps the id and the selection", () => {
-  const book = added(emptyBook(), maize());
-  const edited = { ...maize(), id: "something-else", title: "My field" };
-  const next = replaced(book, "maize-gaborone-2026", edited);
-  assert.equal(next.profiles[0].id, "maize-gaborone-2026");
-  assert.equal(next.profiles[0].title, "My field");
-  assert.throws(() => replaced(book, "absent", edited), /no profile/);
+test("no book of profiles is kept: nothing is added, chosen, removed or stored", () => {
+  for (const gone of ["STORAGE_KEY", "emptyBook", "parseBook", "serialise", "selectedOf", "added", "replaced", "removed", "selecting"]) {
+    assert.equal(gone in store, false, `${gone} is the arithmetic of a book, and there is one profile`);
+  }
 });
 
-test("a stored book survives a round trip, and what cannot be read is dropped and counted", () => {
-  const book = added(added(emptyBook(), maize()), placeProfile({ place: gaborone }));
-  const back = parseBook(serialise(book));
-  assert.deepEqual(back.profiles, book.profiles);
-  assert.equal(back.selected, book.selected);
-  assert.equal(back.dropped, 0);
-
-  const broken = JSON.stringify({ selected: "gone", profiles: [maize(), { id: "x" }, { ...maize(), place: {} }, maize()] });
-  const read = parseBook(broken);
-  assert.equal(read.profiles.length, 1);
-  assert.equal(read.dropped, 3);
-  assert.equal(read.selected, "maize-gaborone-2026", "a selection that no longer exists falls to the first profile");
-  assert.deepEqual(parseBook("{not json"), { selected: null, profiles: [], dropped: 1 });
-  assert.deepEqual(parseBook(null), { selected: null, profiles: [], dropped: 0 });
+test("every catalogued record covers the profile's place", () => {
+  const { latitude, longitude } = PROFILE.place;
+  for (const d of DATASETS) {
+    const { west, south, east, north } = d.spatial;
+    assert.ok(west <= longitude && longitude <= east && south <= latitude && latitude <= north, d.id);
+  }
 });
 
 test("a place travels to a feed as lat,lon and comes back the same to a metre", () => {
-  assert.equal(placeParam(gaborone), "-24.65450,25.90860");
-  assert.deepEqual(parsePlaceParam("-24.65450,25.90860"), { latitude: -24.6545, longitude: 25.9086 });
+  assert.equal(placeParam(EXAMPLE_PLACE), "-25.01970,31.49690");
+  assert.deepEqual(parsePlaceParam("-25.01970,31.49690"), { latitude: -25.0197, longitude: 31.4969 });
   for (const bad of ["", "abc", "91,0", "0,181", "1;2", "1,2,3", undefined, "1e3,2"]) {
     assert.equal(parsePlaceParam(bad), null, String(bad));
   }

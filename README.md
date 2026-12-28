@@ -129,12 +129,11 @@ Philharmonic's core vendored as built. See
 [`notes/53-machines.md`](notes/53-machines.md).
 
 Reasons is the one page that does not start from a source. The exchange generates a reason for
-the selected profile, writes it as slots, and assembles an extension for it from a registry of
+the profile, writes it as slots, and assembles an extension for it from a registry of
 the extensions and engines it has: a reading is bound to the catalogued dataset that covers the
 place, an estimate to the decisions engine. The answer is an interval from past years; the same
 answer is asked of every past day and the verdict is the narrowest interval that kept its error
-budget. The first reason asks how green a piece of ground will be some days ahead, and Skukuza
-in Kruger National Park is the example terrain. See
+budget. The first reason asks how green the profile's ground will be some days ahead. See
 [`notes/57-reasons-and-run-time-extensions.md`](notes/57-reasons-and-run-time-extensions.md).
 
 Search does not jump it either. `/dashboard/search` (and Ctrl+K on every dashboard page)
@@ -146,13 +145,15 @@ searches three things:
 Each search says whether it covered the question. The fourth scope, participants, is shown as
 gated. See [`notes/50-search.md`](notes/50-search.md).
 
-## Profiles, and the interface
+## The profile, and the interface
 
-A **profile** is a place and what matters there: for a crop, a season in stages and what the
-crop needs of the weather in each. Profiles are written on `/dashboard/profile` and kept in the
-browser. The one selected in the bar is what the pages report for: its conditions, its ground,
-its sky, its roads, and whether a forecast keeps to its requirements. Each has a **scene**, on
-react-three-fiber, where those are layers over the profile's ground.
+A **profile** is a place and what matters there. The exchange has one: Skukuza, in Kruger
+National Park, South Africa, the piece of ground in Africa with the most kinds of open record.
+Every page that describes a place reports for it: its conditions, its ground, its sky, its
+roads, and what the exchange sets out to find there. `/dashboard/profile` sets it out, with a
+**scene**, on react-three-fiber, where those are layers over the profile's ground. Nothing
+about it is written by a participant or kept in a browser. See
+[`notes/58-one-profile.md`](notes/58-one-profile.md).
 
 The interface is the one the DCAT-AP-PLUS extensions use (the weather explorer and GeoDCAT
 Studio): a bar, a list of families, and a page that is a question with its inputs on the left

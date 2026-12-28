@@ -1,28 +1,59 @@
 import DashboardLayout from "@/components/DashboardLayout";
-import { Title } from "@/components/ext/parts";
+import ProfileRdf from "@/components/ext/ProfileRdf";
+import { Tabs, Title } from "@/components/ext/parts";
 import ProfileDesk from "@/components/profile/ProfileDesk";
+import { PROFILE } from "@/lib/profile/store";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/router";
+
+const ProfileScene = dynamic(() => import("@/components/scene/ProfileScene"), {
+  ssr: false,
+  loading: () => <p className="x-muted">Loading the scene…</p>,
+});
+
+const HREF = "/dashboard/profile";
 
 /**
- * Profiles: where they are written and kept, and where the one the items report for is chosen.
+ * The profile: the one piece of ground the exchange works toward.
  *
- * ⚠️ This address was a gated page, "your entry, address and per-field provenance", waiting on
- * participant identity. Accounts answered that (note 51): the entry is the Account page. The
- * word *profile* has meant something else here since note 48, a schema of a place and what
- * matters there, and this page is now that.
+ * ⚠️ This address was where profiles were written and kept, one book per browser (note 54),
+ * and before that a gated page about a participant's own entry (the Account page since note
+ * 51). There is now one profile, the exchange's (`lib/profile/store.js`, note 58), and this
+ * page sets it out: the place, what is reported for it, what is on record for it, its scene
+ * and its RDF.
  */
 export default function Page() {
+  const router = useRouter();
+  const tabs = [
+    { id: "profile", label: "Profile" },
+    { id: "scene", label: "Scene" },
+    { id: "rdf", label: "RDF" },
+  ];
+  const tab = tabs.some((t) => t.id === router.query.tab) ? router.query.tab : "profile";
+
   return (
-    <DashboardLayout title="Profiles">
+    <DashboardLayout title="Profile">
       <main className="x-main">
-        <Title badges={[{ text: "kept in this browser", title: "The exchange's server does not hold your profiles." }]}>Profiles</Title>
-        <p className="x-question">What do you want reported, and for where?</p>
+        <Title
+          badges={[
+            { text: "one profile", accent: true, title: "Every item, reason and run-time extension is for this profile." },
+            { text: "declared place", title: "The place is declared by the exchange. It is not an observation of where you are." },
+          ]}
+        >
+          {PROFILE.title}
+        </Title>
+        <p className="x-question">What is the exchange reporting on, and what is known about it?</p>
         <p className="x-method">
-          A profile is a schema: a place and, for a crop, a season in stages with what the crop needs of the weather
-          in each. Every item in the list on the left is reported for the selected profile&apos;s place, and the
-          requirements are checked hour by hour against a forecast for it. The place is declared by you; it is not
-          an observation of where you are.
+          A profile is a place and what matters there. The exchange has one, and every item in the list on the left,
+          every reason it generates and every extension it assembles at run time is for it. The pages under You are
+          the exception: they report where you are, which a declared place cannot stand in for.
         </p>
-        <ProfileDesk />
+
+        <Tabs tabs={tabs} current={tab} hrefFor={(id) => ({ pathname: HREF, query: id === "profile" ? {} : { tab: id } })} />
+
+        {tab === "profile" && <ProfileDesk profile={PROFILE} />}
+        {tab === "scene" && <ProfileScene profile={PROFILE} focus={null} seed={null} />}
+        {tab === "rdf" && <ProfileRdf profile={PROFILE} />}
       </main>
     </DashboardLayout>
   );

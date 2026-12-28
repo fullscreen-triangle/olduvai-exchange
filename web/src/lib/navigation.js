@@ -65,10 +65,13 @@ export const LEFT_RAIL = [
   {
     href: "/dashboard/profile",
     label: "Profile",
-    blurb: "Your entry, address, and per-field provenance",
-    api: "/api/participants/me",
-    kind: "process",
-    blockedBy: "participant-identity",
+    // ⚠️ It read "Your entry, address, and per-field provenance" and waited on a participant
+    // service. That entry is the Account page (note 51); this page is the exchange's one
+    // profile (note 58), which asks nothing of the server and waits on nothing.
+    blurb: "The one piece of ground every item, reason and extension is for",
+    api: null,
+    kind: "context",
+    blockedBy: null,
   },
   {
     href: "/dashboard/position",

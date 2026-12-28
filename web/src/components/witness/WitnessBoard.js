@@ -333,10 +333,10 @@ export default function WitnessBoard() {
       <Section title="The claim">
         <div className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-surface/30 p-5 md:grid-cols-3">
           <Field label="Latitude">
-            <input className={input} value={form.lat} onChange={set("lat")} placeholder="-24.65" inputMode="decimal" />
+            <input className={input} value={form.lat} onChange={set("lat")} placeholder="-25.0197" inputMode="decimal" />
           </Field>
           <Field label="Longitude">
-            <input className={input} value={form.lon} onChange={set("lon")} placeholder="25.91" inputMode="decimal" />
+            <input className={input} value={form.lon} onChange={set("lon")} placeholder="31.4969" inputMode="decimal" />
           </Field>
           <Field label="Radius (m)">
             <input className={input} value={form.radius} onChange={set("radius")} inputMode="decimal" />
@@ -385,7 +385,7 @@ export default function WitnessBoard() {
             <input className={input} value={form.qhi} onChange={set("qhi")} disabled={!form.quantity} inputMode="decimal" />
           </Field>
 
-          <Field label="Mains grid (Hz)" hint="your area's, e.g. 50 in Botswana">
+          <Field label="Mains grid (Hz)" hint="your area's, e.g. 50 in South Africa">
             <select className={input} value={form.grid} onChange={set("grid")}>
               <option value="">—</option>
               <option value="50">50</option>

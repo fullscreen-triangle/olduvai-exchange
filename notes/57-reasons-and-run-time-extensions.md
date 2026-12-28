@@ -178,7 +178,8 @@ there for it: the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` 0.2.130
 ## 6. The example terrain
 
 Skukuza was chosen as the place in Africa with the most kinds of open record for one piece of
-ground. The profile is added from the Profiles page ("Add the example: Skukuza"); the
+ground. The profile was added from the Profiles page with a button; since note 58 it is the
+exchange's only profile and nothing is added. The
 coordinates are those of the Skukuza flux tower, 25.0197° S, 31.4969° E.
 
 For 28 December 2026 and 30 days ahead (27 January 2027), the recorded series give:

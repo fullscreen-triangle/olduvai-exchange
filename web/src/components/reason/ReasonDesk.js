@@ -18,7 +18,7 @@ import { DATASETS, catalogueTurtle } from "@/lib/registry/catalogue";
 import { EXTENSIONS } from "@/lib/registry/extensions";
 
 /**
- * A reason, run for the selected profile.
+ * A reason, run for the profile.
  *
  * # What happens when this mounts
  *
@@ -177,7 +177,7 @@ export default function ReasonDesk({ profile, tab }) {
               <Field name="profile" doc="what this reason was generated for">
                 <span>{profile.title}</span>{" "}
                 <Link href={PROFILES_HREF} className="x-small" style={{ color: "var(--accent)" }}>
-                  change
+                  about
                 </Link>
               </Field>
               {applicable.length > 1 && (

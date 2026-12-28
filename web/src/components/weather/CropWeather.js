@@ -37,7 +37,7 @@ import ProjectionColumns from "./ProjectionColumns";
  * it.
  */
 export default function CropWeather({ profile: kept = null }) {
-  const [request, setRequest] = useState("Weather for maize production near Gaborone");
+  const [request, setRequest] = useState("");
   const [crop, setCrop] = useState("maize");
   const [candidates, setCandidates] = useState(null);
   const [place, setPlace] = useState(null);
@@ -75,7 +75,7 @@ export default function CropWeather({ profile: kept = null }) {
     setReport(null);
     if (parsed.crop) setCrop(parsed.crop);
     if (!parsed.place) {
-      setStatus({ kind: "info", text: "Name a place — “… in Botswana”, “… near Maun” — or enter coordinates below." });
+      setStatus({ kind: "info", text: "Name a place, or enter coordinates below." });
       setCandidates([]);
       return;
     }
@@ -137,7 +137,7 @@ export default function CropWeather({ profile: kept = null }) {
             className={`${INPUT} w-full flex-1 sm:w-auto sm:min-w-[18rem]`}
             value={request}
             onChange={(e) => setRequest(e.target.value)}
-            placeholder="Weather for wheat production in Botswana"
+            placeholder="A crop and a place"
           />
           <select className={INPUT} value={crop} onChange={(e) => setCrop(e.target.value)}>
             {Object.entries(CROPS).map(([k, c]) => (

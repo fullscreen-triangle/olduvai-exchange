@@ -3,7 +3,7 @@ import PositionBootstrap from "@/components/PositionBootstrap";
 import SearchPalette from "@/components/search/SearchPalette";
 import { GATES, findEntry } from "@/lib/navigation";
 import { ITEMS, PROFILES_HREF, labelOf, listedFamilies } from "@/lib/profile/items";
-import useProfiles from "@/lib/profile/useProfiles";
+import { PROFILE } from "@/lib/profile/store";
 import useAccount from "@/lib/useAccount";
 import Head from "next/head";
 import Link from "next/link";
@@ -17,9 +17,12 @@ import { useEffect, useState } from "react";
  *
  * The weather explorer (geodcat-ap-plus-weather) is a bar, a list of families with their tools
  * under them, and a page. GeoDCAT Studio (geodcat-ap-plus-consumer) is the same with the
- * workspace chosen in the bar. This is both: the **profile** is chosen in the bar, where the
+ * workspace named in the bar. This is both: the **profile** is named in the bar, where the
  * Studio has its folder, and the list on the left is what that profile is asked about, where
  * the explorer has its families.
+ *
+ * ⚠️ The bar names the profile and does not choose it. There is one (`lib/profile/store.js`,
+ * note 58): a list to choose from is how two pages came to report for two places.
  *
  * It replaces a bar and two edge rails, "Context" on the left and "Process" on the right. The
  * distinction they drew is kept and is now written out: a family says what answers it, the
@@ -48,7 +51,6 @@ export default function DashboardLayout({ title, children, wide = false }) {
     router.replace(`/signin?next=${encodeURIComponent(router.asPath)}`);
   }, [loading, account, router]);
 
-  const { ready, profiles, selected, select } = useProfiles();
   const [open, setOpen] = useState(false);
   // A page change closes the list on a narrow screen; on a wide one it was never a drawer.
   useEffect(() => setOpen(false), [router.pathname]);
@@ -74,29 +76,12 @@ export default function DashboardLayout({ title, children, wide = false }) {
         <Link href="/dashboard" className="x-brand">
           <span className="x-logo" aria-hidden="true" />
           <strong>Olduvai Exchange</strong>
-          <span className="x-muted x-small">
-            {ready ? `${profiles.length} ${profiles.length === 1 ? "profile" : "profiles"} · ${items} items` : ""}
-          </span>
+          <span className="x-muted x-small">one profile · {items} items</span>
         </Link>
 
         <div className="x-ws">
-          {ready && profiles.length > 0 && (
-            <select
-              className="x-in"
-              aria-label="Profile the pages report for"
-              title="The profile every item is reported for"
-              value={selected?.id ?? ""}
-              onChange={(e) => select(e.target.value)}
-            >
-              {profiles.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </select>
-          )}
-          <Link href={PROFILES_HREF} className="x-btn">
-            {ready && profiles.length === 0 ? "New profile…" : "Profiles…"}
+          <Link href={PROFILES_HREF} className="x-btn" title="The profile every item is reported for">
+            {PROFILE.title}
           </Link>
         </div>
         <div className="x-top-space" />
@@ -110,11 +95,9 @@ export default function DashboardLayout({ title, children, wide = false }) {
             <section key={f.key}>
               {i === 0 && (
                 <h3>
-                  {selected ? selected.title : "No profile yet"}
+                  {PROFILE.title}
                   <small>
-                    {selected
-                      ? `${selected.place.latitude.toFixed(3)}, ${selected.place.longitude.toFixed(3)} · declared`
-                      : "the items below need one"}
+                    {PROFILE.place.latitude.toFixed(3)}, {PROFILE.place.longitude.toFixed(3)} · declared
                   </small>
                 </h3>
               )}
@@ -135,11 +118,11 @@ export default function DashboardLayout({ title, children, wide = false }) {
             </section>
           ))}
           <section>
-            <h3>Profiles</h3>
+            <h3>Profile</h3>
             <ul>
               <li>
                 <Link href={PROFILES_HREF} className={router.pathname === PROFILES_HREF ? "on" : undefined}>
-                  Write and keep profiles
+                  The profile, and what is recorded for it
                 </Link>
               </li>
               <li>

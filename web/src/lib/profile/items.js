@@ -8,7 +8,8 @@
  * turns that round. It names a place and what matters there, and the question a participant
  * brings is *what is true for this profile*: its weather, its ground, its sky, its roads.
  *
- * So the pages that describe a place are **items of the selected profile**. Each is asked for
+ * So the pages that describe a place are **items of the profile**. There is one profile
+ * (`store.js`, note 58), so every item is about the same ground. Each is asked for
  * the profile's place and reads as the extensions' tools do: a question, the profile's values
  * it reads on the left, the answer on the right, a refusal as a sentence.
  *
@@ -146,7 +147,7 @@ export const FAMILIES = Object.freeze([
   },
 ]);
 
-/** The page that keeps the profiles. It is a rail entry too, and belongs to no family. */
+/** The page that sets the profile out. It is a rail entry too, and belongs to no family. */
 export const PROFILES_HREF = "/dashboard/profile";
 
 const ENTRIES = new Map([...LEFT_RAIL, ...RIGHT_RAIL].map((e) => [e.href, e]));
