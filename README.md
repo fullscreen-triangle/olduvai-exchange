@@ -155,6 +155,11 @@ roads, and what the exchange sets out to find there. `/dashboard/profile` sets i
 about it is written by a participant or kept in a browser. See
 [`notes/58-one-profile.md`](notes/58-one-profile.md).
 
+The profile's ground is read by the terrain extension, `geodcat-ap-plus-terrain`, started on
+the server as its own program. It reads 16,384 cells of the Copernicus elevation model around
+the place, each a height with its band, and the exchange draws one box a cell. See
+[`notes/59-terrain-from-the-extension.md`](notes/59-terrain-from-the-extension.md).
+
 The interface is the one the DCAT-AP-PLUS extensions use (the weather explorer and GeoDCAT
 Studio): a bar, a list of families, and a page that is a question with its inputs on the left
 and its answer on the right. The colours are the exchange's own near-black. See

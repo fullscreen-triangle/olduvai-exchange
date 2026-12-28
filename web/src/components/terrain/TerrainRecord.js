@@ -96,7 +96,7 @@ export default function TerrainRecord({ data }) {
           they decide it for {settled.toLocaleString("en")} of {inner.toLocaleString("en")} inner cells
           {s.pit ? ` (${s.pit} of them pits)` : ""}; the {edge.toLocaleString("en")} cells on the edge are open by rule.
           {settled * 20 < inner && (
-            <> ⚠️ That is the band at work: neighbouring cells here differ by less than the {2 * BAND_M} m an interval is wide, so no watercourse can be drawn from this record.</>
+            <> ⚠️ That is the band at work: an interval is {2 * BAND_M} m wide, and almost everywhere here the intervals of neighbouring cells overlap. No watercourse can be drawn from this record.</>
           )}
         </dd>
 

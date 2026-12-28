@@ -58,7 +58,8 @@ extensions. This one is the exchange's own, for what is used here.
 | `geodcat-ap-plus-weather` | in the page | `covering`: which datasets cover a place, a window and a variable |
 | `decisions` | in the page (new, §5) | `reference-class` for the estimate, `coverage-monitor` for the check |
 | `exchange` | this repository | Arithmetic on a series that draws no conclusion (`web/src/lib/reason/series.js`) |
-| terrain, kage, plasmata, svar, shigenaga, ndombolo, compound, catalysis, route, vehicle | no | Listed so the registry says what exists; a slot that needs one is open |
+| `geodcat-ap-plus-terrain` | on the server (since note 59) | The ground cell by cell; no reason reads it yet |
+| kage, plasmata, svar, shigenaga, ndombolo, compound, catalysis, route, vehicle | no | Listed so the registry says what exists; a slot that needs one is open |
 
 For an engine that describes itself, the entry lists only the tools a reason has used. The
 engine's own manifest stays the full list and is read at run time.
@@ -267,7 +268,8 @@ satellite service treats many places read at once; a real phone.
   looking at, and what they asked the Foreman, do not yet generate reasons.
 - **No scene layer.** The reason is not yet drawn over the profile's terrain.
 - **Engines not mounted**: plasmata (whether a reading keeps to physics), svar, shigenaga,
-  ndombolo, and the terrain, compound and catalysis extensions. Each is in the registry.
+  ndombolo, and the compound and catalysis extensions. Each is in the registry. The terrain
+  extension was in this list and is mounted since note 59.
 - **The rule's two numbers are the exchange's choice**: 30 past forecasts, and half the earlier
   years for a class of years alike.
 - **The Predictions page is unchanged.** Its gate is about a yield forecast from the ledger.
