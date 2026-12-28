@@ -8,6 +8,9 @@
  * finished years, so the second is immediate.
  *
  * A series read today carries `lag_days`: how late the provider is running (`series.js`).
+ *
+ * ⚠️ The window's `to` is not used. A question asked for an earlier day reads the same series
+ * as one asked for today, so it costs no new request.
  */
 
 import { dataset as datasetOf } from "../registry/catalogue.js";
@@ -53,7 +56,11 @@ async function pooled(jobs, width, onDone) {
 export function makeReader(today) {
   return function read(datasetId, place, window, onProgress = () => {}) {
     const d = datasetOf(datasetId);
-    const to = window.to > today ? today : window.to;
+    // ⭐ Always up to today, whatever day the question is asked for. What was known on an
+    // earlier day is decided by the arithmetic (`series.js:knownAt`), not by reading less: the
+    // readings after that day are what show what then happened, and the provider's delay is
+    // measured against the newest reading there is.
+    const to = today;
     const from = window.from && window.from > d.temporal.start ? window.from : d.temporal.start;
     const key = `${datasetId}|${placeParam(place)}|${from}|${to}`;
     if (promises.has(key)) {
