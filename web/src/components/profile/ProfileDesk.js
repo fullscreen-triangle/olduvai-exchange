@@ -56,11 +56,11 @@ export default function ProfileDesk({ profile }) {
         <section className="x-result" aria-label="Why this place">
           <h2 className="x-h2">Why this place</h2>
           {EXAMPLE_ABOUT.map((text, i) => (
-            <p key={text} className={i === 0 ? undefined : "x-muted"}>
+            <p key={text} className={i === 0 ? undefined : "x-muted"} style={{ marginTop: i === 0 ? 0 : "0.6rem" }}>
               {text}
             </p>
           ))}
-          <p className="x-muted">
+          <p className="x-muted" style={{ marginTop: "0.6rem" }}>
             Every item, every reason and every extension the exchange assembles is for this profile. It is the same
             for everyone who signs in, and nothing about it is kept in this browser.
           </p>
@@ -123,7 +123,7 @@ export default function ProfileDesk({ profile }) {
                     {d.title}
                     <div className="x-muted x-small">{d.note}</div>
                   </td>
-                  <td className="x-mono">{d.temporal?.start ?? "—"}</td>
+                  <td className="x-mono" style={{ whiteSpace: "nowrap" }}>{d.temporal?.start ?? "—"}</td>
                   <td>{d.cadence ?? "—"}</td>
                   <td>
                     {d.reader ? (

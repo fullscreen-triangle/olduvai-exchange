@@ -59,3 +59,10 @@ place cannot stand in for.
 - `web/src/lib/profile/profile.test.mjs`: there is one profile, it is frozen, the book's
   functions are gone, and every catalogued record covers the profile's place.
 - The web tests pass, 794 of them.
+- On the staging build, in Chrome, at desktop and phone width, with a Gaborone book from the
+  earlier build planted in the browser. Twelve pages were opened.
+  - No page named Gaborone, and the bar named Skukuza with no list to choose from.
+  - Conditions, Terrain, Satellites and Traffic each said they were centred on 25.0197° S,
+    31.4969° E, and every feed was asked for that place and no other.
+  - The Profile page listed 8 items and 5 records, and its scene drew.
+  - No page overflowed at 390 px, and the background stayed near-black.
