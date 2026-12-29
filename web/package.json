@@ -12,6 +12,7 @@
   "dependencies": {
     "@google/model-viewer": "^3.5.0",
     "@react-three/fiber": "^8.17.14",
+    "cesium": "^1.148.1",
     "eslint": "^8.35.0",
     "eslint-config-next": "^13.2.1",
     "framer-motion": "^10.0.1",

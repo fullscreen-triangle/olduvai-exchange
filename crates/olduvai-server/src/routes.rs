@@ -564,6 +564,147 @@ pub async fn sky(
     })))
 }
 
+// ---------------------------------------------------------------------------
+// POST /v1/orbit/track
+// ---------------------------------------------------------------------------
+
+/// ⚠️ The most samples one track may hold. Authored, and it is a page length: two days of a
+/// low orbiter at one sample a minute is 2,880, and a scene drawn from more than a few
+/// thousand points per satellite gains nothing a reader can see.
+const MAX_TRACK_SAMPLES: usize = 3000;
+
+/// What a caller sends to have a track computed.
+#[derive(Debug, serde::Deserialize)]
+pub struct TrackRequest {
+    /// The two lines of an element set, as published.
+    line1: String,
+    line2: String,
+    /// The first and last instant, as Unix seconds.
+    from_unix: f64,
+    to_unix: f64,
+    /// Seconds between samples.
+    step_s: f64,
+    /// A place to give each sample its elevation above, when both are present.
+    lat: Option<f64>,
+    lon: Option<f64>,
+}
+
+/// Where a satellite is at each of a run of instants, propagated from elements **the caller
+/// supplies**.
+///
+/// # ⭐ Why the elements come in the request
+///
+/// The element set compiled into this binary (`data/sky.tle`) is static: it is right for the
+/// weeks around the day it was vendored and wrong by tens of kilometres a month later
+/// ([`Tle::MAX_USEFUL_AGE_DAYS`]). A scene of *this week's* passes needs this week's elements,
+/// and those are public. So the caller fetches them, hands both lines over, and gets back
+/// what `olduvai_core::orbit` makes of them. The arithmetic stays here, where it is published
+/// and tested; the elements and the instants are in the request, so anyone can redo it.
+///
+/// # What is refused, each with its reason
+///
+/// Lines that are not an element set (the parser's own sentence); a window that is empty,
+/// backwards or not finite; a step under one second; more than [`MAX_TRACK_SAMPLES`] samples;
+/// an orbit beyond the near-earth model; and a propagation that fails at any instant.
+/// Nothing is truncated to fit: a track with samples silently dropped from its end would look
+/// like a satellite that stopped.
+///
+/// ⚠️ `fresh` is false when either end of the window is further than
+/// [`Tle::MAX_USEFUL_AGE_DAYS`] from the elements' epoch. The samples are still returned, with
+/// the age at both ends, so the caller can say how old the elements were; it must not draw
+/// such a track as if it were known to the kilometre.
+///
+/// Folds nothing and reads no log: it is a computation about a satellite.
+pub async fn orbit_track(
+    headers: HeaderMap,
+    Json(req): Json<TrackRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_participant(&headers)?;
+    let unprocessable = |reason: &str, detail: &str| error(StatusCode::UNPROCESSABLE_ENTITY, reason, detail);
+
+    let tle = Tle::parse(req.line1.trim_end(), req.line2.trim_end())
+        .map_err(|e| unprocessable("invalid_elements", &e.to_string()))?;
+    if !(req.from_unix.is_finite() && req.to_unix.is_finite() && req.to_unix > req.from_unix) {
+        return Err(unprocessable(
+            "invalid_window",
+            "`from_unix` and `to_unix` must be finite, and the second later than the first.",
+        ));
+    }
+    if !(req.step_s.is_finite() && req.step_s >= 1.0) {
+        return Err(unprocessable("invalid_step", "`step_s` must be at least one second."));
+    }
+    let count = ((req.to_unix - req.from_unix) / req.step_s).floor() as usize + 1;
+    if count > MAX_TRACK_SAMPLES {
+        return Err(unprocessable(
+            "too_many_samples",
+            &format!(
+                "This window and step make {count} samples; a track holds at most {MAX_TRACK_SAMPLES}. \
+                 Ask for a shorter window or a longer step."
+            ),
+        ));
+    }
+    if tle.is_deep_space() {
+        return Err(unprocessable(
+            "beyond_model",
+            "This orbit's period is beyond the near-earth model the propagator implements.",
+        ));
+    }
+    let observer = match (req.lat, req.lon) {
+        (Some(lat), Some(lon)) if lat.is_finite() && lon.is_finite() && lat.abs() <= 90.0 && lon.abs() <= 180.0 => {
+            Some(Geodetic { latitude: lat, longitude: lon, altitude_km: 0.0 })
+        }
+        (None, None) => None,
+        _ => {
+            return Err(unprocessable(
+                "invalid_place",
+                "`lat` and `lon` must both be given, in degrees within ±90 and ±180, or both left out.",
+            ))
+        }
+    };
+
+    let round = |v: f64, places: i32| {
+        let k = 10f64.powi(places);
+        (v * k).round() / k
+    };
+    let mut samples = Vec::with_capacity(count);
+    for i in 0..count {
+        let unix = req.from_unix + i as f64 * req.step_s;
+        let at = Utc::from_unix(unix);
+        let position = olduvai_core::orbit::propagate(&tle, at)
+            .map_err(|e| unprocessable("not_propagated", &e.to_string()))?;
+        let mut sample = vec![
+            json!(round(unix, 3)),
+            json!(round(position.geodetic.latitude, 5)),
+            json!(round(position.geodetic.longitude, 5)),
+            json!(round(position.geodetic.altitude_km, 3)),
+        ];
+        if let Some(observer) = observer {
+            let look = olduvai_core::orbit::look_angles(observer, &position, at);
+            sample.push(json!(round(look.elevation, 2)));
+        }
+        samples.push(Value::Array(sample));
+    }
+    let age_from = tle.age_days(Utc::from_unix(req.from_unix));
+    let age_to = tle.age_days(Utc::from_unix(req.to_unix));
+    Ok(Json(json!({
+        "kind": "track",
+        "catalog_number": tle.catalog_number,
+        "epoch_julian": tle.epoch_julian(),
+        "period_minutes": tle.period_minutes(),
+        "age_days": { "from": age_from, "to": age_to },
+        "fresh": Tle::is_within_useful_age(age_from) && Tle::is_within_useful_age(age_to),
+        "useful_age_days": Tle::MAX_USEFUL_AGE_DAYS,
+        "step_s": req.step_s,
+        "columns": if observer.is_some() {
+            json!(["unix", "latitude", "longitude", "altitude_km", "elevation_deg"])
+        } else {
+            json!(["unix", "latitude", "longitude", "altitude_km"])
+        },
+        "observer": observer.map(|o| json!({ "latitude": o.latitude, "longitude": o.longitude })),
+        "samples": samples,
+    })))
+}
+
 /// The wall clock as the propagator takes it.
 fn now_utc() -> Utc {
     Utc::from_unix(
@@ -1219,6 +1360,114 @@ mod tests {
         }
         // ⚠️ Asserted on order and shape, not on which aerodromes — the list is vendored data
         // and re-vendoring it must not break a test about a route.
+    }
+
+    /// Terra's elements of 28 December 2026, as Celestrak published them.
+    const TERRA: (&str, &str) = (
+        "1 25994U 99068A   26362.96643583  .00000180  00000+0  44159-4 0  9999",
+        "2 25994  97.9204  44.5723 0005729 127.2829 352.8263 14.62737889438055",
+    );
+    /// 29 December 2026, 00:00 UTC.
+    const DAY: f64 = 1_798_502_400.0;
+
+    fn track(from: f64, to: f64, step: f64) -> Value {
+        json!({ "line1": TERRA.0, "line2": TERRA.1, "from_unix": from, "to_unix": to, "step_s": step })
+    }
+
+    /// ⭐ A track is the core's propagation at each instant asked for, from the elements sent.
+    #[tokio::test]
+    async fn a_track_is_propagated_from_the_elements_sent() {
+        let app = crate::app(AppState::new());
+        let (status, body) = send(
+            app.clone(),
+            post("/v1/orbit/track", Some("farm-1"), track(DAY, DAY + 6000.0, 60.0)),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["kind"], "track");
+        assert_eq!(body["catalog_number"], 25994);
+        assert_eq!(body["fresh"], true);
+        let samples = body["samples"].as_array().unwrap();
+        assert_eq!(samples.len(), 101);
+        assert_eq!(samples[0][0], DAY);
+        assert_eq!(samples[100][0], DAY + 6000.0);
+        // A sun-synchronous orbit at about 705 km: every sample is in that shell, and in a
+        // little over one turn the track reaches both high latitudes.
+        let mut north = f64::MIN;
+        let mut south = f64::MAX;
+        for s in samples {
+            let alt = s[3].as_f64().unwrap();
+            assert!((690.0..730.0).contains(&alt), "altitude {alt}");
+            north = north.max(s[1].as_f64().unwrap());
+            south = south.min(s[1].as_f64().unwrap());
+        }
+        assert!(north > 80.0 && south < -80.0, "{south}..{north}");
+        let period = body["period_minutes"].as_f64().unwrap();
+        assert!((98.0..99.5).contains(&period), "period {period}");
+        // The same instant through the core directly gives the same point.
+        let tle = Tle::parse(TERRA.0, TERRA.1).unwrap();
+        let direct = olduvai_core::orbit::propagate(&tle, Utc::from_unix(DAY + 600.0)).unwrap();
+        assert!((samples[10][1].as_f64().unwrap() - direct.geodetic.latitude).abs() < 1e-4);
+        assert!((samples[10][2].as_f64().unwrap() - direct.geodetic.longitude).abs() < 1e-4);
+        assert_eq!(body["columns"].as_array().unwrap().len(), 4);
+
+        // With a place, each sample carries its elevation above that place.
+        let mut with_place = track(DAY, DAY + 600.0, 60.0);
+        with_place["lat"] = json!(-25.0197);
+        with_place["lon"] = json!(31.4969);
+        let (status, body) = send(app.clone(), post("/v1/orbit/track", Some("farm-1"), with_place)).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["columns"][4], "elevation_deg");
+        assert_eq!(body["samples"][0].as_array().unwrap().len(), 5);
+        assert_eq!(body["observer"]["latitude"], -25.0197);
+
+        // And it folds nothing: the participant's log is as empty as before they asked.
+        let (_, position) = send(app, get("/v1/position", Some("farm-1"))).await;
+        assert_eq!(position["log_length"], 0, "{position}");
+    }
+
+    /// Old elements are answered and marked, not refused: the caller is told how old.
+    #[tokio::test]
+    async fn a_track_far_from_the_elements_epoch_is_not_fresh() {
+        let app = crate::app(AppState::new());
+        let later = DAY + 60.0 * 86_400.0;
+        let (status, body) = send(app, post("/v1/orbit/track", Some("farm-1"), track(later, later + 600.0, 60.0))).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["fresh"], false);
+        assert!(body["age_days"]["from"].as_f64().unwrap() > 59.0);
+        assert_eq!(body["useful_age_days"], 14.0);
+    }
+
+    /// What is refused, each with its reason, and nothing truncated to fit.
+    #[tokio::test]
+    async fn a_track_refuses_what_it_cannot_compute() {
+        let app = crate::app(AppState::new());
+        let (status, _) = send(app.clone(), post("/v1/orbit/track", None, track(DAY, DAY + 600.0, 60.0))).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+        let mut bad = track(DAY, DAY + 600.0, 60.0);
+        bad["line1"] = json!("1 25994U 99068A   26362.96643583");
+        let (status, body) = send(app.clone(), post("/v1/orbit/track", Some("farm-1"), bad)).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body["reason"], "invalid_elements");
+        assert!(body["detail"].as_str().unwrap().contains("69"), "{body}");
+
+        for (request, reason) in [
+            (track(DAY, DAY, 60.0), "invalid_window"),
+            (track(DAY + 600.0, DAY, 60.0), "invalid_window"),
+            (track(DAY, DAY + 600.0, 0.5), "invalid_step"),
+            (track(DAY, DAY + 86_400.0 * 3.0, 60.0), "too_many_samples"),
+        ] {
+            let (status, body) = send(app.clone(), post("/v1/orbit/track", Some("farm-1"), request)).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+            assert_eq!(body["reason"], reason, "{body}");
+        }
+
+        let mut half = track(DAY, DAY + 600.0, 60.0);
+        half["lat"] = json!(-25.0);
+        let (status, body) = send(app, post("/v1/orbit/track", Some("farm-1"), half)).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body["reason"], "invalid_place", "{body}");
     }
 
     /// ⭐ The sky over a profile's place: computed for the place asked, and nothing folded.

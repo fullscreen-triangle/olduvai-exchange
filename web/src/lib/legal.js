@@ -114,6 +114,20 @@ export const PROCESSORS = [
     by: "server",
   },
   {
+    name: "Celestrak",
+    hosts: ["celestrak.org"],
+    purpose: "The published orbit elements of five Earth-observing satellites, for the time scene on the Predictions page",
+    sent: "The catalogue number of a satellite. Nothing about you or your place",
+    by: "server",
+  },
+  {
+    name: "Cesium ion (only if the operator has entered its token; none is set by default)",
+    hosts: ["api.cesium.com", "assets.ion.cesium.com"],
+    purpose: "The shape of the land under the globe of the time scene",
+    sent: "Which tiles of the globe your view shows, with your address as any web request carries it",
+    by: "browser",
+  },
+  {
     name: "TomTom",
     hosts: ["api.tomtom.com"],
     purpose: "Traffic incidents, places along a road, and routes with their travel times",

@@ -81,6 +81,8 @@ fn app_with(state: routes::AppState, search: search::SearchState) -> Router {
         .route("/v1/aerodromes", get(routes::aerodromes))
         // The sky over a declared place (a profile's). Computes, and folds nothing.
         .route("/v1/sky", get(routes::sky))
+        // A satellite's track from elements the caller supplies. Computes, and folds nothing.
+        .route("/v1/orbit/track", post(routes::orbit_track))
         .with_state(state)
         .merge(finance::router(finance::FinanceState::from_env()))
         // ⭐ The foreman record, kept per participant and replayed after a restart when

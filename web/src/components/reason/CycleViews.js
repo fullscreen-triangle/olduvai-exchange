@@ -21,6 +21,8 @@ import { NAMES, REACTIONS } from "@/lib/soil/life";
  * as the page.
  */
 
+const TimeScene = dynamic(() => import("@/components/time/TimeScene"), { ssr: false });
+
 const TerrainCells = dynamic(() => import("@/components/terrain/TerrainCells"), {
   ssr: false,
   loading: () => <div className="x-scene" aria-busy="true" />,
@@ -136,7 +138,7 @@ function captureLayers(out) {
   return layers;
 }
 
-export function CaptureViews({ made, slots, place }) {
+export function CaptureViews({ made, slots, place, placeName }) {
   const out = made?.prediction;
   const passes = made?.passes_ahead;
   const ground = useTerrain(place);
@@ -166,6 +168,8 @@ export function CaptureViews({ made, slots, place }) {
         </p>
         <BandChart rows={checkedRows} />
       </section>
+
+      <TimeScene out={out} place={place} placeName={placeName ?? "the place"} />
 
       <section style={{ marginTop: "1.2rem" }} className="x-grid" data-view="capture-how">
         <div>

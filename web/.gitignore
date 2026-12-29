@@ -8,6 +8,9 @@
 # testing
 /coverage
 
+# Cesium's built files, copied from the package at build time (scripts/copy-cesium.js)
+/public/cesium/
+
 # next.js
 /.next/
 /out/

@@ -132,6 +132,9 @@
 .x-strata { display: inline-flex; width: 7rem; height: 0.8rem; border-radius: 3px; overflow: hidden; vertical-align: -0.1rem; border: 1px solid var(--line); }
 .x-strata i { display: block; height: 100%; }
 
+.x-globe { width: 100%; height: min(70vh, 600px); min-height: 360px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 0.6rem 0; }
+.x-globe .cesium-viewer { font-family: inherit; }
+
 /* ------------------------------------------------ small charts */
 .x-chart { display: block; width: 100%; height: auto; max-width: 60rem; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
 .x-chart-grid { stroke: var(--line); stroke-width: 1; }

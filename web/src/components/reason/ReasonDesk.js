@@ -285,7 +285,7 @@ export default function ReasonDesk({ profile, tab, only = null, chosen: asked = 
             </section>
           )}
 
-          {slots && r.kind === "capture" && state.phase !== "reading" && <CaptureViews made={read?.made} slots={slots} place={profile.place} />}
+          {slots && r.kind === "capture" && state.phase !== "reading" && <CaptureViews made={read?.made} slots={slots} place={profile.place} placeName={profile.title} />}
           {slots && r.kind === "stage" && state.phase !== "reading" && <StageViews made={read?.made} slots={slots} />}
           {slots && r.kind === "wave" && state.phase !== "reading" && <WaveViews made={read?.made} slots={slots} />}
           {slots && r.kind === "scope" && state.phase !== "reading" && <ScopeViews slots={slots} />}

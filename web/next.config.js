@@ -1,3 +1,7 @@
+// Cesium's built files are served from public/cesium, copied there from the package once per
+// version. Done here so a build and a development server both have them, however started.
+require("./scripts/copy-cesium.js")();
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
