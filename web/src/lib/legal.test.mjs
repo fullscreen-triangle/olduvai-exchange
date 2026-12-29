@@ -35,6 +35,7 @@ const NOT_A_REQUEST = new Set([
   "creativecommons.org", // licence identifiers of catalogued datasets
   "cdla.io",
   "open-meteo.com", // landing pages of catalogued datasets, which a reader may follow
+  "www.isric.org",
   "www.gbif.org",
   "lila.science",
   "registry.opendata.aws",

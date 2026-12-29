@@ -5,8 +5,8 @@
  * read for a place. Two readers, both keyless:
  *
  * - `ornl-modis`: ORNL DAAC's subsetting service for MODIS land products. It answers for the
- *   one cell a coordinate falls in, at most ten dates a request, so a year is read in two or
- *   three requests and a place's whole record in a few dozen.
+ *   one cell a coordinate falls in, at most ten dates a request and one band, so a year of
+ *   greenness is read in nine requests and a year of temperature passes in twenty.
  * - `open-meteo-archive`: daily values of a reanalysis for the provider's grid cell.
  *
  * # ⚠️ The server asks, so the place is seen by the provider
@@ -31,28 +31,76 @@ import os from "node:os";
 import path from "node:path";
 
 const TIMEOUT_MS = 45000;
-const HALF_DAY_MS = 12 * 3600 * 1000;
+export const HALF_DAY_MS = 12 * 3600 * 1000;
 
-/** What a product's bands are read as. */
+/**
+ * What a product's bands are read as.
+ *
+ * `kind` says how a year is put together: `greenness` (an index and its reliability),
+ * `burn` (a burn date a month) or `passes` (a day and a night surface temperature, each with
+ * the local solar hour the satellite saw the cell at). `ranges` are day-of-year ranges holding
+ * at most ten layers each, which is the most the service answers at once.
+ *
+ * ⭐ `taken` names the band that says **which day of its period a composite was taken on**.
+ * A 16-day composite is the best single view in its period, and the product records the
+ * day. It is read beside the index and kept on its own, so a reading carries its own date
+ * as well as its period's.
+ */
 export const MODIS = Object.freeze({
   mod13q1: {
     product: "MOD13Q1",
+    kind: "greenness",
     first_year: 2000,
     start: "2000-02-18",
     variable: "normalized_difference_vegetation_index",
     unit: "1",
     bands: ["250m_16_days_NDVI", "250m_16_days_pixel_reliability"],
+    taken: "250m_16_days_composite_day_of_the_year",
     // Day-of-year ranges holding at most ten composites each (they start on days 1, 17, …, 353).
     ranges: [[1, 150], [151, 310], [311, 366]],
   },
+  myd13q1: {
+    product: "MYD13Q1",
+    kind: "greenness",
+    first_year: 2002,
+    start: "2002-07-04",
+    variable: "normalized_difference_vegetation_index",
+    unit: "1",
+    bands: ["250m_16_days_NDVI", "250m_16_days_pixel_reliability"],
+    taken: "250m_16_days_composite_day_of_the_year",
+    // Aqua's periods start eight days after Terra's: days 9, 25, …, 361.
+    ranges: [[1, 160], [161, 320], [321, 366]],
+  },
   mcd64a1: {
     product: "MCD64A1",
+    kind: "burn",
     first_year: 2000,
     start: "2000-11-01",
     variable: "burn_date",
     unit: "date",
     bands: ["Burn_Date"],
     ranges: [[1, 280], [281, 366]],
+  },
+  mod11a2: {
+    product: "MOD11A2",
+    kind: "passes",
+    first_year: 2000,
+    start: "2000-02-18",
+    variable: "surface_temperature",
+    unit: "K",
+    bands: ["LST_Day_1km", "Day_view_time", "LST_Night_1km", "Night_view_time"],
+    // 8-day periods start on days 1, 9, …, 361.
+    ranges: [[1, 80], [81, 160], [161, 240], [241, 320], [321, 366]],
+  },
+  myd11a2: {
+    product: "MYD11A2",
+    kind: "passes",
+    first_year: 2002,
+    start: "2002-07-04",
+    variable: "surface_temperature",
+    unit: "K",
+    bands: ["LST_Day_1km", "Day_view_time", "LST_Night_1km", "Night_view_time"],
+    ranges: [[1, 80], [81, 160], [161, 240], [241, 320], [321, 366]],
   },
 });
 
@@ -69,12 +117,12 @@ const dayOfYear = (year, n) => new Date(Date.UTC(year, 0, n)).toISOString().slic
  * ninety days, where the newest layers may not be out. Only there is a 400 read as "nothing
  * yet"; anywhere else it is a failure.
  */
-export function modisUrls(dataset, { latitude, longitude, year }, now = new Date()) {
+export function modisUrls(dataset, { latitude, longitude, year }, now = new Date(), bands = null) {
   const spec = MODIS[dataset];
   const recent = new Date(now.getTime() - 90 * 86400000).toISOString().slice(0, 10);
   const today = now.toISOString().slice(0, 10);
   const urls = [];
-  for (const band of spec.bands) {
+  for (const band of bands ?? spec.bands) {
     for (const [a, b] of spec.ranges) {
       const from = dayOfYear(year, a);
       const to = dayOfYear(year, b);
@@ -158,6 +206,61 @@ export function burnRows(burn) {
   return { rows, dropped };
 }
 
+/**
+ * A year of surface temperature as the satellite passed: per 8-day period, the mean of the
+ * clear day views and of the clear night views, each with the local solar hour of the views.
+ *
+ * Rows are `[date, day_K, day_hour, night_K, night_hour]`. ⭐ The hours are the product's own
+ * (`Day_view_time`, `Night_view_time`, in tenths of an hour of local solar time), which is
+ * what lets a day's cycle be fitted through passes taken at different hours, and keeps the
+ * fit right while a satellite's orbit drifts. A half with no clear view in the period is
+ * `null` in both columns; a period with neither half is dropped and counted.
+ */
+export function passRows(day, dayHour, night, nightHour) {
+  const of = (part) => new Map(part.rows);
+  const dh = of(dayHour);
+  const n = of(night);
+  const nh = of(nightHour);
+  const rows = [];
+  const dropped = { no_view: 0, no_day: 0, no_night: 0 };
+  const kelvin = (raw, scale) => (raw == null || raw <= 0 ? null : Math.round(raw * scale * 100) / 100);
+  const hour = (raw, scale) => (raw == null || raw >= 255 || raw < 0 ? null : Math.round(raw * scale * 10) / 10);
+  for (const [date, raw] of day.rows) {
+    let d = kelvin(raw, day.scale);
+    let dHour = hour(dh.get(date), dayHour.scale);
+    let nK = kelvin(n.get(date), night.scale);
+    let nHour = hour(nh.get(date), nightHour.scale);
+    if (d == null || dHour == null) d = dHour = null;
+    if (nK == null || nHour == null) nK = nHour = null;
+    if (d == null && nK == null) {
+      dropped.no_view += 1;
+      continue;
+    }
+    if (d == null) dropped.no_day += 1;
+    if (nK == null) dropped.no_night += 1;
+    rows.push([date, d, dHour, nK, nHour]);
+  }
+  return { rows, dropped };
+}
+
+/**
+ * The day each composite of a year was taken on, as `{period's first day: day taken}`.
+ *
+ * The band holds a day of the year. ⚠️ A period that starts in late December can be taken
+ * in January: a day of the year smaller than the period's own first day belongs to the next
+ * year.
+ */
+export function takenDays(part) {
+  const out = {};
+  for (const [date, raw] of part.rows) {
+    if (raw == null || raw < 1 || raw > 366) continue;
+    const year = Number(date.slice(0, 4));
+    const first = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(year, 0, 1)) / 86400000) + 1;
+    out[date] = dayOfYear(raw < first ? year + 1 : year, raw);
+  }
+  return out;
+}
+
 /** Daily values of one variable from an archive answer; a day with no value is dropped. */
 export function archiveRows(body, field) {
   const time = body?.daily?.time;
@@ -172,11 +275,33 @@ export function archiveRows(body, field) {
   return { rows, dropped: { missing } };
 }
 
+// ⚠️ The subsetting service is one public machine. A year of passes is twenty requests and a
+// first read is many years, so no more than this many are in flight at once, whoever asked.
+const IN_FLIGHT = 6;
+let flying = 0;
+const waiting = [];
+
+async function slot() {
+  if (flying >= IN_FLIGHT) await new Promise((go) => waiting.push(go));
+  else flying += 1;
+}
+
+function free() {
+  const next = waiting.shift();
+  if (next) next();
+  else flying -= 1;
+}
+
 /** One request, asked a second time if the first timed out or could not connect. */
-async function getJson(url) {
-  const first = await getOnce(url);
-  if (first.ok || first.reason.startsWith("HTTP")) return first;
-  return getOnce(url);
+export async function getJson(url) {
+  await slot();
+  try {
+    const first = await getOnce(url);
+    if (first.ok || first.reason.startsWith("HTTP")) return first;
+    return await getOnce(url);
+  } finally {
+    free();
+  }
 }
 
 async function getOnce(url) {
@@ -197,7 +322,7 @@ async function getOnce(url) {
 
 // ⚠️ Not the temporary directory: a system clears that of files nobody has touched for some
 // days, and a year of 2009 would be asked for again every time it did.
-const DIR =
+export const DIR =
   process.env.OLDUVAI_SOURCE_CACHE ?? path.join(process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), ".cache"), "olduvai-sources");
 const memory = new Map();
 
@@ -207,7 +332,7 @@ export function unsettled(year, now = new Date()) {
   return year >= y || (year === y - 1 && now.getUTCMonth() < 2);
 }
 
-async function kept(key, maxAgeMs) {
+export async function kept(key, maxAgeMs) {
   const fresh = (e) => e && (maxAgeMs == null || Date.now() - e.at < maxAgeMs);
   if (fresh(memory.get(key))) return memory.get(key).value;
   try {
@@ -222,7 +347,7 @@ async function kept(key, maxAgeMs) {
   return null;
 }
 
-async function keep(key, value) {
+export async function keep(key, value) {
   const e = { at: Date.now(), value };
   memory.set(key, e);
   try {
@@ -233,29 +358,19 @@ async function keep(key, value) {
   }
 }
 
-const where = (latitude, longitude) => `${latitude.toFixed(4)}_${longitude.toFixed(4)}`;
+export const where = (latitude, longitude) => `${latitude.toFixed(4)}_${longitude.toFixed(4)}`;
 
-/**
- * One year of a MODIS dataset for a place: `{ok, rows, dropped, cell, kept}` or `{ok: false, reason}`.
- * A year before the product's first has no rows and is not asked for.
- */
-export async function readModisYear(dataset, { latitude, longitude, year }) {
-  const spec = MODIS[dataset];
-  if (year < spec.first_year) return { ok: true, rows: [], dropped: {}, cell: null, kept: true };
-  const key = `${dataset}-${where(latitude, longitude)}-${year}`;
-  const had = await kept(key, unsettled(year) ? HALF_DAY_MS : null);
-  if (had) return { ok: true, ...had, kept: true };
-
+/** Every band of one year, asked for and joined: `{byBand, cell}` or `{ok: false, reason}`. */
+async function bandsOfYear(dataset, { latitude, longitude, year }, bands) {
   const asked = await Promise.all(
-    modisUrls(dataset, { latitude, longitude, year }).map(async (u) => ({ ...u, got: await getJson(u.url) }))
+    modisUrls(dataset, { latitude, longitude, year }, new Date(), bands).map(async (u) => ({ ...u, got: await getJson(u.url) }))
   );
   const answers = asked.filter((a) => !(a.may_be_empty && a.got.reason === "HTTP 400"));
   const bad = answers.find((a) => !a.got.ok);
   if (bad) return { ok: false, reason: bad.got.reason };
-  for (const band of spec.bands) {
+  for (const band of bands) {
     if (!answers.some((a) => a.band === band)) answers.push({ band, got: { ok: true, body: { subset: [], scale: 1 } } });
   }
-
   const byBand = new Map();
   let cell = null;
   try {
@@ -270,13 +385,49 @@ export async function readModisYear(dataset, { latitude, longitude, year }) {
     return { ok: false, reason: String(e.message ?? e) };
   }
   for (const b of byBand.values()) b.rows.sort((p, q) => (p[0] < q[0] ? -1 : 1));
+  return { ok: true, byBand, cell };
+}
 
-  const value =
-    dataset === "mod13q1"
-      ? { ...greennessRows(byBand.get(spec.bands[0]), byBand.get(spec.bands[1])), cell }
-      : { ...burnRows(byBand.get(spec.bands[0])), cell };
-  await keep(key, value);
-  return { ok: true, ...value, kept: false };
+/**
+ * One year of a MODIS dataset for a place: `{ok, rows, dropped, cell, kept}` or `{ok: false, reason}`.
+ * A year before the product's first has no rows and is not asked for.
+ *
+ * A greenness row is `[period's first day, index, day taken]`; the day taken is `null` when
+ * the band that holds it could not be read, which loses the day and not the reading.
+ */
+export async function readModisYear(dataset, { latitude, longitude, year }) {
+  const spec = MODIS[dataset];
+  if (year < spec.first_year) return { ok: true, rows: [], dropped: {}, cell: null, kept: true };
+  const key = `${dataset}-${where(latitude, longitude)}-${year}`;
+  const age = unsettled(year) ? HALF_DAY_MS : null;
+  let value = await kept(key, age);
+  const had = !!value;
+
+  if (!value) {
+    const got = await bandsOfYear(dataset, { latitude, longitude, year }, spec.bands);
+    if (!got.ok) return got;
+    const band = (i) => got.byBand.get(spec.bands[i]);
+    const made = spec.kind === "greenness" ? greennessRows(band(0), band(1)) : spec.kind === "passes" ? passRows(band(0), band(1), band(2), band(3)) : burnRows(band(0));
+    value = { ...made, cell: got.cell };
+    await keep(key, value);
+  }
+
+  if (!spec.taken) return { ok: true, ...value, kept: had };
+  const takenKey = `${dataset}-taken-${where(latitude, longitude)}-${year}`;
+  let taken = await kept(takenKey, age);
+  if (!taken) {
+    const got = await bandsOfYear(dataset, { latitude, longitude, year }, [spec.taken]);
+    if (got.ok) {
+      try {
+        taken = takenDays(got.byBand.get(spec.taken));
+        await keep(takenKey, taken);
+      } catch {
+        taken = null;
+      }
+    }
+  }
+  const rows = value.rows.map(([date, v]) => [date, v, taken?.[date] ?? null]);
+  return { ok: true, ...value, rows, kept: had };
 }
 
 /** Daily rain for a place between two dates, from the archive. */

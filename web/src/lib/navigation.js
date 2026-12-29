@@ -357,10 +357,14 @@ export const RIGHT_RAIL = [
   {
     href: "/dashboard/predictions",
     label: "Predictions",
-    blurb: "What is forecast, what it rests on, and what it is not",
-    api: "/api/process/predictions",
+    blurb: "What the next satellite capture of the ground will read, cell by cell, and how the last prediction did",
+    // ⭐ No route and no gate since note 60. The page runs one reason in the tab
+    // (`next-capture`), as the Reasons page does. `no-forecast-method` stays in `GATES`: the
+    // route `/api/process/predictions` still answers with it, since no forecast is computed
+    // on the server.
+    api: null,
     kind: "process",
-    blockedBy: "no-forecast-method",
+    blockedBy: null,
   },
   /**
    * ⭐ The second entry with no route behind it, for the reason Tracks gives.

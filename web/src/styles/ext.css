@@ -128,6 +128,18 @@
 .x-app pre.x-rdf { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; overflow: auto; max-height: 70vh; margin: 0; }
 .x-toggle { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--ink); font-size: 13px; cursor: pointer; }
 
+.x-strata { display: inline-flex; width: 7rem; height: 0.8rem; border-radius: 3px; overflow: hidden; vertical-align: -0.1rem; border: 1px solid var(--line); }
+.x-strata i { display: block; height: 100%; }
+
+/* ------------------------------------------------ small charts */
+.x-chart { display: block; width: 100%; height: auto; max-width: 60rem; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+.x-chart-grid { stroke: var(--line); stroke-width: 1; }
+.x-chart-text { fill: var(--muted); font-size: 11px; }
+.x-chart-band { fill: var(--muted); opacity: 0.22; }
+.x-chart-line { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.x-chart-span { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.x-chart-dot { fill: var(--ink); }
+
 /* ------------------------------------------------ the scene */
 .x-scene { position: relative; width: 100%; height: min(68vh, 640px); min-height: 320px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; }
 .x-scene canvas { display: block; }

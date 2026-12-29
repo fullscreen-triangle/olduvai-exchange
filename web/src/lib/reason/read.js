@@ -15,7 +15,8 @@
 
 import { dataset as datasetOf } from "../registry/catalogue.js";
 import { placeParam } from "../profile/store.js";
-import { lagOn } from "./series.js";
+import { unpack } from "../s2/cells.js";
+import { dateOf, dayOf, lagOn } from "./series.js";
 
 const promises = new Map();
 
@@ -91,6 +92,16 @@ export function makeReader(today) {
         );
         parts.forEach(take);
         rows = rows.filter(([date]) => date >= from && date <= to);
+      } else if (d.reader === "s2-cells") {
+        // Stretches of ninety days: a first read of one takes the server half a minute.
+        const stretches = [];
+        for (let a = dayOf(from); a <= dayOf(to); a += 90) stretches.push([dateOf(a), dateOf(Math.min(dayOf(to), a + 89))]);
+        const parts = await pooled(
+          stretches.map(([a, b]) => () => getJson(`/api/sources/${datasetId}?at=${at}&from=${a}&to=${b}`)),
+          2,
+          onProgress
+        );
+        return capturesSeries(base, parts, today);
       } else {
         take(await getJson(`/api/sources/${datasetId}?at=${at}&from=${from}&to=${to}`));
         onProgress(1, 1);
@@ -105,4 +116,45 @@ export function makeReader(today) {
     job.catch(() => promises.delete(key));
     return job;
   };
+}
+
+/**
+ * The captures of a place as a series.
+ *
+ * `rows` are `[date, mean over the clear cells, instant]`, one for each capture with a clear
+ * cell, so the series has a digest and a delay like any other. `captures` is every capture
+ * listed, clear or not, each with its instant as a day number (`t`) and its packed cells:
+ * the clouded ones still say when the satellite passed, which is what its timing is read
+ * from. `summary` is what the slot shows of it.
+ */
+export function capturesSeries(base, parts, today) {
+  const captures = parts.flatMap((p) => p.captures).sort((a, b) => (a.time < b.time ? -1 : 1));
+  const rows = [];
+  for (const c of captures) {
+    c.t = Date.parse(c.time) / 86400000;
+    if (!c.cells) continue;
+    const cells = unpack(c.cells);
+    let sum = 0;
+    let n = 0;
+    for (const v of cells) {
+      if (!Number.isNaN(v)) {
+        sum += v;
+        n += 1;
+      }
+    }
+    if (n) rows.push([c.time.slice(0, 10), Math.round((sum / n) * 10000) / 10000, c.time]);
+  }
+  const grid = parts.find((p) => p.grid)?.grid ?? null;
+  const series = {
+    ...base,
+    rows,
+    dropped: { no_clear_cell: captures.filter((c) => !c.cells && !c.why).length, not_fetched: captures.filter((c) => c.why).length },
+    cell: null,
+    captures,
+    grid,
+    tile: parts.find((p) => p.tile)?.tile ?? null,
+    summary: { captures: captures.length, cells: grid?.cells ?? null },
+  };
+  series.lag_days = lagOn(series, today);
+  return series;
 }

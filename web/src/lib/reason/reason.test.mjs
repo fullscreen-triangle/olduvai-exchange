@@ -104,7 +104,7 @@ test("covering takes the dataset that covers place, window and variable, and no 
       claim: { ...place, radius: 250, start, end: "2026-12-28T00:00:00Z", variables: [variable] },
       catalogue: catalogueRows("2026-12-28"),
     }).values.covering;
-  assert.deepEqual(ask("normalized_difference_vegetation_index"), ["mod13q1"]);
+  assert.deepEqual(ask("normalized_difference_vegetation_index"), ["mod13q1", "myd13q1"]);
   assert.deepEqual(ask("precipitation_amount"), ["open-meteo-archive"]);
   assert.deepEqual(ask("burn_date"), ["mcd64a1"]);
   // Sightings at Skukuza: both the world's records and the park's camera traps.
@@ -119,8 +119,7 @@ test("covering takes the dataset that covers place, window and variable, and no 
 
 test("a reason is generated for a profile with a place, with why; none for a profile without", () => {
   const got = reasonsFor({ profile: { place: PLACE } });
-  assert.equal(got.length, 1);
-  assert.equal(got[0].reason.id, "vegetation-ahead");
+  assert.deepEqual(got.map((g) => g.reason.id), ["vegetation-ahead", "season-stage", "next-capture"]);
   assert.match(got[0].why, /declares a place/);
   assert.deepEqual(reasonsFor({ profile: null }), []);
   assert.equal(R.question(paramsOf(R, { horizon_days: 60 })), "How green will this ground be in 60 days?");

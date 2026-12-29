@@ -74,7 +74,7 @@ export const PROCESSORS = [
   {
     name: "ORNL DAAC (NASA)",
     hosts: ["modis.ornl.gov"],
-    purpose: "Satellite readings of vegetation and of burnt ground at a profile's place, for the Reasons page",
+    purpose: "Satellite readings of vegetation, of surface temperature and of burnt ground at a profile's place, for the Reasons page",
     sent: "The coordinates of the place you chose",
     by: "server",
   },
@@ -83,6 +83,34 @@ export const PROCESSORS = [
     hosts: ["copernicus-dem-30m.s3.amazonaws.com"],
     purpose: "The elevation model the ground at a profile's place is read from, for the Terrain page",
     sent: "The name of the one-degree tile the place lies in. The place itself is not sent",
+    by: "server",
+  },
+  {
+    name: "Element 84 Earth Search",
+    hosts: ["earth-search.aws.element84.com"],
+    purpose: "The list of Sentinel-2 satellite captures that hold a profile's place, for the Predictions page",
+    sent: "The coordinates of the place you chose, and a range of dates",
+    by: "server",
+  },
+  {
+    name: "Sentinel-2 captures (hosted on Amazon S3)",
+    hosts: ["sentinel-cogs.s3.us-west-2.amazonaws.com"],
+    purpose: "The satellite captures themselves: the part of each that covers the ground around a profile's place",
+    sent: "The name of a capture's file and which bytes of it are wanted. No coordinate is sent",
+    by: "server",
+  },
+  {
+    name: "iSDAsoil (hosted on Amazon S3)",
+    hosts: ["isdasoil.s3.amazonaws.com"],
+    purpose: "Maps of soil properties, for what lies below the surface on the Terrain page",
+    sent: "The name of a map's file and which bytes of it are wanted. No coordinate is sent",
+    by: "server",
+  },
+  {
+    name: "ISRIC SoilGrids",
+    hosts: ["rest.isric.org"],
+    purpose: "The soil profile down to two metres at a profile's place, for the Terrain page",
+    sent: "The coordinates of the place you chose",
     by: "server",
   },
   {

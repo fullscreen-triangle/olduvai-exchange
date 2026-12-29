@@ -97,6 +97,36 @@ export const EXTENSIONS = Object.freeze([
     ],
   },
   {
+    id: "exchange-cycles",
+    label: "Exchange: cycles",
+    repository: "this repository (lib/cycle/)",
+    mounted: "exchange",
+    module: "lib/cycle/cycle.js",
+    note:
+      "A quantity that returns, kept as a record: its period, mean, swing and peak, fitted to samples taken at known instants. Short cycles sit inside long ones, so a measured day says something of the year it falls in. The arithmetic is here; every band is asked of the decisions engine, and a tool that asks says so (`asks`).",
+    tools: [
+      { name: "year-cycle", takes: ["series", "as_of"], gives: ["cycle"], question: "What is the year's cycle of this quantity: how far does it swing, and when does it peak?" },
+      { name: "day-cycles", takes: ["series", "as_of"], gives: ["series"], question: "What was the day's cycle in each period, through the passes of every satellite at their own hours?" },
+      { name: "season-start", takes: ["series", "cycle", "as_of", "alpha"], gives: ["start"], asks: ["reference-class"], question: "Between which two readings did this season start?" },
+      { name: "count-since", takes: ["start", "as_of"], gives: ["count"], question: "How many days have been counted since the start?" },
+      {
+        name: "stage-from-reading",
+        takes: ["series", "start", "as_of", "alpha"],
+        gives: ["days"],
+        asks: ["reference-class"],
+        question: "To which days of earlier seasons does this reading belong, and does the count fall among them?",
+      },
+      { name: "next-pass", takes: ["series", "as_of"], gives: ["instant"], question: "When is the next capture due, and how well have earlier ones kept the orbit's repeat?" },
+      {
+        name: "predict-capture",
+        takes: ["series", "next", "as_of", "alpha"],
+        gives: ["estimate", "cells"],
+        asks: ["reference-class", "coverage-monitor"],
+        question: "What will each cell of the ground read at the next capture, and how did the newest capture compare with what was predicted for it?",
+      },
+    ],
+  },
+  {
     id: "geodcat-ap-plus-terrain",
     label: "Terrain",
     repository: "gitlab.bitspark.com/chombo/geodcat-ap-plus-terrain",
@@ -121,7 +151,8 @@ export const EXTENSIONS = Object.freeze([
     label: "Recordings (kage)",
     repository: "vision/helicopter (kage)",
     mounted: null,
-    note: "Whether one acquisition explains a recording's physical imprints. Its reports are read on the Witness page; the tool itself is not mounted.",
+    note:
+      "Whether one acquisition explains a recording's physical imprints. Its reports are read on the Witness page; the tool itself is not mounted. It was named for predicting a satellite capture and comparing; as read on 2026-12-29 it compares recordings and makes none, and it reads video. The prediction of a capture is `exchange-cycles.predict-capture`; holding a predicted capture to the real one above the sensor's noise would be kage's, once it reads still captures.",
     tools: [],
   },
   {

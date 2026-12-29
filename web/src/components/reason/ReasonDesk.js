@@ -2,17 +2,18 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Field, PlaceFields, Refusal, Values } from "@/components/ext/parts";
+import { CaptureViews, StageViews } from "@/components/reason/CycleViews";
 import SpectacularView from "@/components/spectacular/SpectacularView";
 import { ENGINE_BUILD as DCS_BUILD, load as loadDcs } from "@/lib/dcs/engine";
 import { ENGINE_BUILD as GDW_BUILD, load as loadGdw } from "@/lib/gdw/engine";
 import { PROFILES_HREF } from "@/lib/profile/items";
 import { artText, assemble } from "@/lib/reason/assemble";
-import { check } from "@/lib/reason/check";
+import { checkOf, verdictOf } from "@/lib/reason/kinds";
 import { makeReader } from "@/lib/reason/read";
 import { paramsOf, reasonsFor } from "@/lib/reason/reasons";
 import { answer, readAll, record } from "@/lib/reason/run";
 import { readingFor } from "@/lib/reason/series";
-import { MIN_CHECKS, verdict } from "@/lib/reason/verdict";
+import { MIN_CHECKS } from "@/lib/reason/verdict";
 import { checkColumns, checkRows, checkSpec, readingColumns, readingRows, readingSpec } from "@/lib/reason/views";
 import { DATASETS, catalogueTurtle } from "@/lib/registry/catalogue";
 import { EXTENSIONS } from "@/lib/registry/extensions";
@@ -77,16 +78,23 @@ function download(name, type, body) {
 }
 
 const STATUS_WORDS = {
+  agree: "the three agree",
+  differ: "they differ",
+  "not-started": "not started",
   answered: "answered",
   unchecked: "not yet held to the past",
   "not-held": "not held",
   open: "open",
 };
 
-export default function ReasonDesk({ profile, tab }) {
+/**
+ * `only` fixes the reason shown (the Predictions page shows one); without it the reader
+ * chooses among those that apply.
+ */
+export default function ReasonDesk({ profile, tab, only = null }) {
   const applicable = useMemo(() => reasonsFor({ profile }), [profile]);
   const [reasonId, setReasonId] = useState(null);
-  const chosenReason = applicable.find((a) => a.reason.id === reasonId) ?? applicable[0] ?? null;
+  const chosenReason = applicable.find((a) => a.reason.id === (only ?? reasonId)) ?? (only ? null : applicable[0]) ?? null;
   const r = chosenReason?.reason ?? null;
 
   const [chosen, setChosen] = useState({});
@@ -127,13 +135,13 @@ export default function ReasonDesk({ profile, tab }) {
 
       const a = answer(r, extension, read, asOf, params, dcs);
       const base = { extension, read, slots: a.slots, target: a.target };
-      setState({ phase: "checking", ...base, checked: null, verdict: verdict(r, a.slots, null, params) });
+      setState({ phase: "checking", ...base, checked: null, verdict: verdictOf(r, a.slots, null, params) });
 
       // Let the answer paint before a second of arithmetic holds the tab.
       await new Promise((resolve) => setTimeout(resolve, 40));
       if (gone) return;
-      const checked = dcs ? check(r, extension, read, params, dcs) : null;
-      const v = verdict(r, a.slots, checked, params);
+      const checked = dcs ? checkOf(r, extension, read, a.slots, params, dcs) : null;
+      const v = verdictOf(r, a.slots, checked, params);
       const rec = record({
         reason: r,
         extension,
@@ -180,7 +188,7 @@ export default function ReasonDesk({ profile, tab }) {
                   about
                 </Link>
               </Field>
-              {applicable.length > 1 && (
+              {applicable.length > 1 && !only && (
                 <Field name="reason" doc="what the exchange sets out to find">
                   <select className="x-in" value={r.id} onChange={(e) => setReasonId(e.target.value)} aria-label="reason">
                     {applicable.map((a) => (
@@ -204,15 +212,17 @@ export default function ReasonDesk({ profile, tab }) {
                   aria-label="as of"
                 />
               </Field>
-              <Field name="horizon_days" unit="d" doc="how far ahead">
-                <span className="x-seg">
-                  {r.choices.horizon_days.map((h) => (
-                    <button key={h} type="button" className={`x-btn ${h === params.horizon_days ? "on" : ""}`} aria-pressed={h === params.horizon_days} onClick={() => setChosen((c) => ({ ...c, horizon_days: h }))}>
-                      {h}
-                    </button>
-                  ))}
-                </span>
-              </Field>
+              {r.choices.horizon_days && (
+                <Field name="horizon_days" unit="d" doc="how far ahead">
+                  <span className="x-seg">
+                    {r.choices.horizon_days.map((h) => (
+                      <button key={h} type="button" className={`x-btn ${h === params.horizon_days ? "on" : ""}`} aria-pressed={h === params.horizon_days} onClick={() => setChosen((c) => ({ ...c, horizon_days: h }))}>
+                        {h}
+                      </button>
+                    ))}
+                  </span>
+                </Field>
+              )}
               <Field name="alpha" unit="1" doc="the error budget: the interval may miss this often">
                 <input className="x-in" style={{ width: "5rem" }} readOnly value={params.alpha} aria-label="error budget" />
               </Field>
@@ -226,7 +236,7 @@ export default function ReasonDesk({ profile, tab }) {
               {(state.phase === "idle" || state.phase === "engines") && <p className="x-muted">Loading the engines…</p>}
               {state.phase === "reading" && <Reading extension={extension} progress={progress} />}
               {state.phase === "failed" && <Refusal label="failed" blocker="engine" needs="the run to finish; it stopped" sentence={state.error} />}
-              {v && <Verdict r={r} v={v} slots={slots} params={params} target={state.target} checking={state.phase === "checking"} truth={read?.series?.[r.goal.truth.series]} />}
+              {v && <Verdict r={r} v={v} slots={slots} params={params} target={state.target} checking={state.phase === "checking"} truth={r.goal.truth ? read?.series?.[r.goal.truth.series] : null} />}
             </section>
           </div>
 
@@ -267,7 +277,10 @@ export default function ReasonDesk({ profile, tab }) {
             </section>
           )}
 
-          {slots && read?.series?.greenness && state.phase !== "reading" && (
+          {slots && r.kind === "capture" && state.phase !== "reading" && <CaptureViews made={read?.made} slots={slots} place={profile.place} />}
+          {slots && r.kind === "stage" && state.phase !== "reading" && <StageViews made={read?.made} slots={slots} />}
+
+          {slots && !r.kind && read?.series?.greenness && state.phase !== "reading" && (
             <section style={{ marginTop: "1.2rem" }}>
               <h2 className="x-h2">The readings behind it</h2>
               <p className="x-muted x-small">
@@ -297,7 +310,7 @@ export default function ReasonDesk({ profile, tab }) {
         </>
       )}
 
-      {tab === "check" && <CheckTab r={r} state={state} params={params} />}
+      {tab === "check" && (r.kind === "stage" ? <StageCheck r={r} state={state} /> : <CheckTab r={r} state={state} params={params} />)}
       {tab === "extension" && <ExtensionTab extension={extension} />}
       {tab === "sources" && <SourcesTab extension={extension} slots={slots} />}
     </>
@@ -316,7 +329,7 @@ function Reading({ extension, progress }) {
             <div key={s.slot} style={{ display: "contents" }}>
               <dt>{s.slot}</dt>
               <dd>
-                {s.binding.dataset}: {total ? `${done} of ${total}` : "asking…"}
+                {(s.binding.datasets ?? [s.binding.dataset]).join(", ")}: {total ? `${done} of ${total}` : "asking…"}
               </dd>
             </div>
           );
@@ -329,7 +342,16 @@ function Reading({ extension, progress }) {
 function Verdict({ r, v, slots, params, target, checking, truth }) {
   const happened = truth && target ? readingFor(truth, target) : null;
   const rows = [];
-  if (v.slot) {
+  if (v.slot && r.kind === "stage") {
+    rows.push({ slot: r.goal.slot, doc: `counted on ${slots.count.on}`, low: v.low, high: v.high, unit: "d" });
+  } else if (v.slot && r.kind === "capture") {
+    rows.push({ slot: r.goal.slot, doc: `the mean over the ground at the capture due on ${target}`, low: v.low, high: v.high, unit: "" });
+    const came = slots.prediction?.happened;
+    if (came?.window_actual != null) {
+      const inside = came.window_actual >= v.low && came.window_actual <= v.high;
+      rows.push({ slot: "what_then_happened", doc: `capture of ${came.time.slice(0, 10)}: ${n3(came.window_actual)} over the ground, ${inside ? "inside" : "outside"} the interval; ${came.within} cells inside their bands, ${came.above} above, ${came.below} below`, yes: inside });
+    }
+  } else if (v.slot) {
     rows.push({ slot: r.goal.slot, doc: `on ${target}, ${params.horizon_days} days ahead`, low: v.low, high: v.high, unit: "" });
   }
   const now = slots.greenness_now;
@@ -359,7 +381,7 @@ function Verdict({ r, v, slots, params, target, checking, truth }) {
       )}
       {rows.length > 0 && <Values rows={rows} />}
       <details className="x-details" style={{ marginTop: "0.8rem" }}>
-        <summary>What each estimate said ({v.statements.length})</summary>
+        <summary>{r.kind === "stage" ? "What each reading said" : "What each estimate said"} ({v.statements.length})</summary>
         <ul className="x-small" style={{ paddingLeft: "1.1rem" }}>
           {v.statements.map((s) => (
             <li key={s.slot} style={{ marginBottom: "0.3rem" }}>
@@ -373,7 +395,11 @@ function Verdict({ r, v, slots, params, target, checking, truth }) {
         </ul>
       </details>
       <p className="x-muted x-small" style={{ marginBottom: 0 }}>
-        Greenness is the vegetation index of one satellite cell about 230 m across, between 0 (bare) and 1 (dense green). It is not a count of plants or animals.
+        {r.kind === "capture"
+          ? "Greenness is the vegetation index of a cell of the ground, between 0 (bare) and 1 (dense green), from red and near-infrared light. It is not a count of plants or animals."
+          : r.kind === "stage"
+            ? "A day of the season is counted from this season's start. Greenness is the vegetation index of one satellite cell about 230 m across; the day's swing is of a surface cell about 1 km across."
+            : "Greenness is the vegetation index of one satellite cell about 230 m across, between 0 (bare) and 1 (dense green). It is not a count of plants or animals."}
       </p>
     </>
   );
@@ -395,9 +421,25 @@ function slotText(def, f) {
   }
   if (f.status === "read") {
     const lost = Object.entries(f.dropped ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`);
-    return `${f.readings.toLocaleString("en")} readings, ${f.first} to ${f.last}${f.lag_days ? `; the newest is ${f.lag_days} days late` : ""}${lost.length ? `; dropped: ${lost.join(", ")}` : ""}`;
+    return `${f.captures ? `${f.captures.toLocaleString("en")} captures, ${f.readings.toLocaleString("en")} with clear cells` : `${f.readings.toLocaleString("en")} readings`}, ${f.first} to ${f.last}${f.lag_days ? `; the newest is ${f.lag_days} days late` : ""}${lost.length ? `; dropped: ${lost.join(", ")}` : ""}`;
+  }
+  if (f.status === "estimated" && def.tool === "stage-from-reading") {
+    const where = f.ranges.length ? f.ranges.map((x) => (x.from === x.to ? `day ${x.from}` : `days ${x.from}–${x.to}`)).join(", ") : "no day";
+    return `${n3(f.reading)} on ${f.reading_on} fits ${where} of ${f.seasons} earlier seasons; the count then was ${f.count_then.low}–${f.count_then.high}: ${f.fits ? "fits" : f.by == null ? "fits nowhere" : `${Math.abs(f.by)} days ${f.by < 0 ? "behind" : "ahead"}`}`;
+  }
+  if (f.status === "estimated" && def.tool === "predict-capture") {
+    return `${n3(f.low)} – ${n3(f.high)} over ${f.cells.toLocaleString("en")} cells at the capture due ${f.due.slice(0, 19)}Z, promising ${pct(f.coverage)}, from ${f.records} blind predictions; ${f.banded_cells.toLocaleString("en")} cells have a band of their own`;
   }
   if (f.status === "estimated") return `${n3(f.low)} – ${n3(f.high)}, promising ${pct(f.coverage)}, from ${f.records} past values (median ${n3(f.median)})`;
+  if (def.tool === "year-cycle") return `swings ${n3(f.cycle.swing.value)} about ${n3(f.cycle.mean.value)}; peaks near ${f.peak_day}, lowest near ${f.trough_day}; ${f.readings.toLocaleString("en")} readings`;
+  if (def.tool === "day-cycles") return `${f.readings.toLocaleString("en")} periods, ${f.first} to ${f.last}; newest swing ${f.newest.swing} K about ${f.newest.mean} K through ${f.newest.passes} passes`;
+  if (def.tool === "season-start") {
+    return f.started
+      ? `between ${f.low} and ${f.high}${f.provisional ? " (one reading so far)" : ""}; greenness rose ${f.rise} above the season's lowest (${f.lowest})`
+      : `not yet, as of the reading of ${f.newest} (${n3(f.newest_value)}); it has to stand above ${f.threshold}; ${f.started_by_now} of ${f.earlier} earlier seasons had started by this day`;
+  }
+  if (def.tool === "count-since") return `day ${f.low}–${f.high} on ${f.on}; day ${f.today_low}–${f.today_high} today`;
+  if (def.tool === "next-pass") return `${f.next.time.slice(0, 19)}Z by ${f.next.platform}, which kept its repeat within ${f.next.kept_within_s} s over ${f.next.gaps_checked} returns; ${f.listed} captures listed`;
   // derived
   if (Array.isArray(f.past)) {
     const span = f.past.length ? `${Math.min(...f.past.map((p) => p.value)).toFixed(3)} – ${Math.max(...f.past.map((p) => p.value)).toFixed(3)}` : "none";
@@ -416,7 +458,8 @@ function bindingText(s) {
   if (s.binding.kind === "dataset") {
     return (
       <>
-        dataset <code>{s.binding.dataset}</code>
+        {s.binding.datasets ? "datasets " : "dataset "}
+        <code>{(s.binding.datasets ?? [s.binding.dataset]).join(", ")}</code>
         <div className="x-muted">chosen by {s.binding.chosen_by}{s.covering?.length > 1 ? ` among ${s.covering.join(", ")}` : ""}</div>
       </>
     );
@@ -453,16 +496,24 @@ function CheckTab({ r, state, params }) {
   return (
     <article>
       <h2 className="x-h2">Held to the past</h2>
-      <p className="x-method">
-        The same extension was answered as of every earlier day on which the series gained a reading, from what was known that day, and each interval
-        was compared with the reading of its target day. Readings were taken to be as late then as they are today. The forecasts overlap, so the rate
-        says how this procedure has done on this ground; it is not a probability with an error bar.
-      </p>
+      {r.kind === "capture" ? (
+        <p className="x-method">
+          Every capture after the first two years was predicted from the captures before it and then read. The first half of those predictions settled how long a miss
+          lasts and whether rain moves greenness; the second half is what is counted here. Each of its bands came from the misses made before it. Captures a few days
+          apart share weather, so the rate says how this procedure has done on this ground; it is not a probability with an error bar.
+        </p>
+      ) : (
+        <p className="x-method">
+          The same extension was answered as of every earlier day on which the series gained a reading, from what was known that day, and each interval
+          was compared with the reading of its target day. Readings were taken to be as late then as they are today. The forecasts overlap, so the rate
+          says how this procedure has done on this ground; it is not a probability with an error bar.
+        </p>
+      )}
       <div className="x-scroll">
         <table className="x-table">
           <thead>
             <tr>
-              <th>past years given</th>
+              <th>{r.kind === "capture" ? "what the band was built from" : "past years given"}</th>
               <th className="x-num">checked</th>
               <th className="x-num">held</th>
               <th className="x-num">below</th>
@@ -484,7 +535,7 @@ function CheckTab({ r, state, params }) {
                     <div className="x-muted x-small">
                       <code>{slot}</code>
                       {c?.first ? `, ${c.first} to ${c.last}` : ""}
-                      {c?.declined ? `; ${c.declined} days had too few earlier years` : ""}
+                      {c?.declined ? `; ${c.declined} ${r.kind === "capture" ? "captures had too few earlier misses or too few clear cells" : "days had too few earlier years"}` : ""}
                     </div>
                   </td>
                   <td className="x-num">{c?.total ?? 0}</td>
@@ -505,6 +556,86 @@ function CheckTab({ r, state, params }) {
         fell when the interval missed.
       </p>
       <div style={{ marginTop: "1rem" }}>{cols && <SpectacularView spec={build} columns={cols} minHeight={260} />}</div>
+    </article>
+  );
+}
+
+const READING_WORDS = { stage_by_colour: "the colour (greenness)", stage_by_day: "the shape of the day (its swing)" };
+
+/** How each reading of the stage has stood against the count in earlier seasons. */
+function StageCheck({ r, state }) {
+  const { checked } = state;
+  if (state.phase !== "done") return <p className="x-muted">The check runs once the readings are in. {state.phase === "failed" ? state.error : "Still working…"}</p>;
+  if (!checked || !checked.rows.length) {
+    return <Refusal label="not checked" blocker="engine" needs="the decisions engine and enough earlier seasons with a start: each earlier season is read from the seasons before it" />;
+  }
+  return (
+    <article>
+      <h2 className="x-h2">Held to earlier seasons</h2>
+      <p className="x-method">
+        For every earlier season that had enough seasons before it, each reading of that season was placed by its colour and by the shape of its day, from the seasons
+        before it only, and set against that season&apos;s own count. A reading <em>fits</em> when the days it belongs to include the count. The width says how tightly a
+        reading places the season by itself: the count&apos;s is the gap between the two readings its start fell between.
+      </p>
+      <div className="x-scroll">
+        <table className="x-table">
+          <thead>
+            <tr>
+              <th>reading</th>
+              <th className="x-num">seasons</th>
+              <th className="x-num">readings checked</th>
+              <th className="x-num">fitted the count</th>
+              <th className="x-num">behind</th>
+              <th className="x-num">ahead</th>
+              <th className="x-num">fitted no day</th>
+              <th className="x-num">places the season within (median)</th>
+              <th className="x-num">days off when it did not fit (median)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                the count
+                <div className="x-muted x-small"><code>{r.goal.count}</code></div>
+              </td>
+              <td className="x-num">—</td>
+              <td className="x-num">—</td>
+              <td className="x-num">—</td>
+              <td className="x-num">—</td>
+              <td className="x-num">—</td>
+              <td className="x-num">—</td>
+              <td className="x-num">{checked.classes.count?.median_width != null ? `${Math.round(checked.classes.count.median_width)} d` : "—"}</td>
+              <td className="x-num">—</td>
+            </tr>
+            {r.goal.among.map((slot) => {
+              const c = checked.classes[slot];
+              return (
+                <tr key={slot}>
+                  <td>
+                    {READING_WORDS[slot] ?? slot}
+                    <div className="x-muted x-small">
+                      <code>{slot}</code>
+                      {c?.first ? `, ${c.first} to ${c.last}` : ""}
+                    </div>
+                  </td>
+                  <td className="x-num">{c?.seasons ?? 0}</td>
+                  <td className="x-num">{c?.total ?? 0}</td>
+                  <td className="x-num">{c?.total ? `${c.fits} (${pct(c.rate)})` : "—"}</td>
+                  <td className="x-num">{c?.total ? c.behind : "—"}</td>
+                  <td className="x-num">{c?.total ? c.ahead : "—"}</td>
+                  <td className="x-num">{c?.total ? c.nowhere : "—"}</td>
+                  <td className="x-num">{c?.total ? `${Math.round(c.median_width)} d` : "—"}</td>
+                  <td className="x-num">{c?.median_off != null ? `${Math.round(c.median_off)} d` : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="x-muted x-small">
+        A band that promises four in five fits about that often by construction; what the table adds is how wide the days are that a reading fits, and which way it
+        errs when it does not.
+      </p>
     </article>
   );
 }

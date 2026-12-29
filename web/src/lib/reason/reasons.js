@@ -27,6 +27,14 @@
  * `goal` names what the reason is for, the estimates that may answer it, and how the truth
  * is read once the day has come, which is what lets the answer be checked against the past.
  *
+ * # ⭐ Reasons about cycles
+ *
+ * `season-stage` and `next-capture` rest on one idea (note 60): a place with no instrument is
+ * still sampled from orbit at instants known to the second, and what happens on it turns in
+ * cycles, short ones inside long ones. Their tools are the exchange's own (`lib/cycle/`),
+ * their bands the decisions engine's. `kind` says which check and which verdict a reason
+ * takes (`lib/reason/kinds.js`); a reason without one is an estimate over a horizon.
+ *
  * # ⚠️ The first reason, and what it is not
  *
  * `vegetation-ahead` asks how green a piece of ground will be some days ahead. It is the
@@ -132,6 +140,110 @@ export const REASONS = Object.freeze([
       among: ["ahead_alike_green", "ahead_alike_rain", "ahead_all"],
       truth: { series: "greenness", at: "target" },
     },
+  },
+  {
+    id: "season-stage",
+    kind: "stage",
+    label: "Stage of the season",
+    question: () => "How far into its season is this ground, and do its colour and its days agree with the count?",
+    applies: (situation) =>
+      situation?.profile?.place ? "the selected profile declares a place, and both its greenness and the day's cycle of its surface are sampled from orbit at known times" : null,
+    params: { alpha: 0.2, greenness_band: 0.025, swing_band: 2 },
+    choices: {},
+    radius_m: 250,
+    slots: [
+      { slot: "place", role: "stated", by: "profile", unit: "°", doc: "the profile's place, as declared" },
+      { slot: "as_of", role: "stated", by: "participant", unit: "date", doc: "the day the question is asked for" },
+      { slot: "alpha", role: "stated", by: "reason", unit: "1", doc: "the error budget of each band past seasons give" },
+      { slot: "greenness_band", role: "stated", by: "reason", unit: "1", doc: "how far a greenness reading may be off: the product's stated accuracy" },
+      { slot: "swing_band", role: "stated", by: "reason", unit: "K", doc: "how far a day's swing may be off: one kelvin at each end" },
+      {
+        slot: "greenness",
+        role: "reading",
+        variable: "normalized_difference_vegetation_index",
+        unit: "1",
+        all: true,
+        doc: "greenness of the ground from every satellite that reads it, each reading with the day it was taken",
+      },
+      {
+        slot: "passes",
+        role: "reading",
+        variable: "surface_temperature",
+        unit: "K",
+        all: true,
+        since: "2012-01-01",
+        doc: "the surface's temperature as each satellite passed, by day and by night, with the local hour of the pass",
+      },
+      { slot: "year_of_greenness", role: "derived", tool: "year-cycle", takes: { series: "greenness", as_of: "as_of" }, unit: "1", doc: "the long cycle: the year of greenness, its swing and when it peaks" },
+      { slot: "day_cycles", role: "derived", tool: "day-cycles", takes: { series: "passes", as_of: "as_of" }, unit: "K", doc: "the short cycle: the day of the surface in each 8-day period, fitted through the passes" },
+      {
+        slot: "season_start",
+        role: "derived",
+        tool: "season-start",
+        takes: { series: "greenness", cycle: "year_of_greenness", as_of: "as_of", alpha: "alpha" },
+        unit: "date",
+        doc: "when this season started: between the last reading before greenness rose clear of its lowest and the first after",
+      },
+      { slot: "count", role: "derived", tool: "count-since", takes: { start: "season_start", as_of: "as_of" }, unit: "d", doc: "days counted since the start" },
+      {
+        slot: "stage_by_colour",
+        role: "estimated",
+        tool: "stage-from-reading",
+        takes: { series: "greenness", start: "season_start", as_of: "as_of", alpha: "alpha" },
+        with: { half_band: "greenness_band" },
+        unit: "d",
+        class: "earlier seasons, lined up on their starts",
+        doc: "the days of the season today's greenness belongs to",
+      },
+      {
+        slot: "stage_by_day",
+        role: "estimated",
+        tool: "stage-from-reading",
+        takes: { series: "day_cycles", start: "season_start", as_of: "as_of", alpha: "alpha" },
+        with: { half_band: "swing_band" },
+        unit: "d",
+        class: "earlier seasons, lined up on their starts",
+        doc: "the days of the season today's day swing belongs to; no colour is read",
+      },
+    ],
+    goal: { kind: "stage", slot: "stage", label: "day of the season", unit: "d", count: "count", among: ["stage_by_colour", "stage_by_day"] },
+  },
+  {
+    id: "next-capture",
+    kind: "capture",
+    label: "The next capture",
+    question: () => "What will the next satellite capture of this ground read, cell by cell, and how did the newest one compare with what was predicted?",
+    applies: (situation) =>
+      situation?.profile?.place ? "the selected profile declares a place, and a satellite on a repeating orbit returns to it at instants known ahead" : null,
+    params: { alpha: 0.2 },
+    choices: {},
+    radius_m: 2000,
+    slots: [
+      { slot: "place", role: "stated", by: "profile", unit: "°", doc: "the profile's place, as declared" },
+      { slot: "as_of", role: "stated", by: "participant", unit: "date", doc: "the day the question is asked for; an earlier day shows the capture that then came" },
+      { slot: "alpha", role: "stated", by: "reason", unit: "1", doc: "the error budget: a cell's band may miss this often" },
+      {
+        slot: "captures",
+        role: "reading",
+        variable: "normalized_difference_vegetation_index_by_cell",
+        unit: "1",
+        since: "2022-02-01",
+        doc: "every capture of the ground, summed into the terrain's cells",
+      },
+      { slot: "rain", role: "reading", variable: "precipitation_amount", unit: "mm", since: "2022-01-01", optional: true, doc: "rain of each day: what arrives between two captures" },
+      { slot: "passes_ahead", role: "derived", tool: "next-pass", takes: { series: "captures", as_of: "as_of" }, unit: "date", doc: "when the next capture is due, from how earlier ones kept the orbit's repeat" },
+      {
+        slot: "prediction",
+        role: "estimated",
+        tool: "predict-capture",
+        takes: { series: "captures", next: "passes_ahead", as_of: "as_of", alpha: "alpha" },
+        uses: { rain: "rain" },
+        unit: "1",
+        class: "this procedure's own earlier misses, each made before its capture was read",
+        doc: "greenness at the next capture: each cell's year, what is left of its latest miss, and rain if rain has been found to move it",
+      },
+    ],
+    goal: { kind: "capture", slot: "greenness_at_next_capture", label: "greenness at the next capture, over the ground", unit: "1", among: ["prediction"] },
   },
 ]);
 

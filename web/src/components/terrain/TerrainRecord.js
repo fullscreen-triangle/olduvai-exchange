@@ -1,5 +1,7 @@
 import dynamic from "next/dynamic";
+import { useMemo } from "react";
 
+import { SoilBelow, soilLayers, useSoil } from "@/components/terrain/Soil";
 import { BAND_M, FLOOR, summaryOf } from "@/lib/gdt/record";
 
 // ⚠️ In the browser only: the drawing is WebGL, and three.js reaches for `window` on import.
@@ -25,6 +27,11 @@ const TerrainCells = dynamic(() => import("@/components/terrain/TerrainCells"), 
  * where it is wider than the difference between neighbouring cells, the extension does not
  * decide which way a cell drains, and says so.
  *
+ * # Below the surface
+ *
+ * Terrain is the ground as a body. Under the drawing the page sets out the soil of the same
+ * cells from two maps (`Soil.js`), and the drawing can be coloured by any soil property.
+ *
  * `data` is the answer of `/api/sources/copernicus-glo30`.
  */
 export default function TerrainRecord({ data }) {
@@ -34,10 +41,15 @@ export default function TerrainRecord({ data }) {
   const settled = s.receiver + s.pit;
   const inner = settled + s.undecided;
   const edge = 2 * (s.rows + s.cols) - 4;
+  // What lies below the cells: two soil maps, read for the same ground (`Soil.js`).
+  const soil = useSoil(data.at);
+  const layers = useMemo(() => soilLayers(soil.cells.data), [soil.cells.data]);
 
   return (
     <div>
-      <TerrainCells terrain={terrain} place={data.at} />
+      <TerrainCells terrain={terrain} place={data.at} layers={layers} layersLabel="soil" />
+
+      <SoilBelow soil={soil} />
 
       <h2 className="x-h2" style={{ marginTop: "1.4rem" }}>What the drawing rests on</h2>
       <dl className="x-facts">

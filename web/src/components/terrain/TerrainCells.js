@@ -40,15 +40,35 @@ const MODES = [
   ["drainage", "drainage"],
 ];
 
+const NO_LAYERS = Object.freeze([]);
+// More layers than this are offered in a list, not as buttons.
+const MANY = 5;
+
 const GROUND_WORD = { index: "measured", icon: "computed or filled in", symbol: "declared" };
 
-export default function TerrainCells({ terrain, place }) {
+const UNREAD = hex("#5a5a5a");
+
+/**
+ * `layers` lets something read on the same cells be drawn on them: a satellite capture, a
+ * prediction, the cells a prediction missed. A layer is `{id, label, level, colorOf(cell),
+ * sayOf(cell), legend: [{color, text}]}`; `colorOf` gives a CSS colour or `null` for a cell
+ * the layer has nothing for, which is drawn grey. The boxes keep the terrain's heights: a
+ * layer changes what a box is coloured by and nothing else.
+ */
+export default function TerrainCells({ terrain, place, layers = NO_LAYERS, initial = null, layersLabel = "also" }) {
   const theme = useTheme();
   const scene = useMemo(() => sceneOf(terrain), [terrain]);
   const summary = useMemo(() => summaryOf(terrain), [terrain]);
   const surface = scene.surfaces[0];
-  const [levelAt, setLevelAt] = useState(scene.show?.level ?? 0);
-  const [mode, setMode] = useState(scene.show?.mode ?? "band");
+  const [levelAt, setLevelAt] = useState(initial?.level ?? scene.show?.level ?? 0);
+  const [mode, setMode] = useState(initial?.mode ?? scene.show?.mode ?? "band");
+  const layer = layers.find((l) => l.id === mode) ?? null;
+  const choose = (l) => {
+    setMode(l.id);
+    setLevelAt(l.level);
+    setPicked(null);
+    setTip(null);
+  };
   const [relief, setRelief] = useState(1);
   const [tip, setTip] = useState(null);
   const [picked, setPicked] = useState(null);
@@ -56,8 +76,8 @@ export default function TerrainCells({ terrain, place }) {
   const aspect = useMemo(() => aspectOf(scene), [scene]);
   const level = surface.levels[Math.min(levelAt, surface.levels.length - 1)];
   const drawing = useMemo(
-    () => drawingOf(scene, { surface: surface.name, level: Math.min(levelAt, surface.levels.length - 1), mode, exaggeration: relief, aspect, ramp: RAMP }),
-    [scene, surface, levelAt, mode, relief, aspect]
+    () => drawingOf(scene, { surface: surface.name, level: Math.min(levelAt, surface.levels.length - 1), mode: layer ? "band" : mode, exaggeration: relief, aspect, ramp: RAMP }),
+    [scene, surface, levelAt, mode, layer, relief, aspect]
   );
 
   const metres = floorMetres(scene.floor);
@@ -72,8 +92,13 @@ export default function TerrainCells({ terrain, place }) {
       d: box.d * s,
       color: box.color,
     });
-    return { solid: drawing.solid.map(at), band: drawing.band.map(at), outline: drawing.outline.map(at), marks: drawing.marks.map(at) };
-  }, [drawing, s]);
+    const painted = (box) => {
+      const css = layer.colorOf(box.cell);
+      return { ...at(box), color: css ? hex(css) : UNREAD };
+    };
+    const own = layer && layer.level === Math.min(levelAt, surface.levels.length - 1);
+    return { solid: drawing.solid.map(own ? painted : at), band: drawing.band.map(own ? painted : at), outline: drawing.outline.map(at), marks: own ? [] : drawing.marks.map(at) };
+  }, [drawing, s, layer, levelAt, surface]);
 
   // Where the profile's place falls on the grid, and how high its cell stands in the drawing.
   const pin = useMemo(() => {
@@ -100,7 +125,11 @@ export default function TerrainCells({ terrain, place }) {
     const [lo, hi] = [(cell.interval[0] / cell.cells) * metres, (cell.interval[1] / cell.cells) * metres];
     return ` That is ${num(lo)} to ${num(hi)} m${cell.cells > 1 ? " as a mean" : ""}.`;
   };
-  const say = (cell) => `${describe(cell, surface.unit)}.${inMetres(cell)}${cell.ground ? ` Its height was ${GROUND_WORD[cell.ground] ?? cell.ground}.` : ""}`;
+  const sayGround = (cell) => `${describe(cell, surface.unit)}.${inMetres(cell)}${cell.ground ? ` Its height was ${GROUND_WORD[cell.ground] ?? cell.ground}.` : ""}`;
+  const say = (cell) => {
+    const more = layer && layer.level === Math.min(levelAt, surface.levels.length - 1) ? layer.sayOf(level.cells.indexOf(cell)) : null;
+    return more ? `${more} ${sayGround(cell)}` : sayGround(cell);
+  };
 
   const hover = (list) => (index, event) => {
     const cell = index >= 0 ? level.cells[list[index]?.cell] : null;
@@ -131,7 +160,35 @@ export default function TerrainCells({ terrain, place }) {
               {label}
             </button>
           ))}
+          {layers.length <= MANY &&
+            layers.map((l) => (
+              <button key={l.id} type="button" className={`x-btn ${mode === l.id ? "on" : ""}`} aria-pressed={mode === l.id} onClick={() => choose(l)}>
+                {l.label}
+              </button>
+            ))}
         </span>
+        {layers.length > MANY && (
+          <label className="x-toggle">
+            {layersLabel}
+            <select
+              className="x-in"
+              style={{ width: "auto" }}
+              value={layer ? layer.id : ""}
+              onChange={(e) => {
+                const l = layers.find((x) => x.id === e.target.value);
+                if (l) choose(l);
+                else setMode("band");
+              }}
+            >
+              <option value="">none</option>
+              {layers.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <span className="x-seg" role="group" aria-label="How tall the relief is drawn">
           {[0.5, 1, 2].map((f) => (
             <button key={f} type="button" className={`x-btn ${relief === f ? "on" : ""}`} aria-pressed={relief === f} onClick={() => setRelief(f)}>
@@ -172,6 +229,16 @@ export default function TerrainCells({ terrain, place }) {
         )}
         <span className="x-scene-note">drag to turn · scroll or pinch to zoom · N is north · point at a box for its cell</span>
       </div>
+
+      {layer && (
+        <div className="x-legend" data-layer={layer.id}>
+          {layer.legend.map((e) => (
+            <span key={e.text}><i style={{ background: e.color }} />{e.text}</span>
+          ))}
+          <span><i style={{ background: "#5a5a5a" }} />nothing for this cell</span>
+          {layer.level !== Math.min(levelAt, surface.levels.length - 1) && <span>shown on the {surface.levels[layer.level].rows} × {surface.levels[layer.level].cols} cells only</span>}
+        </div>
+      )}
 
       <div className="x-legend">
         {mode === "band" && (

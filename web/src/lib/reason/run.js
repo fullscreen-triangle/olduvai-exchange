@@ -22,6 +22,7 @@
  * with the engine's own sentence. Nothing here fills in a number of its own.
  */
 
+import { CYCLE_TOOLS, deriveCycle } from "./cycles.js";
 import { digest, latestEvent, readingMeasure, sameTimeOfYear, totalMeasure, totalOver, valueAt, yearsAlike } from "./series.js";
 
 /**
@@ -37,13 +38,64 @@ export async function readAll(extension, read, onProgress = () => {}) {
   await Promise.all(
     reading.map(async (s) => {
       try {
-        series[s.slot] = await read(s.binding.dataset, place, s.window, (done, total) => onProgress(s.slot, done, total));
+        const ids = s.binding.datasets ?? [s.binding.dataset];
+        if (ids.length === 1) {
+          series[s.slot] = await read(ids[0], place, s.window, (done, total) => onProgress(s.slot, done, total));
+          return;
+        }
+        // Every dataset that covers the slot: read each, and keep them apart as well as joined.
+        const progress = ids.map(() => [0, 0]);
+        const parts = await Promise.all(
+          ids.map((id, i) =>
+            read(id, place, s.window, (done, total) => {
+              progress[i] = [done, total];
+              onProgress(s.slot, progress.reduce((n, p) => n + p[0], 0), progress.reduce((n, p) => n + p[1], 0));
+            })
+          )
+        );
+        series[s.slot] = joined(parts);
       } catch (e) {
         failed[s.slot] = String(e?.message ?? e);
       }
     })
   );
-  return { series, failed };
+  return { series, failed, made: {} };
+}
+
+/**
+ * Several datasets' readings of one variable as one series, in order of date, with each
+ * dataset's own series kept under `parts`. A row gains its dataset as a last element.
+ * ⚠️ The joined series is as late as its latest part, so nothing is counted as known before
+ * every part would have had it.
+ */
+export function joined(parts) {
+  const rows = parts.flatMap((p) => p.rows.map((r) => [...r, p.dataset])).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const dropped = {};
+  for (const p of parts) for (const [k, v] of Object.entries(p.dropped ?? {})) dropped[k] = (dropped[k] ?? 0) + v;
+  return {
+    dataset: parts.map((p) => p.dataset).join("+"),
+    variable: parts[0].variable,
+    unit: parts[0].unit,
+    period_days: Math.max(...parts.map((p) => p.period_days)),
+    lag_days: Math.max(...parts.map((p) => p.lag_days ?? 0)),
+    rows,
+    dropped,
+    cell: parts[0].cell ?? null,
+    parts: Object.fromEntries(parts.map((p) => [p.dataset, p])),
+  };
+}
+
+/** The decisions engine's `reference-class` at one error budget, as `values → {low, high} | null`. */
+export function estimator(dcs, alpha) {
+  if (!dcs) return null;
+  return (values) => {
+    try {
+      const out = dcs.referenceClass({ past: values, alpha });
+      return out.estimate ? { low: out.estimate.low, high: out.estimate.high } : null;
+    } catch {
+      return null;
+    }
+  };
 }
 
 const fewestMemo = new WeakMap();
@@ -67,9 +119,14 @@ const open = (needs, more = {}) => ({ status: "open", needs, ...more });
  * `series` is `readAll`'s; `failed` its failures; `dcs` the wrapped decisions engine or
  * `null`. Returns `{slots: {name: filled}, target}`.
  */
-export function answer(reason, extension, { series, failed = {} }, asOf, params, dcs) {
+export function answer(reason, extension, read, asOf, params, dcs) {
+  const { series, failed = {} } = read;
+  // What the cycle tools make that is too large for a slot (`cycles.js`).
+  read.made ??= {};
+  const made = read.made;
+  const estimate = estimator(dcs, params.alpha);
   const slots = {};
-  const target = sameDay(asOf, params.horizon_days);
+  let target = params.horizon_days != null ? sameDay(asOf, params.horizon_days) : null;
 
   for (const s of extension.slots) {
     if (s.status === "open") {
@@ -86,7 +143,7 @@ export function answer(reason, extension, { series, failed = {} }, asOf, params,
     if (s.role === "reading") {
       const got = series[s.slot];
       slots[s.slot] = got
-        ? { status: "read", dataset: got.dataset, ...digest(got), dropped: got.dropped ?? {}, cell: got.cell ?? null }
+        ? { status: "read", dataset: got.dataset, ...digest(got), dropped: got.dropped ?? {}, cell: got.cell ?? null, ...(got.summary ?? {}) }
         : open(`the readings of ${s.binding.dataset}: ${failed[s.slot] ?? "they were not read"}`);
       continue;
     }
@@ -97,8 +154,12 @@ export function answer(reason, extension, { series, failed = {} }, asOf, params,
       slots[s.slot] = open(`\`${blocked}\`, which is open`, { blocked_by: blocked });
       continue;
     }
-    slots[s.slot] = derive(s, slots, series, asOf, params, dcs);
+    slots[s.slot] = CYCLE_TOOLS.includes(s.binding.tool)
+      ? deriveCycle(s, { slots, series, made, asOf, params, estimate })
+      : derive(s, slots, series, asOf, params, dcs);
   }
+  // A reason about a capture has no horizon of its own: its target is the day the capture is due.
+  if (reason.goal.kind === "capture") target = slots[reason.goal.among[0]]?.due?.slice(0, 10) ?? null;
   return { slots, target };
 }
 

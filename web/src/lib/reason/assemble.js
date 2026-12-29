@@ -68,7 +68,8 @@ export function assemble(reason, { place, asOf, params, gdw, datasets = DATASETS
         return { ...base, variable: s.variable, window, status: "open", needs: "an answer from `covering`", sentence: out.refused };
       }
       const covering = out.values.covering;
-      const readable = covering.map((id) => datasets.find((d) => d.id === id)).find((d) => d?.reader);
+      const readers = covering.map((id) => datasets.find((d) => d.id === id)).filter((d) => d?.reader);
+      const readable = readers[0];
       if (!covering.length) {
         return { ...base, variable: s.variable, window, covering, status: "open", needs: `a dataset in the catalogue that covers this place and window for ${s.variable}` };
       }
@@ -81,13 +82,22 @@ export function assemble(reason, { place, asOf, params, gdw, datasets = DATASETS
         window,
         covering,
         status: "bound",
-        binding: { kind: "dataset", dataset: readable.id, entry: "geodcat-ap-plus-consumer", chosen_by: "geodcat-ap-plus-weather.covering" },
+        // ⭐ A slot that says `all` takes every dataset that covers it and can be read, not the
+        // first: two satellites reading the same quantity at different hours are two samples
+        // of one cycle, and choosing one would throw the other away.
+        binding: {
+          kind: "dataset",
+          dataset: readable.id,
+          ...(s.all && readers.length > 1 ? { datasets: readers.map((d) => d.id) } : {}),
+          entry: "geodcat-ap-plus-consumer",
+          chosen_by: "geodcat-ap-plus-weather.covering",
+        },
       };
     }
 
     // derived, estimated
     const found = findTool(s.tool);
-    const inputs = { takes: s.takes, with: s.with ?? {} };
+    const inputs = { takes: s.takes, with: s.with ?? {}, ...(s.uses ? { uses: s.uses } : {}) };
     if (!found) {
       const owner = declaredBy(s.tool);
       return {
@@ -99,6 +109,11 @@ export function assemble(reason, { place, asOf, params, gdw, datasets = DATASETS
       };
     }
     used.set(`${found.entry.id}.${found.tool.name}`, { entry: found.entry.id, ...found.tool });
+    // A tool of the exchange that asks an engine for its bands brings that engine's tool in.
+    for (const asked of found.tool.asks ?? []) {
+      const a = findTool(asked);
+      if (a) used.set(`${a.entry.id}.${a.tool.name}`, { entry: a.entry.id, ...a.tool });
+    }
     return { ...base, ...inputs, class: s.class ?? null, status: "bound", binding: { kind: "tool", entry: found.entry.id, tool: found.tool.name } };
   });
 
@@ -113,7 +128,7 @@ export function assemble(reason, { place, asOf, params, gdw, datasets = DATASETS
     kept: false,
     slots,
     tools: [...used.values()],
-    datasets: [...new Set(slots.filter((s) => s.binding?.kind === "dataset").map((s) => s.binding.dataset))],
+    datasets: [...new Set(slots.filter((s) => s.binding?.kind === "dataset").flatMap((s) => s.binding.datasets ?? [s.binding.dataset]))],
     entries: EXTENSIONS.filter((e) => [...used.values()].some((t) => t.entry === e.id) || (e.id === "geodcat-ap-plus-consumer" && slots.some((s) => s.binding?.kind === "dataset"))).map((e) => e.id),
   };
 }
@@ -156,8 +171,8 @@ export function artText(extension) {
     let how;
     if (s.status === "open") how = `open needs "${s.needs.replace(/"/g, "'")}"`;
     else if (s.binding.kind === "stated") how = `stated by ${s.binding.by}`;
-    else if (s.binding.kind === "dataset") how = `stated by dataset ${ident(s.binding.dataset)} chosen by covering`;
-    else how = `derived by ${ident(s.binding.tool)}(${[...Object.values(s.takes), ...Object.entries(s.with ?? {}).map(([k, v]) => `${k}=${v}`)].join(", ")})`;
+    else if (s.binding.kind === "dataset") how = `stated by dataset ${(s.binding.datasets ?? [s.binding.dataset]).map(ident).join(" and ")} chosen by covering`;
+    else how = `derived by ${ident(s.binding.tool)}(${[...Object.values(s.takes), ...Object.values(s.uses ?? {}).map((v) => `${v}?`), ...Object.entries(s.with ?? {}).map(([k, v]) => `${k}=${v}`)].join(", ")})`;
     out.push(`  slot ${name} : ${how}${unit}${s.optional ? " optional" : ""}`);
   }
   out.push("}");

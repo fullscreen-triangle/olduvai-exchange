@@ -92,9 +92,9 @@ export const ITEMS = Object.freeze({
     key: "reasons",
     label: "Reasons",
     band: "decision",
-    question: "What will the vegetation on this ground be doing, and how far can that be trusted?",
+    question: "What will the vegetation on this ground be doing, where does its season stand, and how far can either be trusted?",
     method:
-      "The exchange generates a reason for the profile and writes it as slots. Each slot is bound through the registry: a reading to a catalogued dataset the weather extension's covering tool says covers the place, an estimate to the decisions engine. The answer is an interval from past years, asked again of every past day and compared with what was then read; the verdict is the narrowest interval that kept its error budget.",
+      "The exchange generates reasons for the profile and writes each as slots. Each slot is bound through the registry: a reading to a catalogued dataset the weather extension's covering tool says covers the place, an estimate to the decisions engine, a cycle to the exchange's own arithmetic. An answer is held to the past before it is given: an interval is asked again of every past day, and a reading of the season is set against the count in every earlier season.",
     reads: ["place"],
     layer: null,
   },

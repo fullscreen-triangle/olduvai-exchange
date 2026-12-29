@@ -1,6 +1,8 @@
 import { fail, methodNotAllowed, notImplemented } from "@/lib/api/upstream";
 import { requireAccount } from "@/lib/api/session";
 import { ENGINE_BUILD, readTerrain } from "@/lib/api/gdt";
+import { FIRST_DAY, MAX_DAYS, readCaptures } from "@/lib/api/sentinel2";
+import { readSoilCells, readSoilColumn } from "@/lib/api/soil";
 import { MODIS, readArchive, readModisYear } from "@/lib/api/sources";
 import { parsePlaceParam } from "@/lib/profile/store";
 import { dataset as datasetOf } from "@/lib/registry/catalogue";
@@ -12,10 +14,14 @@ import { dataset as datasetOf } from "@/lib/registry/catalogue";
  *   GET /api/sources/mcd64a1?at=lat,lon&year=2016
  *   GET /api/sources/open-meteo-archive?at=lat,lon&from=2000-01-01&to=2026-12-20
  *   GET /api/sources/copernicus-glo30?at=lat,lon
+ *   GET /api/sources/sentinel-2-l2a?at=lat,lon&from=2026-10-01&to=2026-12-29
+ *   GET /api/sources/isdasoil?at=lat,lon
+ *   GET /api/sources/soilgrids?at=lat,lon
  *
- * The first three give rows of readings. The last gives a terrain record: the elevation model
+ * The first three give rows of readings. The fourth gives a terrain record: the elevation model
  * is read by the terrain extension, started as a program (`lib/api/gdt.js`), and what comes
- * back is its answer for a window of cells around the place.
+ * back is its answer for a window of cells around the place. The fifth gives satellite
+ * captures of that same window, each summed into the terrain's cells (`lib/api/sentinel2.js`).
  *
  * A dataset is asked for by its id in `lib/registry/catalogue.js`. One with no reader is
  * refused by name: it is registered, and reading it is not built.
@@ -53,6 +59,8 @@ export default async function handler(req, res) {
   if (!place) return fail(res, 422, "bad_place", '`at` must be a latitude and a longitude ("lat,lon").');
 
   if (record.reader === "terrain-engine") return terrain(res, { id, record, place, declaration });
+  if (record.reader === "s2-cells") return captures(req, res, { id, record, place, declaration });
+  if (record.reader === "soil-cells" || record.reader === "soil-column") return soil(res, { id, record, place, declaration });
 
   let got;
   let asked;
@@ -98,6 +106,74 @@ export default async function handler(req, res) {
       dropped: got.dropped,
       kept: got.kept,
       declaration: { ...declaration, centre: { ...place, declared: true, sigma_m: null } },
+    },
+  });
+}
+
+/** Soil at a place: the 30 m maps summed into the terrain's cells, or the column to 2 m. */
+async function soil(res, { id, record, place, declaration }) {
+  const cells = record.reader === "soil-cells";
+  const got = cells ? await readSoilCells(place) : await readSoilColumn(place);
+  if (!got.ok) {
+    return notImplemented(res, {
+      blockedBy: TERRAIN_GATE[got.blockedBy] ?? "upstream-unreachable",
+      upstream: got.reason,
+      note: `${record.publisher} could not be read (${got.reason}).`,
+      declaration,
+    });
+  }
+  const variable = record.provides[0];
+  const { ok, ...rest } = got;
+  return res.status(200).json({
+    ok: true,
+    data: {
+      dataset: id,
+      variable,
+      unit: record.carries[variable].unit,
+      at: place,
+      ...rest,
+      // ⭐ Said with the readings, not only in the catalogue: these are a model's predictions.
+      basis: "computed",
+      declaration: { ...declaration, centre: { ...place, declared: true, sigma_m: null } },
+    },
+  });
+}
+
+/** The captures of a place over a stretch of days, summed into the terrain's cells. */
+async function captures(req, res, { id, record, place, declaration }) {
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const from = String(req.query.from ?? "");
+  const to = String(req.query.to ?? "");
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000;
+  if (!day.test(from) || !day.test(to) || !(days >= 0) || days >= MAX_DAYS || from < FIRST_DAY) {
+    return fail(res, 422, "bad_window", `\`from\` and \`to\` must be dates (YYYY-MM-DD), in order, at most ${MAX_DAYS} days apart, from ${FIRST_DAY} on.`);
+  }
+  const got = await readCaptures(place, from, to);
+  if (!got.ok) {
+    return notImplemented(res, {
+      blockedBy: TERRAIN_GATE[got.blockedBy] ?? "upstream-unreachable",
+      upstream: got.reason,
+      note: got.blockedBy === "upstream-unreachable" ? `The catalogue of captures did not answer (${got.reason}). Nothing is known to be wrong with the captures; they could not be listed.` : got.reason,
+      declaration,
+    });
+  }
+  const variable = record.provides[0];
+  return res.status(200).json({
+    ok: true,
+    data: {
+      dataset: id,
+      variable,
+      unit: record.carries[variable].unit,
+      period_days: record.period_days,
+      at: place,
+      asked: { from, to },
+      grid: got.grid,
+      tile: got.tile,
+      captures: got.captures,
+      failed: got.failed,
+      kept: got.kept,
+      notice: record.notice ?? null,
+      declaration: { ...declaration, readings_count: got.captures.length, centre: { ...place, declared: true, sigma_m: null } },
     },
   });
 }
