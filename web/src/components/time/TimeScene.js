@@ -202,7 +202,9 @@ export default function TimeScene({ out, place, placeName }) {
                     <tr key={t.id}>
                       <td>{t.label}</td>
                       <td className="x-num">{t.period_minutes.toFixed(1)} min</td>
-                      <td>{t.elements.fetched_at.slice(0, 16).replace("T", " ")} UTC</td>
+                      <td>
+                        {t.elements.fetched_at.slice(0, 16).replace("T", " ")} UTC, from {t.elements.source}
+                      </td>
                       <td className="x-num">{Math.abs(t.age_days.to).toFixed(1)} d at the end</td>
                       <td><span className={t.fresh ? "x-yes" : "x-no"}>{String(t.fresh)}</span></td>
                       <td className="x-num">
@@ -215,7 +217,7 @@ export default function TimeScene({ out, place, placeName }) {
             </table>
           </div>
           <p className="x-muted x-small">
-            Orbits are computed by the exchange&apos;s engine from each satellite&apos;s public elements, fetched from Celestrak; the two lines are kept with every track, so a
+            Orbits are computed by the exchange&apos;s engine from each satellite&apos;s public elements; the two lines are kept with every track, so a
             position can be redone. The drawing joins one sample a minute with a curve; the samples are the computation. The surface is{" "}
             {state.mapbox ? "the map service's satellite imagery over " : ""}the natural-earth picture shipped with Cesium{state.ion ? ", on Cesium ion's terrain" : ", on a smooth ellipsoid"}.
             {state.failed.length ? ` Not drawn: ${state.failed.map((f) => `${f.id} (${f.reason})`).join("; ")}.` : ""}

@@ -5,8 +5,9 @@
  *
  * A satellite's orbit is published as two lines of numbers (an element set). Anyone can
  * fetch them, and anyone with the same lines and the same instant gets the same position.
- * So nothing here takes a position from somebody's globe: the lines are fetched from
- * Celestrak, which republishes the tracking network's catalogue, and handed with the
+ * So nothing here takes a position from somebody's globe: the lines are fetched from a
+ * public republisher of the tracking network's catalogue (the SatNOGS database, or
+ * Celestrak), and handed with the
  * instants to `olduvai-server`, whose `olduvai_core::orbit` does the propagation
  * (`POST /v1/orbit/track`). The lines travel with the answer, so a reader can redo it.
  *
@@ -24,6 +25,7 @@ import { HALF_DAY_MS, keep, kept } from "./sources.js";
 import { forward } from "./upstream.js";
 
 export const ELEMENTS = "https://celestrak.org/NORAD/elements/gp.php";
+export const SATNOGS = "https://db.satnogs.org/api/tle/";
 
 /** The satellites a scene may show: catalogue number, and the name its elements must carry. */
 export const SATELLITES = Object.freeze({
@@ -49,26 +51,57 @@ export function elementsIn(text, { norad, name }) {
   return { name: title.trim(), line1, line2 };
 }
 
-/** The current elements of one satellite: `{ok, name, line1, line2, fetched_at, kept}`. */
+/** The element set in a SatNOGS answer (`[{tle0, tle1, tle2, tle_source}]`), checked the same way. */
+export function elementsInSatnogs(body, sat) {
+  const first = Array.isArray(body) ? body[0] : null;
+  if (!first || typeof first.tle1 !== "string" || typeof first.tle2 !== "string") throw new Error("the database answered without an element set");
+  const el = elementsIn(`${String(first.tle0 ?? "").replace(/^0\s+/, "")}\n${first.tle1}\n${first.tle2}`, sat);
+  return { ...el, origin: typeof first.tle_source === "string" ? first.tle_source : null };
+}
+
+/**
+ * Where elements are asked for, in order. ⚠️ Two, because the first place tried on
+ * 2026-12-29, Celestrak, does not answer the server this exchange runs on at all (it
+ * answers a desk machine at once; it is known to turn some hosting networks away). The
+ * SatNOGS database republishes the same tracking-network elements and answers it.
+ */
+const SOURCES = Object.freeze([
+  { name: "SatNOGS DB", url: (n) => `${SATNOGS}?norad_cat_id=${n}&format=json`, accept: "application/json", read: async (r, sat) => elementsInSatnogs(await r.json(), sat) },
+  { name: "Celestrak", url: (n) => `${ELEMENTS}?CATNR=${n}&FORMAT=3LE`, accept: "text/plain", read: async (r, sat) => elementsIn(await r.text(), sat) },
+]);
+
+async function ask(source, sat) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const r = await fetch(source.url(sat.norad), { headers: { accept: source.accept }, signal: controller.signal });
+    if (!r.ok) return { ok: false, reason: `${source.name}: HTTP ${r.status}` };
+    return { ok: true, value: { ...(await source.read(r, sat)), source: source.name } };
+  } catch (e) {
+    return { ok: false, reason: `${source.name}: ${e?.name === "AbortError" ? "timed out" : String(e?.message ?? e).slice(0, 120)}` };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The current elements of one satellite: `{ok, name, line1, line2, source, fetched_at, kept}`. */
 export async function readElements(id) {
   const sat = SATELLITES[id];
   if (!sat) return { ok: false, reason: `no satellite "${id}" is in the table` };
   const key = `elements-${sat.norad}`;
   const had = await kept(key, HALF_DAY_MS);
   if (had) return { ok: true, ...had, kept: true };
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
-  try {
-    const r = await fetch(`${ELEMENTS}?CATNR=${sat.norad}&FORMAT=3LE`, { headers: { accept: "text/plain" }, signal: controller.signal });
-    if (!r.ok) return { ok: false, reason: `HTTP ${r.status}` };
-    const value = { ...elementsIn(await r.text(), sat), fetched_at: new Date().toISOString() };
-    await keep(key, value);
-    return { ok: true, ...value, kept: false };
-  } catch (e) {
-    return { ok: false, reason: e?.name === "AbortError" ? "timed out" : String(e?.message ?? e).slice(0, 160) };
-  } finally {
-    clearTimeout(timer);
+  const reasons = [];
+  for (const source of SOURCES) {
+    const got = await ask(source, sat);
+    if (got.ok) {
+      const value = { ...got.value, fetched_at: new Date().toISOString() };
+      await keep(key, value);
+      return { ok: true, ...value, kept: false };
+    }
+    reasons.push(got.reason);
   }
+  return { ok: false, reason: reasons.join("; ") };
 }
 
 /**
@@ -85,5 +118,5 @@ export async function readTrack(id, { from_unix, to_unix, step_s, place = null }
     timeoutMs: 20000,
   });
   if (!got.ok) return { ok: false, id, reason: got.data?.detail ?? got.reason ?? `the engine answered ${got.status}` };
-  return { ok: true, id, label: SATELLITES[id].label, elements: { name: el.name, line1: el.line1, line2: el.line2, fetched_at: el.fetched_at }, ...got.data };
+  return { ok: true, id, label: SATELLITES[id].label, elements: { name: el.name, line1: el.line1, line2: el.line2, source: el.source, origin: el.origin ?? null, fetched_at: el.fetched_at }, ...got.data };
 }

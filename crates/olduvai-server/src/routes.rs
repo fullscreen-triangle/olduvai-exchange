@@ -1391,13 +1391,14 @@ mod tests {
         assert_eq!(samples.len(), 101);
         assert_eq!(samples[0][0], DAY);
         assert_eq!(samples[100][0], DAY + 6000.0);
-        // A sun-synchronous orbit at about 705 km: every sample is in that shell, and in a
-        // little over one turn the track reaches both high latitudes.
+        // A sun-synchronous orbit near 700 km (Terra has been let down a little from its 705):
+        // every sample is in that shell, and in a little over one turn the track reaches both
+        // high latitudes.
         let mut north = f64::MIN;
         let mut south = f64::MAX;
         for s in samples {
             let alt = s[3].as_f64().unwrap();
-            assert!((690.0..730.0).contains(&alt), "altitude {alt}");
+            assert!((670.0..740.0).contains(&alt), "altitude {alt}");
             north = north.max(s[1].as_f64().unwrap());
             south = south.min(s[1].as_f64().unwrap());
         }

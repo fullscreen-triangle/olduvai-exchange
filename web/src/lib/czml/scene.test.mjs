@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { SATELLITES, elementsIn } from "../api/orbit.js";
+import { SATELLITES, elementsIn, elementsInSatnogs } from "../api/orbit.js";
 import { capturePacket, documentPacket, groundPacket, historyPart, predictionPart, satellitePacket, stepsOf } from "./scene.js";
 
 const TERRA = ["TERRA                   ", "1 25994U 99068A   26362.96643583  .00000180  00000+0  44159-4 0  9999", "2 25994  97.9204  44.5723 0005729 127.2829 352.8263 14.62737889438055"].join("\r\n");
@@ -19,6 +19,11 @@ test("elements are taken only when they are the satellite that was asked for", (
   assert.throws(() => elementsIn(TERRA.replace("TERRA", "DEBRIS"), SATELLITES.terra), /names object 25994 "DEBRIS", not TERRA/);
   assert.throws(() => elementsIn("No GP data found", SATELLITES.terra), /without an element set/);
   assert.throws(() => elementsIn("TERRA\nx\ny", SATELLITES.terra), /not two element lines/);
+  // The database's own shape: a list, the name behind a leading zero, and where it had them from.
+  const db = [{ tle0: "0 TERRA", tle1: el.line1, tle2: el.line2, tle_source: "Space-Track.org", norad_cat_id: 25994 }];
+  assert.deepEqual(elementsInSatnogs(db, SATELLITES.terra), { name: "TERRA", line1: el.line1, line2: el.line2, origin: "Space-Track.org" });
+  assert.throws(() => elementsInSatnogs([], SATELLITES.terra), /without an element set/);
+  assert.throws(() => elementsInSatnogs(db, SATELLITES.aqua), /not 27424/);
   for (const [id, s] of Object.entries(SATELLITES)) assert.ok(Number.isInteger(s.norad) && s.name === s.name.toUpperCase() && s.label, id);
 });
 

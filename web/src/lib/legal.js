@@ -114,6 +114,13 @@ export const PROCESSORS = [
     by: "server",
   },
   {
+    name: "SatNOGS DB (Libre Space Foundation)",
+    hosts: ["db.satnogs.org"],
+    purpose: "The published orbit elements of five Earth-observing satellites, for the time scene on the Predictions page",
+    sent: "The catalogue number of a satellite. Nothing about you or your place",
+    by: "server",
+  },
+  {
     name: "Celestrak",
     hosts: ["celestrak.org"],
     purpose: "The published orbit elements of five Earth-observing satellites, for the time scene on the Predictions page",
