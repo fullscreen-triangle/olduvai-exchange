@@ -21,8 +21,8 @@ import { useRouter } from "next/router";
  * - **Extension**: what was assembled, as a declaration, and the registry it came from.
  * - **Sources**: the catalogue, and which dataset `covering` took for each reading.
  *
- * ⚠️ `ReasonDesk` stays mounted across the tabs, so changing tab does not run the reason
- * again; the tab is in the address so a link reopens it.
+ * ⚠️ The tab and the reason are both in the address, so a change of tab keeps the reason and
+ * a link reopens exactly what was shown.
  */
 
 const HREF = "/dashboard/reasons";
@@ -39,6 +39,9 @@ export default function Page() {
     { id: "sources", label: "Sources" },
   ];
   const tab = tabs.some((t) => t.id === router.query.tab) ? router.query.tab : "report";
+  // The reason shown is in the address, so a tab or a link keeps it.
+  const reason = typeof router.query.reason === "string" ? router.query.reason : null;
+  const query = (id, chosen) => ({ ...(chosen ? { reason: chosen } : {}), ...(id === "report" ? {} : { tab: id }) });
 
   return (
     <DashboardLayout title={item.label}>
@@ -49,9 +52,9 @@ export default function Page() {
         <p className="x-question">{item.question}</p>
         <p className="x-method">{item.method}</p>
 
-        <Tabs tabs={tabs} current={tab} hrefFor={(id) => ({ pathname: HREF, query: id === "report" ? {} : { tab: id } })} />
+        <Tabs tabs={tabs} current={tab} hrefFor={(id) => ({ pathname: HREF, query: query(id, reason) })} />
 
-        <ReasonDesk profile={profile} tab={tab} />
+        <ReasonDesk profile={profile} tab={tab} chosen={reason} onChoose={(id) => router.replace({ pathname: HREF, query: query(tab, id) }, undefined, { shallow: true })} />
 
         <section style={{ marginTop: "2.5rem", borderTop: "1px solid var(--line)", paddingTop: "1.2rem", maxWidth: "46rem" }}>
           <h2 className="x-h2">Ask about this reason</h2>

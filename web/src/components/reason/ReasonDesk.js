@@ -92,9 +92,13 @@ const STATUS_WORDS = {
  * `only` fixes the reason shown (the Predictions page shows one); without it the reader
  * chooses among those that apply.
  */
-export default function ReasonDesk({ profile, tab, only = null }) {
+export default function ReasonDesk({ profile, tab, only = null, chosen: asked = null, onChoose = null }) {
   const applicable = useMemo(() => reasonsFor({ profile }), [profile]);
-  const [reasonId, setReasonId] = useState(null);
+  // ⭐ Which reason is shown lives in the page's address when the page gives one (`chosen`,
+  // `onChoose`), so a change of tab, a reload or a link keeps it. Without one it is kept here.
+  const [own, setOwn] = useState(null);
+  const reasonId = asked ?? own;
+  const setReasonId = (id) => (onChoose ? onChoose(id) : setOwn(id));
   const chosenReason = applicable.find((a) => a.reason.id === (only ?? reasonId)) ?? (only ? null : applicable[0]) ?? null;
   const r = chosenReason?.reason ?? null;
 
