@@ -35,7 +35,7 @@ import { boundsOf } from "@/lib/s2/cells";
  * `out` is the capture run (`made.prediction`), `place` and `placeName` the profile's.
  */
 
-const HOURS_BACK = 36;
+const HOURS_BACK = 34;
 const HOURS_AHEAD = 12;
 const IDS = ["sentinel-2b", "sentinel-2c", "terra", "aqua"];
 const n3 = (x) => (typeof x === "number" ? x.toFixed(3) : "—");
