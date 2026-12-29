@@ -20,8 +20,11 @@ import { fileURLToPath } from "node:url";
 
 import * as gdwGlue from "../../../public/gdw/gdw_wasm.js";
 import * as dcsGlue from "../../../public/dcs/dcs_wasm.js";
+import * as mbiGlue from "../../../public/mbi/microbiology.js";
 import { wrap as wrapGdw } from "../gdw/engine.js";
 import { wrap as wrapDcs } from "../dcs/engine.js";
+import { wrap as wrapMbi } from "../mbi/engine.js";
+import { REACTIONS, networkFor, situationOf } from "../soil/life.js";
 import { catalogueRows, dataset } from "../registry/catalogue.js";
 import { findTool } from "../registry/extensions.js";
 import { artText, assemble } from "./assemble.js";
@@ -36,6 +39,8 @@ gdwGlue.initSync({ module: bytes("../../../public/gdw/gdw_wasm_bg.wasm") });
 dcsGlue.initSync({ module: bytes("../../../public/dcs/dcs_wasm_bg.wasm") });
 const gdw = wrapGdw(gdwGlue);
 const dcs = wrapDcs(dcsGlue);
+mbiGlue.initSync({ module: bytes("../../../public/mbi/microbiology_bg.wasm") });
+const mbi = wrapMbi(mbiGlue);
 
 const TODAY = "2026-12-29";
 const fx = JSON.parse(bytes("./fixtures/skukuza-cycles.json").toString("utf8"));
@@ -82,7 +87,7 @@ function run(id, asOf = TODAY) {
   const all = recorded();
   const series = Object.fromEntries(ext.slots.filter((s) => s.role === "reading").map((s) => [s.slot, all[s.slot]]));
   const read = { series, failed: {} };
-  const a = answer(r, ext, read, asOf, params, dcs);
+  const a = answer(r, ext, read, asOf, params, dcs, { mbi });
   const checked = checkOf(r, ext, read, a.slots, params, dcs);
   return { r, params, ext, read, ...a, checked, verdict: verdictOf(r, a.slots, checked, params) };
 }
@@ -299,7 +304,7 @@ test("asked of an earlier day, the capture that was next has since come, and is 
 });
 
 test("the record of a run holds no cell arrays and can be written down", () => {
-  for (const id of ["season-stage", "next-capture", "ground-below"]) {
+  for (const id of ["season-stage", "next-capture", "ground-below", "soil-life"]) {
     const { r, ext, params, slots, target, verdict: v, checked } = run(id);
     const rec = record({ reason: r, extension: ext, params, slots, target, verdict: v, check: checked, builds: {}, made: "2026-12-29T00:00:00Z" });
     const text = JSON.stringify(rec);
@@ -387,4 +392,93 @@ test("with no probe in the ground the verdict is never answered: it agrees or di
   const b = answer(r, ext, none, TODAY, params, dcs);
   assert.equal(b.slots.wave_below.status, "open");
   assert.equal(verdictOf(r, b.slots, null, params).status, "open");
+});
+
+// ── what the soil's life can make ────────────────────────────────────────────────────────
+
+test("the microbiology core completes the stated steps from what the soil holds, and says by which step first", () => {
+  const { slots, ext, verdict: v, checked } = run("soil-life");
+  const by = Object.fromEntries(ext.slots.map((s) => [s.slot, s]));
+  assert.equal(by.producible.binding.entry, "dcat-ap-plus-microbiology");
+  assert.equal(by.situation.binding.entry, "exchange-cycles");
+  assert.ok(ext.entries.includes("dcat-ap-plus-microbiology"));
+
+  const sit = slots.situation;
+  assert.equal(sit.status, "derived");
+  assert.equal(sit.aerated, true);
+  assert.ok(sit.saturation > 0 && sit.saturation < 0.9);
+  const seed = Object.fromEntries(sit.seeds.map((x) => [x.compound, x]));
+  assert.match(seed.organic_carbon.rests_on, /^11\.6 g\/kg \(3\.5 to 29\.8\) at 0 to 5 cm, by the soil map$/);
+  assert.match(seed.oxygen.rests_on, /^the pores are \d+% full of water, so air reaches in$/);
+  // The fixture holds no 30 m maps: phosphorus is not read, said so, and phosphate is out of reach.
+  assert.equal(seed.extractable_phosphorus.present, false);
+  assert.equal(seed.extractable_phosphorus.rests_on, "not read");
+
+  const now = slots.producible;
+  assert.equal(now.status, "derived");
+  assert.deepEqual(now.can.map((c) => [c.compound, c.generation, c.step]), [
+    ["ammonium", 1, "ammonification"],
+    ["nitrite", 2, "nitritation"],
+    ["nitrate", 3, "nitratation"],
+  ]);
+  assert.deepEqual(now.left_out, ["fermentation", "nitrate-reduction", "nitrite-reduction", "nitrous-oxide-reduction", "methane-from-acetate", "methane-from-hydrogen"]);
+  assert.ok(now.cannot.includes("methane") && now.cannot.includes("phosphate"));
+
+  const wet = slots.producible_flooded;
+  assert.deepEqual(wet.left_out, []);
+  assert.ok(!wet.seeds.includes("oxygen"));
+  assert.deepEqual(wet.can.map((c) => c.compound).sort(), ["acetate", "ammonium", "hydrogen", "methane"]);
+  assert.equal(wet.can.find((c) => c.compound === "methane").generation, 2);
+  assert.ok(wet.cannot.includes("nitrate"), "with no air, nitrate is out of reach");
+
+  assert.equal(v.status, "computed");
+  assert.match(v.sentence, /^This soil holds organic carbon, organic nitrogen, water, oxygen, nitrogen gas and carbon dioxide\./);
+  assert.match(v.sentence, /can make ammonium, nitrite and nitrate, and cannot make/);
+  assert.match(v.sentence, /Were it flooded, so that no air reached in, it could make acetate, hydrogen and methane, and no longer nitrite and nitrate\./);
+  assert.match(v.sentence, /Which organisms live in this soil is not known: no sample was taken/);
+  assert.deepEqual(checked.rows, [], "a closure has no past to be held to");
+});
+
+test("the stated steps are a network the core takes whole, and what oxygen stops is left out only while oxygen is present", () => {
+  const all = networkFor([]);
+  assert.equal(all.network.reactions.length, REACTIONS.length);
+  assert.deepEqual(all.left_out, []);
+  const everything = mbi.scope(all.network, ["organic_carbon", "organic_nitrogen", "water", "oxygen", "dinitrogen", "extractable_phosphorus"]);
+  // With every step in and every seed present, every compound the steps name is reached.
+  const named = new Set(REACTIONS.flatMap((r) => [...r.from, ...r.makes]));
+  for (const c of named) assert.ok(everything.scope.includes(c), `${c} is reached`);
+  assert.equal(everything.witness.nitrate[0], "nitratation");
+  assert.equal(everything.generation.nitrate, 3);
+
+  const aired = networkFor(["oxygen", "organic_carbon"]);
+  assert.equal(aired.left_out.length, 6);
+  assert.ok(aired.network.reactions.every((r) => r.direction === "forward" && typeof r.owner === "string"));
+  for (const r of REACTIONS) assert.ok(r.from.length && r.makes.length && r.by, r.id);
+
+  // Without the core the slot is open and names what it needs.
+  const r = reason("soil-life");
+  const params = paramsOf(r);
+  const ext = assemble(r, { place: PLACE, asOf: TODAY, params, gdw });
+  const got = recorded();
+  const read = { series: { soil_profile: got.soil_profile, soil_weather: got.soil_weather }, failed: {} };
+  const a = answer(r, ext, read, TODAY, params, dcs);
+  assert.equal(a.slots.producible.status, "open");
+  assert.match(a.slots.producible.needs, /microbiology extension's core, which is not loaded/);
+  assert.equal(verdictOf(r, a.slots, null, params).status, "open");
+});
+
+test("the situation says what each seed rests on, and wetness not read is said, not guessed", () => {
+  const column = fx.soil_profile.column;
+  const dry = situationOf({ column });
+  assert.equal(dry.aerated, null);
+  assert.equal(dry.seeds.find((x) => x.compound === "oxygen").present, true);
+  assert.match(dry.seeds.find((x) => x.compound === "oxygen").rests_on, /was not read; air is taken to reach it/);
+  const full = situationOf({ column, moisture: { now: 0.45 } });
+  assert.equal(full.aerated, false);
+  assert.equal(full.seeds.find((x) => x.compound === "dinitrogen").present, false);
+  const flooded = situationOf({ column, flooded: true });
+  assert.equal(flooded.seeds.find((x) => x.compound === "oxygen").present, false);
+  const none = situationOf({ column: [] });
+  assert.equal(none.seeds.find((x) => x.compound === "organic_carbon").present, false);
+  assert.equal(none.seeds.find((x) => x.compound === "organic_carbon").rests_on, "not given by the soil map");
 });

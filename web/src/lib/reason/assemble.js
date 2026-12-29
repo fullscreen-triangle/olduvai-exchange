@@ -96,7 +96,7 @@ export function assemble(reason, { place, asOf, params, gdw, datasets = DATASETS
     }
 
     // derived, estimated
-    const found = findTool(s.tool);
+    const found = findTool(s.tool, s.entry ?? null);
     // `of` and `harmonics` say which column of a derived series a cycle is fitted to, and as
     // how many waves; they are the reason's, and travel with the slot.
     const inputs = { takes: s.takes, with: s.with ?? {}, ...(s.uses ? { uses: s.uses } : {}), ...(s.of ? { of: s.of } : {}), ...(s.harmonics ? { harmonics: s.harmonics } : {}) };

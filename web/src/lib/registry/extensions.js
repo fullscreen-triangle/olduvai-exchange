@@ -117,6 +117,7 @@ export const EXTENSIONS = Object.freeze([
         question: "To which days of earlier seasons does this reading belong, and does the count fall among them?",
       },
       { name: "next-pass", takes: ["series", "as_of"], gives: ["instant"], question: "When is the next capture due, and how well have earlier ones kept the orbit's repeat?" },
+      { name: "soil-situation", takes: ["soil"], gives: ["seeds"], question: "Which compounds does this soil hold on this day, and does air reach into it?" },
       { name: "thermal-diffusivity", takes: ["soil"], gives: ["strata"], question: "How fast does each stratum of this soil pass heat on, and how deep does a day or a year reach in it?" },
       { name: "wave-at-depth", takes: ["soil", "year", "swing", "days", "as_of"], gives: ["wave"], question: "How large and how late are the surface's day and year at each depth below it?" },
       {
@@ -143,6 +144,23 @@ export const EXTENSIONS = Object.freeze([
         takes: ["place", "surface_height"],
         gives: ["ground", "drainage"],
         question: "What does this file of heights settle about the ground around this place, cell by cell?",
+      },
+    ],
+  },
+  {
+    id: "dcat-ap-plus-microbiology",
+    label: "Microbiology",
+    repository: "git.uni-greifswald.de/sachikonyk/dcat-ap-plus-microbiology",
+    mounted: "page",
+    module: "lib/mbi/engine.js",
+    note:
+      "Completes a graph of reactions by computing where a reasoner would chain assertions. Its core, compiled to WebAssembly, gives the scope of a set of compounds in a network: what can be made, in how many steps, by which reaction first. The extension reads models of single organisms; for a soil the exchange states the network (lib/soil/life.js) and supplies the situation from the soil record. Its thermodynamics, its colonies and its circuit run in Python and are not mounted.",
+    tools: [
+      {
+        name: "scope",
+        takes: ["network", "seeds"],
+        gives: ["scope"],
+        question: "From these compounds, which can this network of reactions make, in how many steps, and by which reaction first?",
       },
     ],
   },

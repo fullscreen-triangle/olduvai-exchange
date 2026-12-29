@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { placeParam } from "@/lib/profile/store";
 import { calendarDay } from "@/lib/cycle/season";
 import { LEVEL } from "@/lib/s2/cells";
+import { NAMES, REACTIONS } from "@/lib/soil/life";
 
 /**
  * What a reason about cycles shows beside its verdict.
@@ -656,5 +657,129 @@ export function WaveCheck({ checked }) {
         whatever grows on it. A swing fits when the weather model&apos;s lies inside the band carried down; a peak fits within a week of the band of its delay.
       </p>
     </article>
+  );
+}
+
+// ── what the soil's life can make ────────────────────────────────────────────────────────
+
+const stepsText = (n) => `${n} ${n === 1 ? "step" : "steps"}`;
+
+/**
+ * The situation (what is present, and what each seed rests on), then every compound of the
+ * network: present, makeable (in how many steps, by which step first) or not, as the soil
+ * is on the day and as it would be flooded. Last, the steps themselves, since the answer is
+ * only as good as the network that was stated.
+ */
+export function ScopeViews({ slots }) {
+  const sit = slots.situation;
+  const now = slots.producible;
+  const wet = slots.producible_flooded;
+  if (sit?.status !== "derived" || now?.status !== "derived") return null;
+  const flooded = wet?.status === "derived" ? Object.fromEntries(wet.rows.map((r) => [r.compound, r])) : null;
+  const cell = (r) => {
+    if (!r) return "—";
+    if (r.status === "present") return <span className="x-tag">present</span>;
+    if (r.status === "cannot") return <span className="x-no">cannot be made</span>;
+    return (
+      <>
+        <span className="x-yes">can be made</span> in {stepsText(r.generation)}
+        <div className="x-muted x-small">first by {r.label}; {r.by}</div>
+      </>
+    );
+  };
+  return (
+    <>
+      <section style={{ marginTop: "1.2rem" }} data-view="scope-situation">
+        <h2 className="x-h2">What is present: the situation</h2>
+        <p className="x-muted x-small">
+          Everything below follows from this list. Each compound says what its presence rests on; the soil values are a map&apos;s predictions, not samples.
+        </p>
+        <div className="x-scroll">
+          <table className="x-table" data-scope="seeds">
+            <thead>
+              <tr>
+                <th>compound</th>
+                <th>present</th>
+                <th>rests on</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sit.seeds.map((x) => (
+                <tr key={x.compound}>
+                  <td>{NAMES[x.compound]}</td>
+                  <td><span className={x.present ? "x-yes" : "x-no"}>{x.present ? "yes" : "no"}</span></td>
+                  <td>{x.rests_on}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section style={{ marginTop: "1.2rem" }} data-view="scope-compounds">
+        <h2 className="x-h2">What can be made of it</h2>
+        <p className="x-muted x-small">
+          The scope, as the microbiology extension computes it: a compound can be made when every input of some chain of steps is present. The count is the number
+          of steps from what is present; the step named is the one that first makes it.
+        </p>
+        <div className="x-scroll">
+          <table className="x-table" data-scope="compounds">
+            <thead>
+              <tr>
+                <th>compound</th>
+                <th>as the soil is on the day{sit.aerated === false ? " (no air reaches in)" : ""}</th>
+                {flooded && <th>were it flooded</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {now.rows.map((r) => (
+                <tr key={r.compound}>
+                  <td>{r.name}</td>
+                  <td>{cell(r)}</td>
+                  {flooded && <td>{cell(flooded[r.compound])}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section style={{ marginTop: "1.2rem" }} data-view="scope-network">
+        <h2 className="x-h2">The steps that were stated</h2>
+        <p className="x-muted x-small">
+          The network handed to the extension: {REACTIONS.length} steps soil microbiology describes soils as carrying out, written by the exchange. They are not a
+          model of this soil&apos;s organisms. A step that oxygen stops is left out while air reaches into the soil
+          {now.left_out.length ? ` (${now.left_out.length} are left out on the day)` : ""}; that is the exchange&apos;s doing, since the extension&apos;s network can say a
+          compound is needed but not that one prevents.
+        </p>
+        <div className="x-scroll">
+          <table className="x-table" data-scope="steps">
+            <thead>
+              <tr>
+                <th>step</th>
+                <th>needs</th>
+                <th>makes</th>
+                <th>carried out by</th>
+                <th>on the day</th>
+              </tr>
+            </thead>
+            <tbody>
+              {REACTIONS.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    {r.label}
+                    <div className="x-muted x-small"><code>{r.id}</code></div>
+                  </td>
+                  <td>{r.from.map((c) => NAMES[c]).join(", ")}</td>
+                  <td>{r.makes.map((c) => NAMES[c]).join(", ")}</td>
+                  <td>{r.by}</td>
+                  <td>{now.left_out.includes(r.id) ? <span className="x-muted">left out: oxygen stops it</span> : "in the network"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
   );
 }

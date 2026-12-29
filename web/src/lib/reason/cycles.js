@@ -32,6 +32,8 @@ import { strataHeat, waveBelow } from "../cycle/ground.js";
 import { REPEAT_DAYS, passesOf } from "../cycle/passes.js";
 import { START_SHARE, against, bandOver, calendarDay, dayCycles, dayToDate, daysFitting, lineUp, seasonsOf, startOf, takenOn, timed, widthOf, yearCycle } from "../cycle/season.js";
 import { unpack } from "../s2/cells.js";
+import { NAMES, WATERLOGGED, networkFor, setOut, situationOf } from "../soil/life.js";
+import { unpackFloats } from "../soil/soil.js";
 import { dateOf, dayOf, knownAt } from "./series.js";
 import { verdict } from "./verdict.js";
 
@@ -74,7 +76,7 @@ function samplesOf(series, rows, column = 1) {
 }
 
 /** The tools this file fills. */
-export const CYCLE_TOOLS = Object.freeze(["year-cycle", "day-cycles", "season-start", "count-since", "stage-from-reading", "next-pass", "predict-capture", "thermal-diffusivity", "wave-at-depth"]);
+export const CYCLE_TOOLS = Object.freeze(["year-cycle", "day-cycles", "season-start", "count-since", "stage-from-reading", "next-pass", "predict-capture", "thermal-diffusivity", "wave-at-depth", "soil-situation", "scope"]);
 
 /** The depths, in centimetres, a surface cycle is carried to. */
 export const DEPTHS_CM = Object.freeze([5, 10, 20, 30, 50, 100, 150, 200]);
@@ -379,6 +381,77 @@ export function deriveCycle(s, ctx) {
       surface: { day_swing: r(daySwing, 1), day_peak_hour: days.newest.peak_hour, year_swing: r(year.swing.value, 1), year_peak_day: calendarDay(year.peak.value), mean_K: r(year.mean.value, 1) },
       rows,
       deepest_cm: rows[rows.length - 1].depth_cm,
+    };
+  }
+
+  if (tool === "soil-situation") {
+    const src = series[s.takes.soil];
+    if (!src.column?.length) return open("the soil column, which the soil service did not give");
+    // How wet the top layer runs, from the weather model: on the day asked for, and how
+    // often it has been full enough to shut the air out.
+    const weather = s.uses?.weather ? series[s.uses.weather] : null;
+    let moisture = null;
+    if (weather) {
+      const rows = knownRows(weather, asOf);
+      if (rows.length) {
+        const top = rows.map((r) => r[5]);
+        const density = src.column.find((p) => p.property === "bdod")?.depths[0]?.mid;
+        const porosity = density ? Math.max(0.05, 1 - density / 2.65) : null;
+        moisture = {
+          now: rows[rows.length - 1][5],
+          on: rows[rows.length - 1][0],
+          low: Math.min(...top),
+          high: Math.max(...top),
+          days: rows.length,
+          waterlogged_days: porosity ? top.filter((m) => m / porosity >= WATERLOGGED).length : null,
+          first: rows[0][0],
+        };
+      }
+    }
+    // Extractable phosphorus is on the 30 m maps only: the place's own cell, top 20 cm.
+    const cells = s.uses?.cells ? series[s.uses.cells] : null;
+    let phosphorus = null;
+    const p = cells?.properties?.find((x) => x.id === "phosphorous_extractable" && !x.why)?.depths.find((d) => d.top === 0);
+    if (p && cells.place_cell >= 0) {
+      const at = (text) => unpackFloats(text)[cells.place_cell];
+      const value = at(p.value);
+      if (!Number.isNaN(value)) phosphorus = { value, low: at(p.low), high: at(p.high) };
+    }
+    const sit = situationOf({ column: src.column, moisture, phosphorus });
+    const flooded = situationOf({ column: src.column, moisture, phosphorus, flooded: true });
+    made[s.slot] = { now: sit, flooded, moisture };
+    return {
+      status: "derived",
+      seeds: sit.seeds,
+      aerated: sit.aerated,
+      saturation: sit.saturation == null ? null : Math.round(sit.saturation * 100) / 100,
+      moisture: moisture && { now: moisture.now, on: moisture.on, low: moisture.low, high: moisture.high, days: moisture.days, waterlogged_days: moisture.waterlogged_days, first: moisture.first },
+    };
+  }
+
+  if (tool === "scope") {
+    const mbi = ctx.engines?.mbi;
+    if (!mbi) return open("the microbiology extension's core, which is not loaded");
+    const sit = made[s.takes.situation];
+    const which = s.with?.situation === "flooded" ? sit.flooded : sit.now;
+    const seeds = which.seeds.filter((x) => x.present).map((x) => x.compound);
+    const { network, left_out } = networkFor(seeds);
+    let scope;
+    try {
+      scope = mbi.scope(network, seeds);
+    } catch (e) {
+      return open("a network the microbiology core takes", { sentence: String(e?.message ?? e).slice(0, 200) });
+    }
+    const rows = setOut(scope, seeds);
+    return {
+      status: "derived",
+      basis: "computed",
+      seeds,
+      reactions: network.reactions.length,
+      left_out,
+      can: rows.filter((r) => r.status === "can").map((r) => ({ compound: r.compound, generation: r.generation, step: r.step, by: r.by })),
+      cannot: rows.filter((r) => r.status === "cannot").map((r) => r.compound),
+      rows,
     };
   }
 
@@ -732,6 +805,47 @@ export function waveVerdict(reason, slots, checked) {
     `Set beside a weather model's soil at its ${c.total} depths, the year's swing fits at ${c.swing_fits} and its timing at ${c.peak_fits}. The satellite's surface runs ${Math.abs(c.mean_gap).toFixed(1)} K ${c.mean_gap >= 0 ? "warmer" : "cooler"} than that model's soil on average: it sees the sunlit skin, on clear days only.`
   );
   return { status: all ? "agree" : "differ", slot, sentence: parts.join(" "), needs: [], statements };
+}
+
+const listOf = (names) => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/**
+ * The verdict on what the soil's life can make.
+ *
+ * Like the wave below ground it is never *answered*: it is `computed`, a closure over a
+ * stated network and a supplied situation. The sentence gives the situation first, since
+ * everything follows from it, then what can be made in it and what cannot, then what
+ * flooding would change, and last what is not known.
+ */
+export function scopeVerdict(reason, slots) {
+  const sit = slots.situation;
+  const now = slots[reason.goal.among[0]];
+  const wet = slots[reason.goal.otherwise];
+  const statements = [];
+  if (!sit || sit.status !== "derived" || !now || now.status !== "derived") {
+    return { status: "open", slot: null, sentence: "What this soil's life can make could not be worked out.", needs: [`situation: ${sit?.needs ?? "not assembled"}`, `${reason.goal.among[0]}: ${now?.needs ?? "not assembled"}`], statements };
+  }
+  for (const c of now.can) {
+    statements.push({ slot: c.compound, of: "dcat-ap-plus-microbiology.scope", status: "estimated", fits: true, text: `${NAMES[c.compound]} can be made in ${c.generation} ${c.generation === 1 ? "step" : "steps"}; the step that first makes it is ${c.step}, which ${c.by} carry out` });
+  }
+  const present = sit.seeds.filter((x) => x.present).map((x) => NAMES[x.compound]);
+  const air =
+    sit.aerated == null
+      ? "How wet the soil is was not read, so air is taken to reach into it."
+      : sit.aerated
+        ? `Its pores are ${Math.round(sit.saturation * 100)}% full of water on ${longDate(sit.moisture.on)}, so air reaches in${sit.moisture.waterlogged_days === 0 ? `; on none of the ${sit.moisture.days.toLocaleString("en")} days since ${longDate(sit.moisture.first)} was the top of this soil full enough to shut the air out` : `; it was full enough to shut the air out on ${sit.moisture.waterlogged_days} of ${sit.moisture.days.toLocaleString("en")} days since ${longDate(sit.moisture.first)}`}.`
+        : `Its pores are ${Math.round(sit.saturation * 100)}% full of water on ${longDate(sit.moisture.on)}: air no longer reaches in.`;
+  const parts = [
+    `This soil holds ${listOf(present)}. ${air}`,
+    `From that, the steps soils are known to carry out can make ${listOf(now.can.map((c) => NAMES[c.compound]))}${now.cannot.length ? `, and cannot make ${listOf(now.cannot.map((c) => NAMES[c]))}` : ""}.`,
+  ];
+  if (wet?.status === "derived") {
+    const gained = wet.can.map((c) => c.compound).filter((c) => !now.can.some((x) => x.compound === c) && !now.seeds.includes(c));
+    const lost = now.can.map((c) => c.compound).filter((c) => !wet.can.some((x) => x.compound === c) && !wet.seeds.includes(c));
+    parts.push(`Were it flooded, so that no air reached in, it could make ${gained.length ? listOf(gained.map((c) => NAMES[c])) : "nothing more"}${lost.length ? `, and no longer ${listOf(lost.map((c) => NAMES[c]))}` : ""}.`);
+  }
+  parts.push("Which organisms live in this soil is not known: no sample was taken, and the soil itself is a map's prediction. \"Can make\" says the inputs of some chain of steps are present, and nothing of how fast or how much.");
+  return { status: "computed", slot: reason.goal.among[0], sentence: parts.join(" "), needs: [], statements };
 }
 
 const SATELLITE = { "sentinel-2a": "Sentinel-2A", "sentinel-2b": "Sentinel-2B", "sentinel-2c": "Sentinel-2C" };

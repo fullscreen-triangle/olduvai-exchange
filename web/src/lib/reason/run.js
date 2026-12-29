@@ -117,9 +117,10 @@ const open = (needs, more = {}) => ({ status: "open", needs, ...more });
  * Answer every slot as of `asOf`.
  *
  * `series` is `readAll`'s; `failed` its failures; `dcs` the wrapped decisions engine or
- * `null`. Returns `{slots: {name: filled}, target}`.
+ * `null`; `engines` any other wrapped engine a tool of the reason is an entry's (`mbi`, the
+ * microbiology core). Returns `{slots: {name: filled}, target}`.
  */
-export function answer(reason, extension, read, asOf, params, dcs) {
+export function answer(reason, extension, read, asOf, params, dcs, engines = {}) {
   const { series, failed = {} } = read;
   // What the cycle tools make that is too large for a slot (`cycles.js`).
   read.made ??= {};
@@ -155,7 +156,7 @@ export function answer(reason, extension, read, asOf, params, dcs) {
       continue;
     }
     slots[s.slot] = CYCLE_TOOLS.includes(s.binding.tool)
-      ? deriveCycle(s, { slots, series, made, asOf, params, estimate })
+      ? deriveCycle(s, { slots, series, made, asOf, params, estimate, engines })
       : derive(s, slots, series, asOf, params, dcs);
   }
   // A reason about a capture has no horizon of its own: its target is the day the capture is due.

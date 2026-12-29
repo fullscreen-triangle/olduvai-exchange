@@ -2,10 +2,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Field, PlaceFields, Refusal, Values } from "@/components/ext/parts";
-import { CaptureViews, StageViews, WaveCheck, WaveViews } from "@/components/reason/CycleViews";
+import { CaptureViews, ScopeViews, StageViews, WaveCheck, WaveViews } from "@/components/reason/CycleViews";
 import SpectacularView from "@/components/spectacular/SpectacularView";
 import { ENGINE_BUILD as DCS_BUILD, load as loadDcs } from "@/lib/dcs/engine";
 import { ENGINE_BUILD as GDW_BUILD, load as loadGdw } from "@/lib/gdw/engine";
+import { ENGINE_BUILD as MBI_BUILD, load as loadMbi } from "@/lib/mbi/engine";
 import { PROFILES_HREF } from "@/lib/profile/items";
 import { artText, assemble } from "@/lib/reason/assemble";
 import { checkOf, verdictOf } from "@/lib/reason/kinds";
@@ -126,10 +127,12 @@ export default function ReasonDesk({ profile, tab, only = null, chosen: asked = 
     setState({ phase: "engines" });
 
     (async () => {
-      const [g, d] = await Promise.allSettled([loadGdw(), loadDcs()]);
+      // The microbiology core is loaded only for a reason that asks a scope of it.
+      const [g, d, m] = await Promise.allSettled([loadGdw(), loadDcs(), r.kind === "scope" ? loadMbi() : Promise.resolve(null)]);
       if (gone) return;
       const gdw = g.status === "fulfilled" ? g.value : null;
       const dcs = d.status === "fulfilled" ? d.value : null;
+      const engines = { mbi: m.status === "fulfilled" ? m.value : null };
       const extension = assemble(r, { place, asOf, params, gdw });
       setState({ phase: "reading", extension });
 
@@ -138,7 +141,7 @@ export default function ReasonDesk({ profile, tab, only = null, chosen: asked = 
       });
       if (gone) return;
 
-      const a = answer(r, extension, read, asOf, params, dcs);
+      const a = answer(r, extension, read, asOf, params, dcs, engines);
       const base = { extension, read, slots: a.slots, target: a.target };
       setState({ phase: "checking", ...base, checked: null, verdict: verdictOf(r, a.slots, null, params) });
 
@@ -155,7 +158,7 @@ export default function ReasonDesk({ profile, tab, only = null, chosen: asked = 
         target: a.target,
         verdict: v,
         check: checked,
-        builds: { "geodcat-ap-plus-weather": GDW_BUILD.commit, decisions: DCS_BUILD.commit },
+        builds: { "geodcat-ap-plus-weather": GDW_BUILD.commit, decisions: DCS_BUILD.commit, ...(engines.mbi ? { "dcat-ap-plus-microbiology": MBI_BUILD.commit } : {}) },
         made: new Date().toISOString(),
       });
       setKept(keepRecord(rec));
@@ -285,6 +288,7 @@ export default function ReasonDesk({ profile, tab, only = null, chosen: asked = 
           {slots && r.kind === "capture" && state.phase !== "reading" && <CaptureViews made={read?.made} slots={slots} place={profile.place} />}
           {slots && r.kind === "stage" && state.phase !== "reading" && <StageViews made={read?.made} slots={slots} />}
           {slots && r.kind === "wave" && state.phase !== "reading" && <WaveViews made={read?.made} slots={slots} />}
+          {slots && r.kind === "scope" && state.phase !== "reading" && <ScopeViews slots={slots} />}
 
           {slots && !r.kind && read?.series?.greenness && state.phase !== "reading" && (
             <section style={{ marginTop: "1.2rem" }}>
@@ -319,6 +323,12 @@ export default function ReasonDesk({ profile, tab, only = null, chosen: asked = 
       {tab === "check" &&
         (r.kind === "stage" ? (
           <StageCheck r={r} state={state} />
+        ) : r.kind === "scope" ? (
+          <Refusal
+            label="nothing to hold it to"
+            blocker="measurement"
+            needs="a sample of this soil. The answer is a closure over the steps that were stated and the compounds that are present: it has no past to be asked of, and nothing here measures what this soil's life makes"
+          />
         ) : r.kind === "wave" ? (
           state.phase === "done" ? <WaveCheck checked={state.checked} /> : <p className="x-muted">The check runs once the readings are in. {state.phase === "failed" ? state.error : "Still working…"}</p>
         ) : (
@@ -355,7 +365,11 @@ function Reading({ extension, progress }) {
 function Verdict({ r, v, slots, params, target, checking, truth }) {
   const happened = truth && target ? readingFor(truth, target) : null;
   const rows = [];
-  if (v.slot && r.kind === "wave") {
+  if (v.slot && r.kind === "scope") {
+    const now = slots.producible;
+    rows.push({ slot: "can_be_made", doc: "compounds within reach of what is present", text: String(now.can.length) });
+    rows.push({ slot: "steps_in_the_network", doc: `of ${now.reactions + now.left_out.length} stated; the rest are steps oxygen stops`, text: String(now.reactions) });
+  } else if (v.slot && r.kind === "wave") {
     const w = slots.wave_below;
     const at = (cm) => w.rows.find((x) => x.depth_cm === cm);
     for (const cm of [10, 100]) {
@@ -407,7 +421,7 @@ function Verdict({ r, v, slots, params, target, checking, truth }) {
       )}
       {rows.length > 0 && <Values rows={rows} />}
       <details className="x-details" style={{ marginTop: "0.8rem" }}>
-        <summary>{r.kind === "stage" ? "What each reading said" : r.kind === "wave" ? "Depth by depth, beside the weather model" : "What each estimate said"} ({v.statements.length})</summary>
+        <summary>{r.kind === "stage" ? "What each reading said" : r.kind === "wave" ? "Depth by depth, beside the weather model" : r.kind === "scope" ? "Compound by compound" : "What each estimate said"} ({v.statements.length})</summary>
         <ul className="x-small" style={{ paddingLeft: "1.1rem" }}>
           {v.statements.map((s) => (
             <li key={s.slot} style={{ marginBottom: "0.3rem" }}>
@@ -423,7 +437,9 @@ function Verdict({ r, v, slots, params, target, checking, truth }) {
       <p className="x-muted x-small" style={{ marginBottom: 0 }}>
         {r.kind === "capture"
           ? "Greenness is the vegetation index of a cell of the ground, between 0 (bare) and 1 (dense green), from red and near-infrared light. It is not a count of plants or animals."
-          : r.kind === "wave"
+          : r.kind === "scope"
+            ? "A step is a kind of reaction soils are known to carry out, stated by the exchange. The answer is a closure over those steps and what is present; it is not a measurement and not a rate."
+            : r.kind === "wave"
             ? "A swing is the difference between the warmest and the coolest of a cycle. Everything below the surface here is computed from the surface and the soil; none of it is a probe's reading."
             : r.kind === "stage"
             ? "A day of the season is counted from this season's start. Greenness is the vegetation index of one satellite cell about 230 m across; the day's swing is of a surface cell about 1 km across."
@@ -449,6 +465,7 @@ function slotText(def, f) {
   }
   if (f.status === "read") {
     const lost = Object.entries(f.dropped ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`);
+    if (f.properties && f.cells) return `${f.properties} soil properties over ${f.cells.toLocaleString("en")} cells; predicted by the maps, not measured here`;
     if (f.properties) return `${f.properties} properties at ${f.depths ?? "six"} depths; predicted by the map, not measured at the place`;
         return `${f.captures ? `${f.captures.toLocaleString("en")} captures, ${f.readings.toLocaleString("en")} with clear cells` : `${f.readings.toLocaleString("en")} readings`}, ${f.first} to ${f.last}${f.lag_days ? `; the newest is ${f.lag_days} days late` : ""}${lost.length ? `; dropped: ${lost.join(", ")}` : ""}`;
   }
@@ -460,6 +477,11 @@ function slotText(def, f) {
     return `${n3(f.low)} – ${n3(f.high)} over ${f.cells.toLocaleString("en")} cells at the capture due ${f.due.slice(0, 19)}Z, promising ${pct(f.coverage)}, from ${f.records} blind predictions; ${f.banded_cells.toLocaleString("en")} cells have a band of their own`;
   }
   if (f.status === "estimated") return `${n3(f.low)} – ${n3(f.high)}, promising ${pct(f.coverage)}, from ${f.records} past values (median ${n3(f.median)})`;
+  if (def.tool === "soil-situation") {
+    const present = f.seeds.filter((x) => x.present).length;
+    return `${present} of ${f.seeds.length} compounds present; ${f.aerated == null ? "how wet the soil is was not read" : `pores ${Math.round(f.saturation * 100)}% full of water, ${f.aerated ? "air reaches in" : "no air reaches in"}`}`;
+  }
+  if (def.tool === "scope") return `${f.can.length} compounds can be made from ${f.seeds.length} present, through ${f.reactions} steps${f.left_out.length ? ` (${f.left_out.length} left out: oxygen stops them)` : ""}; ${f.cannot.length} cannot`;
   if (def.tool === "thermal-diffusivity") {
     const t = f.strata[0];
     return `${f.strata.length} strata to ${f.strata[f.strata.length - 1].bottom} cm; at the top ${t.kappa_mm2_s.mid} mm²/s (${t.kappa_mm2_s.low} to ${t.kappa_mm2_s.high}): a day reaches ${t.day_cm.mid} cm and a year ${t.year_m.mid} m; how wet it runs is ${f.moisture}`;

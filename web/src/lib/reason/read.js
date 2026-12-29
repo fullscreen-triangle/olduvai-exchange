@@ -92,6 +92,11 @@ export function makeReader(today) {
         );
         parts.forEach(take);
         rows = rows.filter(([date]) => date >= from && date <= to);
+      } else if (d.reader === "soil-cells") {
+        const got = await getJson(`/api/sources/${datasetId}?at=${at}`);
+        onProgress(1, 1);
+        const read = got.properties.filter((p) => !p.why);
+        return { ...base, period_days: 1, rows: [], dropped: { not_read: got.properties.length - read.length }, cell: null, properties: got.properties, place_cell: got.place_cell, grid: got.grid, lag_days: 0, summary: { properties: read.length, cells: got.grid.cells } };
       } else if (d.reader === "soil-column") {
         const got = await getJson(`/api/sources/${datasetId}?at=${at}`);
         onProgress(got.parts - got.pending, got.parts);
