@@ -129,10 +129,8 @@ export default function TimeScene({ out, place, placeName }) {
         }
       });
 
-      viewer.camera.setView({
-        destination: Cesium.Cartesian3.fromDegrees(place.longitude, place.latitude - 14, 6500000),
-        orientation: { heading: 0, pitch: Cesium.Math.toRadians(-62), roll: 0 },
-      });
+      // Straight down on the place, from far enough out to see the orbits pass over the continent.
+      viewer.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(place.longitude, place.latitude, 9000000) });
       setState({ phase: "ready", tracks, failed, from: from.toISOString(), to: to.toISOString(), ion: !!ion, mapbox: !!mapbox, parts: ahead.length ? 2 : 1 });
     } catch (e) {
       if (viewerRef.current && !viewerRef.current.isDestroyed()) viewerRef.current.destroy();
