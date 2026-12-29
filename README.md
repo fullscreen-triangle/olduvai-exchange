@@ -160,6 +160,15 @@ the server as its own program. It reads 16,384 cells of the Copernicus elevation
 the place, each a height with its band, and the exchange draws one box a cell. See
 [`notes/59-terrain-from-the-extension.md`](notes/59-terrain-from-the-extension.md).
 
+A place with no instrument is still sampled from orbit at instants known to the second, and
+what happens on it turns in cycles, short ones inside long ones. Four reasons rest on that:
+where the season stands, by a count of days set against the ground's colour and the shape of
+its day; what the next satellite capture will read in each of 1,024 cells, said before it is
+taken; how far the day and the year reach into the soil; and what the soil's life can make
+from what the soil holds, by the microbiology extension. The Terrain page carries the soil
+under its cells, and the Predictions page a globe with the satellites and the ground on one
+clock. See [`notes/60-cycles-soil-and-time.md`](notes/60-cycles-soil-and-time.md).
+
 The interface is the one the DCAT-AP-PLUS extensions use (the weather explorer and GeoDCAT
 Studio): a bar, a list of families, and a page that is a question with its inputs on the left
 and its answer on the right. The colours are the exchange's own near-black. See

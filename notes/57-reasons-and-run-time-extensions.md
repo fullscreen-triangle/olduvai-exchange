@@ -58,7 +58,9 @@ extensions. This one is the exchange's own, for what is used here.
 | `geodcat-ap-plus-weather` | in the page | `covering`: which datasets cover a place, a window and a variable |
 | `decisions` | in the page (new, §5) | `reference-class` for the estimate, `coverage-monitor` for the check |
 | `exchange` | this repository | Arithmetic on a series that draws no conclusion (`web/src/lib/reason/series.js`) |
-| `geodcat-ap-plus-terrain` | on the server (since note 59) | The ground cell by cell; no reason reads it yet |
+| `geodcat-ap-plus-terrain` | on the server (since note 59) | The ground cell by cell; captures and soil are summed into its cells (note 60) |
+| `exchange-cycles` | the exchange's own (since note 60) | A cycle as a record, the season's count, the next capture, a cycle carried into the ground |
+| `dcat-ap-plus-microbiology` | in the page (since note 60) | The scope of a set of compounds in a network of reactions |
 | kage, plasmata, svar, shigenaga, ndombolo, compound, catalysis, route, vehicle | no | Listed so the registry says what exists; a slot that needs one is open |
 
 For an engine that describes itself, the entry lists only the tools a reason has used. The
@@ -274,4 +276,6 @@ satellite service treats many places read at once; a real phone.
   years for a class of years alike.
 - **The Predictions page is unchanged.** Its gate is about a yield forecast from the ledger.
   What is shown here meets that gate's condition for what it estimates, and is not a yield.
+  Since note 60 the page shows the prediction of the next satellite capture, which meets the
+  same condition; it is still not a yield.
 - **Records are kept in the browser only**, like profiles.
