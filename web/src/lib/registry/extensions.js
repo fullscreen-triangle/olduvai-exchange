@@ -117,6 +117,8 @@ export const EXTENSIONS = Object.freeze([
         question: "To which days of earlier seasons does this reading belong, and does the count fall among them?",
       },
       { name: "next-pass", takes: ["series", "as_of"], gives: ["instant"], question: "When is the next capture due, and how well have earlier ones kept the orbit's repeat?" },
+      { name: "thermal-diffusivity", takes: ["soil"], gives: ["strata"], question: "How fast does each stratum of this soil pass heat on, and how deep does a day or a year reach in it?" },
+      { name: "wave-at-depth", takes: ["soil", "year", "swing", "days", "as_of"], gives: ["wave"], question: "How large and how late are the surface's day and year at each depth below it?" },
       {
         name: "predict-capture",
         takes: ["series", "next", "as_of", "alpha"],

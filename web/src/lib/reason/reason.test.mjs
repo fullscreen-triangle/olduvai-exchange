@@ -71,7 +71,9 @@ test("a mounted tool is found, an unmounted entry's is not, and every reason nam
   assert.equal(new Set(names).size, names.length, "a tool name is declared by one mounted entry");
   for (const r of REASONS) {
     for (const s of r.slots.filter((x) => x.tool)) assert.ok(declaredBy(s.tool), `${r.id}.${s.slot} names \`${s.tool}\``);
-    for (const slot of r.goal.among) assert.equal(r.slots.find((s) => s.slot === slot)?.role, "estimated");
+    // What a reason's goal rests on is an estimate, with one kind excepted: a wave carried
+    // into the ground is computed and is never given as an estimate of what is there.
+    for (const slot of r.goal.among) assert.equal(r.slots.find((s) => s.slot === slot)?.role, r.kind === "wave" ? "derived" : "estimated");
   }
   assert.equal(extension("plasmata").mounted, null);
 });
@@ -119,7 +121,7 @@ test("covering takes the dataset that covers place, window and variable, and no 
 
 test("a reason is generated for a profile with a place, with why; none for a profile without", () => {
   const got = reasonsFor({ profile: { place: PLACE } });
-  assert.deepEqual(got.map((g) => g.reason.id), ["vegetation-ahead", "season-stage", "next-capture"]);
+  assert.deepEqual(got.map((g) => g.reason.id), ["vegetation-ahead", "season-stage", "next-capture", "ground-below"]);
   assert.match(got[0].why, /declares a place/);
   assert.deepEqual(reasonsFor({ profile: null }), []);
   assert.equal(R.question(paramsOf(R, { horizon_days: 60 })), "How green will this ground be in 60 days?");

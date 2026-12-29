@@ -4,7 +4,8 @@
  * `fixtures/skukuza-cycles.json` holds what the readers gave on 29 December 2026 for
  * Skukuza: greenness from Terra and Aqua with the day each composite was taken, surface
  * temperature passes from both since 2012 with their hours, and every Sentinel-2 capture
- * since February 2022. ⚠️ The captures are recorded on the terrain's coarsest level (8 × 8
+ * since February 2022; the soil column of SoilGrids; and a weather model's soil at four depths
+ * since 2012, every seventh day. ⚠️ The captures are recorded on the terrain's coarsest level (8 × 8
  * cells, each the mean of sixteen of the cells the reader sums into), to keep the file
  * small; the reason does not care how many cells the ground has. Rain is the other
  * fixture's, recorded a day earlier.
@@ -60,7 +61,13 @@ function recorded() {
     [{ captures: fx.captures.captures.map((c) => ({ ...c })), grid: fx.captures.grid, tile: fx.captures.tile }],
     TODAY
   );
+  const column = dataset("soilgrids");
+  const weather = dataset("open-meteo-soil");
+  const soil_weather = { dataset: weather.id, variable: weather.provides[0], unit: "°C", period_days: 1, rows: fx.soil_weather.rows, dropped: {}, cell: null };
+  soil_weather.lag_days = 0;
   return {
+    soil_profile: { dataset: column.id, variable: column.provides[0], unit: "per property", period_days: 1, rows: [], dropped: {}, cell: fx.soil_profile.at, column: fx.soil_profile.column, lag_days: 0, summary: { properties: fx.soil_profile.column.length, depths: 6 } },
+    soil_weather,
     greenness: joined(Object.entries(fx.greenness).map(([id, got]) => part(id, got))),
     passes: joined(Object.entries(fx.passes).map(([id, got]) => part(id, got))),
     captures,
@@ -292,7 +299,7 @@ test("asked of an earlier day, the capture that was next has since come, and is 
 });
 
 test("the record of a run holds no cell arrays and can be written down", () => {
-  for (const id of ["season-stage", "next-capture"]) {
+  for (const id of ["season-stage", "next-capture", "ground-below"]) {
     const { r, ext, params, slots, target, verdict: v, checked } = run(id);
     const rec = record({ reason: r, extension: ext, params, slots, target, verdict: v, check: checked, builds: {}, made: "2026-12-29T00:00:00Z" });
     const text = JSON.stringify(rec);
@@ -301,4 +308,83 @@ test("the record of a run holds no cell arrays and can be written down", () => {
     assert.ok(!/"0":/.test(text), "no typed array has been spelt out index by index");
     assert.equal(rec.question, r.question(params));
   }
+});
+
+// ── the ground below ─────────────────────────────────────────────────────────────────────
+
+test("the surface's day and year are carried down through the soil column, smaller and later with depth", () => {
+  const { slots, ext } = run("ground-below");
+  const by = Object.fromEntries(ext.slots.map((s) => [s.slot, s]));
+  assert.equal(by.soil_profile.binding.dataset, "soilgrids");
+  assert.equal(by.soil_weather.binding.dataset, "open-meteo-soil");
+  assert.equal(by.year_of_surface.of, "mean", "which column a cycle is fitted to travels with the slot");
+  assert.equal(by.year_of_surface.harmonics, 1);
+
+  const year = slots.year_of_surface;
+  assert.equal(year.status, "derived");
+  assert.ok(year.cycle.swing.value > 8 && year.cycle.swing.value < 12, `the surface swings ${year.cycle.swing.value} K through the year`);
+  assert.equal(year.peak_day, "18 Dec");
+  // The short cycle inside the long one: the day swings furthest at the end of the dry season.
+  assert.equal(slots.year_of_swing.peak_day, "12 Oct");
+
+  const d = slots.diffusivity;
+  assert.equal(d.status, "derived");
+  assert.equal(d.moisture, "read");
+  assert.equal(d.strata.length, 6);
+  for (const st of d.strata) {
+    assert.ok(st.kappa_mm2_s.low <= st.kappa_mm2_s.mid && st.kappa_mm2_s.mid <= st.kappa_mm2_s.high);
+    assert.ok(st.kappa_mm2_s.mid > 0.2 && st.kappa_mm2_s.mid < 1.2, `a mineral soil: ${st.kappa_mm2_s.mid} mm²/s`);
+    assert.ok(st.day_cm.mid > 7 && st.day_cm.mid < 20 && st.year_m.mid > 1.4 && st.year_m.mid < 3.8);
+  }
+
+  const w = slots.wave_below;
+  assert.equal(w.status, "derived");
+  assert.equal(w.basis, "computed");
+  assert.deepEqual(w.rows.map((r) => r.depth_cm), [5, 10, 20, 30, 50, 100, 150, 200]);
+  for (let i = 1; i < w.rows.length; i += 1) {
+    assert.ok(w.rows[i].day_swing.mid <= w.rows[i - 1].day_swing.mid, "the day shrinks with depth");
+    assert.ok(w.rows[i].year_swing.mid < w.rows[i - 1].year_swing.mid, "the year shrinks with depth");
+    assert.ok(w.rows[i].year_delay_d.mid >= w.rows[i - 1].year_delay_d.mid, "and arrives later");
+  }
+  const at = (cm) => w.rows.find((r) => r.depth_cm === cm);
+  assert.ok(at(50).day_swing.mid < 1, "the day's cycle is spent within half a metre");
+  assert.ok(at(200).year_swing.mid > 3, "the year's is still felt at two");
+  assert.ok(at(100).year_delay_d.mid > 15 && at(100).year_delay_d.mid < 40);
+  assert.ok(at(10).day_swing.low <= at(10).day_swing.mid && at(10).day_swing.mid <= at(10).day_swing.high);
+});
+
+test("with no probe in the ground the verdict is never answered: it agrees or differs with another computation", () => {
+  const { verdict: v, checked } = run("ground-below");
+  const c = checked.classes.wave_below;
+  assert.equal(c.total, 4);
+  assert.equal(checked.rows.length, 4);
+  assert.deepEqual(checked.rows.map((r) => r.layer), ["0 to 7 cm", "7 to 28 cm", "28 to 100 cm", "100 to 255 cm"]);
+  assert.ok(["agree", "differ"].includes(v.status));
+  assert.equal(v.status === "agree", c.swing_fits === 4 && c.peak_fits === 4);
+  assert.match(v.sentence, /nothing was measured below the surface/);
+  assert.match(v.sentence, /Each taken from its own top layer down to 177\.5 cm: \d+% of the swing is left here and \d+% in the weather model's soil/);
+  // ⭐ Conduction's own share: from the top layer down, the two lose the same part of the swing.
+  assert.ok(Math.abs(c.down.share - c.down.read_share) < 0.1, `${c.down.share} here, ${c.down.read_share} there`);
+  assert.ok(c.down.read_days > c.down.days, "and the weather model's soil is later, which conduction alone does not give");
+  assert.equal(v.statements.filter((s) => s.status === "estimated").length, 4);
+
+  // Without the weather model's soil: computed, with the wetness assumed and said so.
+  const r = reason("ground-below");
+  const params = paramsOf(r);
+  const ext = assemble(r, { place: PLACE, asOf: TODAY, params, gdw });
+  const all = recorded();
+  const read = { series: { passes: all.passes, soil_profile: all.soil_profile }, failed: { soil_weather: "timed out" } };
+  const a = answer(r, ext, read, TODAY, params, dcs);
+  assert.equal(a.slots.soil_weather.status, "open");
+  assert.equal(a.slots.diffusivity.moisture, "assumed");
+  assert.equal(a.slots.wave_below.status, "derived", "an optional reading that is missing does not stop the answer");
+  const alone = verdictOf(r, a.slots, checkOf(r, ext, read, a.slots, params, dcs), params);
+  assert.equal(alone.status, "computed");
+  assert.match(alone.sentence, /How wet the soil is was not read, so each figure spans nearly dry to nearly full\.$/);
+
+  // Without a soil column there is nothing to carry the cycles through.
+  const none = { series: { passes: all.passes }, failed: { soil_profile: "the soil service is still answering" } };
+  const b = answer(r, ext, none, TODAY, params, dcs);
+  assert.equal(b.slots.wave_below.status, "open");
+  assert.equal(verdictOf(r, b.slots, null, params).status, "open");
 });

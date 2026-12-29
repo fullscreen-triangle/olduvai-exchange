@@ -2,7 +2,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Field, PlaceFields, Refusal, Values } from "@/components/ext/parts";
-import { CaptureViews, StageViews } from "@/components/reason/CycleViews";
+import { CaptureViews, StageViews, WaveCheck, WaveViews } from "@/components/reason/CycleViews";
 import SpectacularView from "@/components/spectacular/SpectacularView";
 import { ENGINE_BUILD as DCS_BUILD, load as loadDcs } from "@/lib/dcs/engine";
 import { ENGINE_BUILD as GDW_BUILD, load as loadGdw } from "@/lib/gdw/engine";
@@ -78,8 +78,9 @@ function download(name, type, body) {
 }
 
 const STATUS_WORDS = {
-  agree: "the three agree",
+  agree: "they agree",
   differ: "they differ",
+  computed: "computed, not measured",
   "not-started": "not started",
   answered: "answered",
   unchecked: "not yet held to the past",
@@ -279,6 +280,7 @@ export default function ReasonDesk({ profile, tab, only = null }) {
 
           {slots && r.kind === "capture" && state.phase !== "reading" && <CaptureViews made={read?.made} slots={slots} place={profile.place} />}
           {slots && r.kind === "stage" && state.phase !== "reading" && <StageViews made={read?.made} slots={slots} />}
+          {slots && r.kind === "wave" && state.phase !== "reading" && <WaveViews made={read?.made} slots={slots} />}
 
           {slots && !r.kind && read?.series?.greenness && state.phase !== "reading" && (
             <section style={{ marginTop: "1.2rem" }}>
@@ -310,7 +312,14 @@ export default function ReasonDesk({ profile, tab, only = null }) {
         </>
       )}
 
-      {tab === "check" && (r.kind === "stage" ? <StageCheck r={r} state={state} /> : <CheckTab r={r} state={state} params={params} />)}
+      {tab === "check" &&
+        (r.kind === "stage" ? (
+          <StageCheck r={r} state={state} />
+        ) : r.kind === "wave" ? (
+          state.phase === "done" ? <WaveCheck checked={state.checked} /> : <p className="x-muted">The check runs once the readings are in. {state.phase === "failed" ? state.error : "Still working…"}</p>
+        ) : (
+          <CheckTab r={r} state={state} params={params} />
+        ))}
       {tab === "extension" && <ExtensionTab extension={extension} />}
       {tab === "sources" && <SourcesTab extension={extension} slots={slots} />}
     </>
@@ -342,7 +351,15 @@ function Reading({ extension, progress }) {
 function Verdict({ r, v, slots, params, target, checking, truth }) {
   const happened = truth && target ? readingFor(truth, target) : null;
   const rows = [];
-  if (v.slot && r.kind === "stage") {
+  if (v.slot && r.kind === "wave") {
+    const w = slots.wave_below;
+    const at = (cm) => w.rows.find((x) => x.depth_cm === cm);
+    for (const cm of [10, 100]) {
+      const x = at(cm);
+      if (!x) continue;
+      rows.push(cm === 10 ? { slot: "day_at_10_cm", doc: `swing of the day's cycle; ${x.day_delay_h.mid} hours late`, low: x.day_swing.low, high: x.day_swing.high, unit: "K" } : { slot: "year_at_1_m", doc: `swing of the year's cycle; ${x.year_delay_d.mid} days late`, low: x.year_swing.low, high: x.year_swing.high, unit: "K" });
+    }
+  } else if (v.slot && r.kind === "stage") {
     rows.push({ slot: r.goal.slot, doc: `counted on ${slots.count.on}`, low: v.low, high: v.high, unit: "d" });
   } else if (v.slot && r.kind === "capture") {
     rows.push({ slot: r.goal.slot, doc: `the mean over the ground at the capture due on ${target}`, low: v.low, high: v.high, unit: "" });
@@ -365,7 +382,12 @@ function Verdict({ r, v, slots, params, target, checking, truth }) {
     rows.push({ slot: "what_then_happened", doc: `reading of ${happened.date}: ${n3(happened.value)}, ${inside ? "inside" : "outside"} the interval`, yes: inside });
   }
 
-  const status = checking && v.status === "unchecked" ? "holding it to the past…" : STATUS_WORDS[v.status];
+  const status =
+    checking && (v.status === "unchecked" || v.status === "computed")
+      ? "holding it to the past…"
+      : r.kind === "stage" && v.status === "agree"
+        ? "the three agree"
+        : STATUS_WORDS[v.status];
   return (
     <>
       <p style={{ marginTop: 0 }}>
@@ -381,7 +403,7 @@ function Verdict({ r, v, slots, params, target, checking, truth }) {
       )}
       {rows.length > 0 && <Values rows={rows} />}
       <details className="x-details" style={{ marginTop: "0.8rem" }}>
-        <summary>{r.kind === "stage" ? "What each reading said" : "What each estimate said"} ({v.statements.length})</summary>
+        <summary>{r.kind === "stage" ? "What each reading said" : r.kind === "wave" ? "Depth by depth, beside the weather model" : "What each estimate said"} ({v.statements.length})</summary>
         <ul className="x-small" style={{ paddingLeft: "1.1rem" }}>
           {v.statements.map((s) => (
             <li key={s.slot} style={{ marginBottom: "0.3rem" }}>
@@ -397,7 +419,9 @@ function Verdict({ r, v, slots, params, target, checking, truth }) {
       <p className="x-muted x-small" style={{ marginBottom: 0 }}>
         {r.kind === "capture"
           ? "Greenness is the vegetation index of a cell of the ground, between 0 (bare) and 1 (dense green), from red and near-infrared light. It is not a count of plants or animals."
-          : r.kind === "stage"
+          : r.kind === "wave"
+            ? "A swing is the difference between the warmest and the coolest of a cycle. Everything below the surface here is computed from the surface and the soil; none of it is a probe's reading."
+            : r.kind === "stage"
             ? "A day of the season is counted from this season's start. Greenness is the vegetation index of one satellite cell about 230 m across; the day's swing is of a surface cell about 1 km across."
             : "Greenness is the vegetation index of one satellite cell about 230 m across, between 0 (bare) and 1 (dense green). It is not a count of plants or animals."}
       </p>
@@ -421,7 +445,8 @@ function slotText(def, f) {
   }
   if (f.status === "read") {
     const lost = Object.entries(f.dropped ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`);
-    return `${f.captures ? `${f.captures.toLocaleString("en")} captures, ${f.readings.toLocaleString("en")} with clear cells` : `${f.readings.toLocaleString("en")} readings`}, ${f.first} to ${f.last}${f.lag_days ? `; the newest is ${f.lag_days} days late` : ""}${lost.length ? `; dropped: ${lost.join(", ")}` : ""}`;
+    if (f.properties) return `${f.properties} properties at ${f.depths ?? "six"} depths; predicted by the map, not measured at the place`;
+        return `${f.captures ? `${f.captures.toLocaleString("en")} captures, ${f.readings.toLocaleString("en")} with clear cells` : `${f.readings.toLocaleString("en")} readings`}, ${f.first} to ${f.last}${f.lag_days ? `; the newest is ${f.lag_days} days late` : ""}${lost.length ? `; dropped: ${lost.join(", ")}` : ""}`;
   }
   if (f.status === "estimated" && def.tool === "stage-from-reading") {
     const where = f.ranges.length ? f.ranges.map((x) => (x.from === x.to ? `day ${x.from}` : `days ${x.from}–${x.to}`)).join(", ") : "no day";
@@ -431,6 +456,16 @@ function slotText(def, f) {
     return `${n3(f.low)} – ${n3(f.high)} over ${f.cells.toLocaleString("en")} cells at the capture due ${f.due.slice(0, 19)}Z, promising ${pct(f.coverage)}, from ${f.records} blind predictions; ${f.banded_cells.toLocaleString("en")} cells have a band of their own`;
   }
   if (f.status === "estimated") return `${n3(f.low)} – ${n3(f.high)}, promising ${pct(f.coverage)}, from ${f.records} past values (median ${n3(f.median)})`;
+  if (def.tool === "thermal-diffusivity") {
+    const t = f.strata[0];
+    return `${f.strata.length} strata to ${f.strata[f.strata.length - 1].bottom} cm; at the top ${t.kappa_mm2_s.mid} mm²/s (${t.kappa_mm2_s.low} to ${t.kappa_mm2_s.high}): a day reaches ${t.day_cm.mid} cm and a year ${t.year_m.mid} m; how wet it runs is ${f.moisture}`;
+  }
+  if (def.tool === "wave-at-depth") {
+    const a = f.rows.find((x) => x.depth_cm === 10);
+    const b = f.rows.find((x) => x.depth_cm === 100);
+    return `${f.rows.length} depths to ${f.deepest_cm} cm${a ? `; at 10 cm the day swings ${a.day_swing.mid} K, ${a.day_delay_h.mid} h late` : ""}${b ? `; at 1 m the year swings ${b.year_swing.mid} K, ${b.year_delay_d.mid} d late` : ""}`;
+  }
+  if (def.tool === "year-cycle" && def.of) return `the day's ${def.of} swings ${f.cycle.swing.value.toFixed(1)} K through the year about ${f.cycle.mean.value.toFixed(1)} K; highest near ${f.peak_day}, lowest near ${f.trough_day}; ${f.readings.toLocaleString("en")} periods`;
   if (def.tool === "year-cycle") return `swings ${n3(f.cycle.swing.value)} about ${n3(f.cycle.mean.value)}; peaks near ${f.peak_day}, lowest near ${f.trough_day}; ${f.readings.toLocaleString("en")} readings`;
   if (def.tool === "day-cycles") return `${f.readings.toLocaleString("en")} periods, ${f.first} to ${f.last}; newest swing ${f.newest.swing} K about ${f.newest.mean} K through ${f.newest.passes} passes`;
   if (def.tool === "season-start") {

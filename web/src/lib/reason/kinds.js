@@ -8,13 +8,13 @@
  */
 
 import { check } from "./check.js";
-import { captureVerdict, checkCycles, stageVerdict } from "./cycles.js";
+import { captureVerdict, checkCycles, stageVerdict, waveVerdict } from "./cycles.js";
 import { estimator } from "./run.js";
 import { verdict } from "./verdict.js";
 
 /** Hold a reason's answer to the past. `slots` are the answer's own. */
 export function checkOf(reason, extension, read, slots, params, dcs) {
-  if (reason.kind === "stage" || reason.kind === "capture") return checkCycles(reason, read, slots, params, dcs, estimator(dcs, params.alpha));
+  if (reason.kind === "stage" || reason.kind === "capture" || reason.kind === "wave") return checkCycles(reason, read, slots, params, dcs, estimator(dcs, params.alpha));
   return check(reason, extension, read, params, dcs);
 }
 
@@ -22,5 +22,6 @@ export function checkOf(reason, extension, read, slots, params, dcs) {
 export function verdictOf(reason, slots, checked, params) {
   if (reason.kind === "stage") return stageVerdict(reason, slots, checked);
   if (reason.kind === "capture") return captureVerdict(reason, slots, checked, params);
+  if (reason.kind === "wave") return waveVerdict(reason, slots, checked);
   return verdict(reason, slots, checked, params);
 }

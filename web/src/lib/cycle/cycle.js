@@ -198,6 +198,36 @@ export function cycleOf({ name, quantity, unit, period, period_unit, harmonics =
   const fit = fitHarmonics(samples, period, harmonics);
   if (fit.needs) return { kind: "olduvai-cycle/0", name, quantity, unit, period, period_unit, inside, basis, needs: fit.needs };
   const { coef, cov } = fit;
+  let from = Infinity;
+  let to = -Infinity;
+  for (const [t] of samples) {
+    if (t < from) from = t;
+    if (t > to) to = t;
+  }
+  const head = { kind: "olduvai-cycle/0", name, quantity, unit, period, period_unit, harmonics, inside, basis, epoch, samples: fit.n, dof: fit.dof, from, to, coef, cov, sigma: fit.sigma };
+
+  // ⭐ One harmonic is a pure wave, and its swing and peak are written down directly: twice
+  // the amplitude, and the angle of the cosine and sine. The delta method is then two lines
+  // of algebra. (A day's cycle is fitted for every period of a record, hundreds of times;
+  // searching each curve for its top would take seconds.)
+  if (harmonics === 1) {
+    const [m, a, b] = coef;
+    const amp = Math.hypot(a, b);
+    const wrap = (t) => ((t % period) + period) % period;
+    const peak = wrap((Math.atan2(b, a) * period) / TAU);
+    const two = (ga, gb) => (cov && amp > 0 ? 2 * Math.sqrt(Math.max(0, ga * ga * cov[1][1] + 2 * ga * gb * cov[1][2] + gb * gb * cov[2][2])) : null);
+    const turn = amp > 0 ? two((-b / (amp * amp)) * (period / TAU), (a / (amp * amp)) * (period / TAU)) : null;
+    return {
+      ...head,
+      mean: withBand(m, cov ? 2 * Math.sqrt(Math.max(0, cov[0][0])) : null),
+      swing: withBand(2 * amp, amp > 0 ? two((2 * a) / amp, (2 * b) / amp) : null),
+      peak: withBand(peak, turn),
+      trough: withBand(wrap(peak + period / 2), turn),
+      high: m + amp,
+      low: m - amp,
+    };
+  }
+
   const ex = extremes(coef, period);
   const peakOf = (c) => ex.peak + around(ex.peak, extremes(c, period).peak, period);
   const troughOf = (c) => ex.trough + around(ex.trough, extremes(c, period).trough, period);
@@ -205,30 +235,8 @@ export function cycleOf({ name, quantity, unit, period, period_unit, harmonics =
     const e = extremes(c, period);
     return e.high - e.low;
   };
-  let from = Infinity;
-  let to = -Infinity;
-  for (const [t] of samples) {
-    if (t < from) from = t;
-    if (t > to) to = t;
-  }
   return {
-    kind: "olduvai-cycle/0",
-    name,
-    quantity,
-    unit,
-    period,
-    period_unit,
-    harmonics,
-    inside,
-    basis,
-    epoch,
-    samples: fit.n,
-    dof: fit.dof,
-    from,
-    to,
-    coef,
-    cov,
-    sigma: fit.sigma,
+    ...head,
     mean: withBand(coef[0], cov ? 2 * Math.sqrt(Math.max(0, cov[0][0])) : null),
     swing: withBand(ex.high - ex.low, spread(swingOf, coef, cov)),
     peak: withBand(ex.peak, spread(peakOf, coef, cov)),

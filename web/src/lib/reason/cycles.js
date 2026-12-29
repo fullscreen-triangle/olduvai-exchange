@@ -27,6 +27,8 @@
  */
 
 import { predictCaptures } from "../cycle/capture.js";
+import { YEAR_DAYS, at as valueAtTime, around, cycleOf } from "../cycle/cycle.js";
+import { strataHeat, waveBelow } from "../cycle/ground.js";
 import { REPEAT_DAYS, passesOf } from "../cycle/passes.js";
 import { START_SHARE, against, bandOver, calendarDay, dayCycles, dayToDate, daysFitting, lineUp, seasonsOf, startOf, takenOn, timed, widthOf, yearCycle } from "../cycle/season.js";
 import { unpack } from "../s2/cells.js";
@@ -66,13 +68,19 @@ function slim(cycle) {
  * Samples of a series as `[[day, value]]` for lining up on seasons. Greenness carries the
  * day each composite was taken; a derived day cycle stands for the middle of its period.
  */
-function samplesOf(series, rows) {
-  if (series.middle_days) return rows.map((r) => [dayOf(r[0]) + series.middle_days, r[1]]);
+function samplesOf(series, rows, column = 1) {
+  if (series.middle_days) return rows.map((r) => [dayOf(r[0]) + series.middle_days, r[column]]);
   return timed(rows);
 }
 
 /** The tools this file fills. */
-export const CYCLE_TOOLS = Object.freeze(["year-cycle", "day-cycles", "season-start", "count-since", "stage-from-reading", "next-pass", "predict-capture"]);
+export const CYCLE_TOOLS = Object.freeze(["year-cycle", "day-cycles", "season-start", "count-since", "stage-from-reading", "next-pass", "predict-capture", "thermal-diffusivity", "wave-at-depth"]);
+
+/** The depths, in centimetres, a surface cycle is carried to. */
+export const DEPTHS_CM = Object.freeze([5, 10, 20, 30, 50, 100, 150, 200]);
+
+/** The layers of the reanalysis's soil, in centimetres (`lib/api/sources.js:SOIL_LAYERS`). */
+const WEATHER_LAYERS = Object.freeze([[0, 7], [7, 28], [28, 100], [100, 255]]);
 
 /**
  * Fill one slot bound to a cycle tool. `ctx` is `{slots, series, made, asOf, params, estimate}`.
@@ -84,7 +92,13 @@ export function deriveCycle(s, ctx) {
   if (tool === "year-cycle") {
     const src = series[s.takes.series];
     const rows = knownRows(src, asOf);
-    const cycle = yearCycle(rows, { quantity: src.variable, unit: src.unit });
+    // `of` names a column of a derived series (the day's `mean`, its `swing`); `harmonics`
+    // says how many waves the year is fitted as.
+    const column = s.of ? src.columns?.[s.of] : 1;
+    if (column == null) return open(`a column named ${s.of} in ${src.variable}`);
+    const cycle = s.of
+      ? cycleOf({ name: "year", quantity: `${s.of} of ${src.variable}`, unit: src.unit, period: YEAR_DAYS, period_unit: "d", harmonics: s.harmonics ?? 2, samples: samplesOf(src, rows, column), basis: "measured", epoch: "1970-01-01" })
+      : yearCycle(rows, { quantity: src.variable, unit: src.unit, harmonics: s.harmonics ?? 2 });
     if (cycle.needs) return open(cycle.needs);
     made[s.slot] = cycle;
     return {
@@ -108,6 +122,7 @@ export function deriveCycle(s, ctx) {
         period_days: src.period_days,
         lag_days: src.lag_days ?? 0,
         middle_days: Math.floor(src.period_days / 2),
+        columns: { swing: 1, mean: 2, peak_hour: 3 },
         rows: out.rows,
         dropped: out.dropped,
       };
@@ -281,6 +296,92 @@ export function deriveCycle(s, ctx) {
     };
   }
 
+  if (tool === "thermal-diffusivity") {
+    const src = series[s.takes.soil];
+    const by = Object.fromEntries((src.column ?? []).map((p) => [p.property, p]));
+    for (const need of ["sand", "clay", "bdod"]) {
+      if (!by[need]?.depths.length) return open(`the ${need === "bdod" ? "bulk density" : need} of the soil column, which the soil service did not give`);
+    }
+    const depthOf = (id, top) => by[id].depths.find((d) => d.top === top);
+    const strata = by.sand.depths.flatMap((d) => {
+      const clay = depthOf("clay", d.top);
+      const density = depthOf("bdod", d.top);
+      if (!clay || !density || d.mid == null || density.mid == null) return [];
+      return [{ top: d.top, bottom: d.bottom, sand: d.mid, clay: clay.mid, bulk_density: { low: density.low ?? density.mid, mid: density.mid, high: density.high ?? density.mid } }];
+    });
+    if (!strata.length) return open("a stratum of the soil column with sand, clay and bulk density all given");
+    // How wet each stratum runs, from the reanalysis: the 5th to the 95th of its daily values.
+    const weather = s.uses?.weather ? series[s.uses.weather] : null;
+    let wetOf = null;
+    if (weather) {
+      const rows = knownRows(weather, asOf);
+      const ranges = WEATHER_LAYERS.map((_, i) => {
+        const v = rows.map((r) => r[5 + i]).sort((a, b) => a - b);
+        return v.length >= 30 ? { low: v[Math.floor(0.05 * (v.length - 1))], high: v[Math.ceil(0.95 * (v.length - 1))] } : null;
+      });
+      wetOf = (top, bottom) => {
+        const mid = (top + bottom) / 2;
+        const i = WEATHER_LAYERS.findIndex(([a, b]) => mid >= a && mid < b);
+        return i >= 0 ? ranges[i] : null;
+      };
+    }
+    const heat = strataHeat(strata, wetOf, YEAR_DAYS);
+    made[s.slot] = heat;
+    const r = (x, n) => Math.round(x * 10 ** n) / 10 ** n;
+    return {
+      status: "derived",
+      moisture: heat.every((h) => h.moisture_read) ? "read" : heat.some((h) => h.moisture_read) ? "partly read" : "assumed",
+      strata: heat.map((h) => ({
+        top: h.top,
+        bottom: h.bottom,
+        sand: r(h.sand, 0),
+        clay: r(h.clay, 0),
+        bulk_density: r(h.bulk_density, 2),
+        moisture: { low: r(h.moisture.low, 3), high: r(h.moisture.high, 3), read: h.moisture_read },
+        conductivity: r(h.conductivity, 2),
+        kappa_mm2_s: { low: r(h.kappa.low * 1e6, 3), mid: r(h.kappa.mid * 1e6, 3), high: r(h.kappa.high * 1e6, 3) },
+        day_cm: { low: r(h.day_m.low * 100, 1), mid: r(h.day_m.mid * 100, 1), high: r(h.day_m.high * 100, 1) },
+        year_m: { low: r(h.year_m.low, 2), mid: r(h.year_m.mid, 2), high: r(h.year_m.high, 2) },
+      })),
+    };
+  }
+
+  if (tool === "wave-at-depth") {
+    const heat = made[s.takes.soil];
+    const year = made[s.takes.year];
+    const swing = made[s.takes.swing];
+    const days = slots[s.takes.days];
+    const today = dayOf(asOf);
+    const r = (x, n) => Math.round(x * 10 ** n) / 10 ** n;
+    // The day's swing at this time of year, from the year's cycle of the day's swing.
+    const daySwing = valueAtTime(swing, today);
+    const dayWave = waveBelow(heat, DEPTHS_CM, { swing: daySwing, peak: days.newest.peak_hour }, 24, "day_m");
+    const yearWave = waveBelow(heat, DEPTHS_CM, { swing: year.swing.value, peak: year.peak.value }, YEAR_DAYS, "year_m");
+    const rows = yearWave.map((y) => {
+      const d = dayWave.find((x) => x.depth_cm === y.depth_cm);
+      // Where the year's wave stands at this depth today: the mean, and the wave delayed.
+      const now = year.mean.value + (y.swing.mid / 2) * Math.cos((2 * Math.PI * (today - year.peak.value - y.delay.mid)) / YEAR_DAYS);
+      return {
+        depth_cm: y.depth_cm,
+        day_swing: { low: r(d.swing.low, 2), mid: r(d.swing.mid, 2), high: r(d.swing.high, 2) },
+        day_delay_h: { low: r(d.delay.low, 1), mid: r(d.delay.mid, 1), high: r(d.delay.high, 1) },
+        year_swing: { low: r(y.swing.low, 1), mid: r(y.swing.mid, 1), high: r(y.swing.high, 1) },
+        year_delay_d: { low: Math.round(y.delay.low), mid: Math.round(y.delay.mid), high: Math.round(y.delay.high) },
+        year_peak_day: calendarDay(y.peak),
+        now_K: r(now, 1),
+      };
+    });
+    if (!rows.length) return open("a stratum of the soil column reaching the first depth");
+    made[s.slot] = { rows, heat, year, daySwing, surface: { day_swing: daySwing, day_peak_hour: days.newest.peak_hour, year_swing: year.swing.value, year_peak: year.peak.value, mean: year.mean.value } };
+    return {
+      status: "derived",
+      basis: "computed",
+      surface: { day_swing: r(daySwing, 1), day_peak_hour: days.newest.peak_hour, year_swing: r(year.swing.value, 1), year_peak_day: calendarDay(year.peak.value), mean_K: r(year.mean.value, 1) },
+      rows,
+      deepest_cm: rows[rows.length - 1].depth_cm,
+    };
+  }
+
   return undefined;
 }
 
@@ -371,6 +472,76 @@ export function checkCycles(reason, { series, made }, slots, params, dcs, estima
       rows,
       first: rows[0]?.as_of ?? null,
       last: rows[rows.length - 1]?.as_of ?? null,
+    };
+  }
+
+  if (reason.goal.kind === "wave") {
+    // ⭐ There is no probe to hold this to. What there is, is another computation: a weather
+    // model's soil. Its year at each of its four layers is fitted as one wave, as the
+    // surface's was, and set beside the wave carried down to the middle of that layer.
+    const slot = reason.goal.among[0];
+    const out = made[slot];
+    const weather = series[reason.goal.against];
+    if (!out || !weather) return { classes: {}, rows: [], first: null, last: null };
+    const rows = [];
+    WEATHER_LAYERS.forEach(([a, b], i) => {
+      const depth = (a + b) / 2;
+      const samples = weather.rows.map((r) => [dayOf(r[0]), r[1 + i] + 273.15]);
+      const c = cycleOf({ name: "year", quantity: "soil_temperature", unit: "K", period: YEAR_DAYS, period_unit: "d", harmonics: 1, samples, basis: "computed", epoch: "1970-01-01" });
+      const mine = waveBelow(out.heat, [depth], { swing: out.surface.year_swing, peak: out.surface.year_peak }, YEAR_DAYS, "year_m")[0];
+      if (c.needs || !mine) return;
+      const off = around(mine.peak, c.peak.value, YEAR_DAYS);
+      const late = { low: mine.delay.low - mine.delay.mid, high: mine.delay.high - mine.delay.mid };
+      rows.push({
+        slot,
+        as_of: weather.rows[weather.rows.length - 1][0],
+        layer: `${a} to ${b} cm`,
+        depth_cm: depth,
+        swing: { low: mine.swing.low, mid: mine.swing.mid, high: mine.swing.high },
+        read_swing: c.swing.value,
+        fits_swing: c.swing.value >= mine.swing.low && c.swing.value <= mine.swing.high,
+        peak_day: calendarDay(mine.peak),
+        read_peak_day: calendarDay(c.peak.value),
+        peak_off_days: Math.round(off),
+        fits_peak: off >= late.low - 7 && off <= late.high + 7,
+        mean_gap: out.surface.mean - c.mean.value,
+        samples: c.samples,
+        mine_peak: mine.peak,
+        read_peak: c.peak.value,
+      });
+    });
+    // ⭐ The two start from different surfaces: a satellite's sunlit skin and a model's top
+    // layer of soil. What conduction itself adds is seen by taking each from its own top
+    // layer down: how much of the swing is left at the deepest layer, and how many days later.
+    const top = rows[0];
+    const deep = rows[rows.length - 1];
+    const down =
+      top && deep && deep !== top
+        ? {
+            from_cm: top.depth_cm,
+            to_cm: deep.depth_cm,
+            share: deep.swing.mid / top.swing.mid,
+            read_share: deep.read_swing / top.read_swing,
+            days: Math.round(around(top.mine_peak, deep.mine_peak, YEAR_DAYS)),
+            read_days: Math.round(around(top.read_peak, deep.read_peak, YEAR_DAYS)),
+          }
+        : null;
+    const total = rows.length;
+    return {
+      classes: {
+        [slot]: {
+          total,
+          swing_fits: rows.filter((r) => r.fits_swing).length,
+          peak_fits: rows.filter((r) => r.fits_peak).length,
+          mean_gap: median(rows.map((r) => r.mean_gap)),
+          down,
+          first: weather.rows[0]?.[0] ?? null,
+          last: weather.rows[weather.rows.length - 1]?.[0] ?? null,
+        },
+      },
+      rows,
+      first: weather.rows[0]?.[0] ?? null,
+      last: weather.rows[weather.rows.length - 1]?.[0] ?? null,
     };
   }
 
@@ -505,6 +676,62 @@ export function stageVerdict(reason, slots, checked) {
     needs: [],
     statements,
   };
+}
+
+/**
+ * The verdict on what the ground does below the surface.
+ *
+ * It is never *answered*: nothing was measured down there. The status is `computed`, or,
+ * once the reanalysis's soil has been set beside it, `agree` or `differ` with that other
+ * computation. ⚠️ Agreement between two computations is not a measurement; it says the
+ * conduction rule and the soil maps are not far from what a weather model's ground does.
+ */
+export function waveVerdict(reason, slots, checked) {
+  const slot = reason.goal.among[0];
+  const w = slots[slot];
+  const statements = [];
+  for (const dep of ["diffusivity", "year_of_surface", "year_of_swing"]) {
+    const f = slots[dep];
+    if (f?.status === "open") statements.push({ slot: dep, of: "exchange-cycles", status: "open", text: `needs ${f.needs}`, sentence: f.sentence ?? null });
+  }
+  if (!w || w.status !== "derived") {
+    return { status: "open", slot: null, sentence: "What the ground does below the surface could not be computed.", needs: [`${slot}: ${w?.needs ?? "not assembled"}`], statements };
+  }
+  const at = (cm) => w.rows.find((r) => r.depth_cm === cm);
+  const ten = at(10);
+  const fifty = at(50);
+  const metre = at(100);
+  const two = at(200) ?? w.rows[w.rows.length - 1];
+  const dry = slots.diffusivity.moisture === "assumed" ? " How wet the soil is was not read, so each figure spans nearly dry to nearly full." : "";
+  const parts = [
+    `At the surface the ground swings ${w.surface.day_swing} K through a day at this time of year, and ${w.surface.year_swing} K through the year, peaking near ${w.surface.year_peak_day}.`,
+    ten ? `Ten centimetres down the day's cycle is ${ten.day_swing.mid} K (${ten.day_swing.low} to ${ten.day_swing.high}) and ${ten.day_delay_h.mid} hours late${fifty ? `; at fifty it is ${fifty.day_swing.mid} K` : ""}.` : "",
+    metre ? `The year's cycle is still ${metre.year_swing.mid} K (${metre.year_swing.low} to ${metre.year_swing.high}) a metre down, ${metre.year_delay_d.mid} days late${two && two !== metre ? `, and ${two.year_swing.mid} K at ${two.depth_cm / 100} m, ${two.year_delay_d.mid} days late` : ""}.` : "",
+    `Computed from the surface the satellites see and the soil the maps predict; nothing was measured below the surface.${dry}`,
+  ].filter(Boolean);
+  const c = checked?.classes?.[slot];
+  if (!c || !c.total) {
+    return { status: "computed", slot, sentence: parts.join(" "), needs: [], statements };
+  }
+  for (const r of checked.rows) {
+    statements.push({
+      slot: `${r.layer}`,
+      of: "the reanalysis's soil, as one wave a year",
+      status: "estimated",
+      fits: r.fits_swing && r.fits_peak,
+      text: `carried down to ${r.depth_cm} cm the year swings ${r.swing.mid.toFixed(1)} K (${r.swing.low.toFixed(1)} to ${r.swing.high.toFixed(1)}) and peaks near ${r.peak_day}; the reanalysis swings ${r.read_swing.toFixed(1)} K and peaks near ${r.read_peak_day} (${Math.abs(r.peak_off_days)} days ${r.peak_off_days >= 0 ? "later" : "earlier"}): the swing ${r.fits_swing ? "fits" : "does not fit"}, the timing ${r.fits_peak ? "fits" : "does not fit"}`,
+    });
+  }
+  const all = c.swing_fits === c.total && c.peak_fits === c.total;
+  if (c.down) {
+    parts.push(
+      `Each taken from its own top layer down to ${c.down.to_cm} cm: ${pct(c.down.share)} of the swing is left here and ${pct(c.down.read_share)} in the weather model's soil; it arrives ${c.down.days} days later here and ${c.down.read_days} there.`
+    );
+  }
+  parts.push(
+    `Set beside a weather model's soil at its ${c.total} depths, the year's swing fits at ${c.swing_fits} and its timing at ${c.peak_fits}. The satellite's surface runs ${Math.abs(c.mean_gap).toFixed(1)} K ${c.mean_gap >= 0 ? "warmer" : "cooler"} than that model's soil on average: it sees the sunlit skin, on clear days only.`
+  );
+  return { status: all ? "agree" : "differ", slot, sentence: parts.join(" "), needs: [], statements };
 }
 
 const SATELLITE = { "sentinel-2a": "Sentinel-2A", "sentinel-2b": "Sentinel-2B", "sentinel-2c": "Sentinel-2C" };

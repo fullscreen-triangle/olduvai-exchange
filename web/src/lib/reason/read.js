@@ -92,6 +92,13 @@ export function makeReader(today) {
         );
         parts.forEach(take);
         rows = rows.filter(([date]) => date >= from && date <= to);
+      } else if (d.reader === "soil-column") {
+        const got = await getJson(`/api/sources/${datasetId}?at=${at}`);
+        onProgress(got.parts - got.pending, got.parts);
+        // ⚠️ The soil service is slow and the server reads the column in parts in the background.
+        if (got.pending > 0) throw new Error(`the soil service is still answering: ${got.parts - got.pending} of ${got.parts} parts of the column are in; ask again in a minute`);
+        if (!got.column.length) throw new Error(`the soil column could not be read${got.failed?.length ? ` (${got.failed[0]})` : ""}`);
+        return { ...base, period_days: 1, rows: [], dropped: {}, cell: got.at, column: got.column, lag_days: 0, summary: { properties: got.column.length, depths: got.column[0]?.depths.length ?? 0 } };
       } else if (d.reader === "s2-cells") {
         // Stretches of ninety days: a first read of one takes the server half a minute.
         const stretches = [];

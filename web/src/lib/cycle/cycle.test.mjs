@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 
 import { YEAR_DAYS, around, at, cycleOf, dayCycle, fitHarmonics, sdAt } from "./cycle.js";
 import { MIN_SHARE, missBand, predictCaptures, rainBefore, walk } from "./capture.js";
+import { ASSUMED, carried, dampingDepth, heatOf, strataHeat, waveBelow } from "./ground.js";
 import { REPEAT_DAYS, passesOf } from "./passes.js";
 import { against, bandOver, calendarDay, dayCycles, daysFitting, lineUp, pastAt, seasonsOf, startOf, timed, widthOf, yearCycle } from "./season.js";
 
@@ -356,4 +357,72 @@ test("misses go to the engine moved up and come back moved down; rain is used on
   assert.equal(rainBefore({ byDay, lag_days: 4 }, 130.3), 32, "a late series moves the window back, so it is still known");
   assert.equal(rainBefore({ byDay, lag_days: 0 }, 110), null, "a day of it not read: no total");
   assert.equal(rainBefore(null, 130), null);
+});
+
+// ── a cycle carried into the ground ──────────────────────────────────────────────────────
+
+test("wet soil conducts better than dry, and a cycle a year long reaches about nineteen times deeper than a day's", () => {
+  const dry = heatOf({ sand: 55, bulk_density: 1.42, moisture: 0.08 });
+  const wet = heatOf({ sand: 55, bulk_density: 1.42, moisture: 0.3 });
+  assert.ok(wet.conductivity > dry.conductivity && wet.capacity > dry.capacity);
+  assert.ok(dry.conductivity > 0.2 && wet.conductivity < 2.5, `${dry.conductivity} to ${wet.conductivity} W/m/K`);
+  near(dry.porosity, 1 - 1420 / 2650, 1e-9);
+  assert.ok(heatOf({ sand: 90, bulk_density: 1.5, moisture: 0.2 }).conductivity > heatOf({ sand: 10, bulk_density: 1.5, moisture: 0.2 }).conductivity, "quartz conducts");
+  const k = 6.5e-7;
+  near(dampingDepth(k, 86400), 0.1337, 0.001, "a day");
+  near(dampingDepth(k, YEAR_DAYS * 86400) / dampingDepth(k, 86400), Math.sqrt(YEAR_DAYS), 1e-9);
+});
+
+test("through uniform soil the swing falls by 1/e and the cycle is a radian late at one damping depth", () => {
+  const strata = [{ top: 0, bottom: 300, sand: 55, clay: 20, bulk_density: { low: 1.42, mid: 1.42, high: 1.42 } }];
+  const heat = strataHeat(strata, () => ({ low: 0.2, high: 0.2 }), YEAR_DAYS);
+  assert.equal(heat[0].moisture_read, true);
+  near(heat[0].kappa.low, heat[0].kappa.high, 1e-15, "one density and one wetness leave no interval");
+  const d = heat[0].day_m.mid * 100;
+  const one = carried(heat, d, "day_m");
+  near(one.share, Math.exp(-1), 1e-9);
+  near(one.turns, 1 / (2 * Math.PI), 1e-9);
+  const [w] = waveBelow(heat, [d], { swing: 20, peak: 13 }, 24, "day_m");
+  near(w.swing.mid, 20 / Math.E, 1e-9);
+  near(w.delay.mid, 24 / (2 * Math.PI), 1e-9, "3.8 hours");
+  near(w.peak, 13 + 24 / (2 * Math.PI), 1e-9);
+  assert.equal(carried(heat, 400, "day_m"), null, "below the deepest stratum nothing is said");
+  assert.deepEqual(waveBelow(heat, [400], { swing: 20, peak: 13 }, 24, "day_m"), []);
+});
+
+test("through strata the exponent adds up, and with no wetness read the band runs from nearly dry to nearly full", () => {
+  const strata = [
+    { top: 0, bottom: 30, sand: 80, clay: 10, bulk_density: { low: 1.3, mid: 1.4, high: 1.5 } },
+    { top: 30, bottom: 100, sand: 20, clay: 50, bulk_density: { low: 1.3, mid: 1.4, high: 1.5 } },
+  ];
+  const heat = strataHeat(strata, null, YEAR_DAYS);
+  assert.equal(heat[0].moisture_read, false);
+  assert.deepEqual(heat[0].moisture, ASSUMED);
+  assert.ok(heat[0].kappa.low < heat[0].kappa.mid && heat[0].kappa.mid <= heat[0].kappa.high);
+  // Diffusivity peaks at a middling wetness, so the ends alone would not bound it.
+  const k = (m) => heatOf({ sand: 80, bulk_density: 1.4, moisture: m }).kappa;
+  assert.ok(k(0.2) > k(ASSUMED.low) && heat[0].kappa.high >= k(0.2));
+  const top = carried(heat, 30, "year_m");
+  const through = carried(heat, 100, "year_m");
+  near(Math.log(through.share), Math.log(top.share) - 0.7 / heat[1].year_m.mid, 1e-9);
+  const [w] = waveBelow(heat, [100], { swing: 10, peak: 350 }, YEAR_DAYS, "year_m");
+  assert.ok(w.swing.low < w.swing.mid && w.swing.mid <= w.swing.high, "a soil that passes heat on faster leaves more of the swing");
+  assert.ok(w.delay.low <= w.delay.mid && w.delay.mid < w.delay.high, "and delays it less");
+  assert.ok(w.peak < 60, "a year that peaks in mid-December at the surface peaks in the new year below");
+});
+
+test("a pure wave's swing and peak are written down directly and agree with the search a richer cycle needs", () => {
+  const rng = seeded(21);
+  const samples = [];
+  for (let d = 0; d < 6 * 365; d += 5) samples.push([d, 300 + 6 * Math.cos((TAU * (d - 350)) / YEAR_DAYS) + rng.normal()]);
+  const one = cycleOf({ name: "year", period: YEAR_DAYS, harmonics: 1, samples });
+  near(one.swing.value, 12, 0.3);
+  assert.ok(Math.abs(around(one.peak.value, 350, YEAR_DAYS)) < 4);
+  near(Math.abs(around(one.peak.value, one.trough.value, YEAR_DAYS)), YEAR_DAYS / 2, 1e-6);
+  near(one.high - one.low, one.swing.value, 1e-9);
+  assert.ok(one.swing.low < 12 && 12 < one.swing.high);
+  assert.ok(one.peak.high - one.peak.low < 12, "the peak is known to days");
+  const two = cycleOf({ name: "year", period: YEAR_DAYS, harmonics: 2, samples });
+  near(two.swing.value, one.swing.value, 0.4);
+  assert.ok(Math.abs(around(two.peak.value, one.peak.value, YEAR_DAYS)) < 6);
 });

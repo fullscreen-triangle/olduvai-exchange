@@ -3,7 +3,7 @@ import { requireAccount } from "@/lib/api/session";
 import { ENGINE_BUILD, readTerrain } from "@/lib/api/gdt";
 import { FIRST_DAY, MAX_DAYS, readCaptures } from "@/lib/api/sentinel2";
 import { readSoilCells, readSoilColumn } from "@/lib/api/soil";
-import { MODIS, readArchive, readModisYear } from "@/lib/api/sources";
+import { MODIS, readArchive, readModisYear, readSoilArchive } from "@/lib/api/sources";
 import { parsePlaceParam } from "@/lib/profile/store";
 import { dataset as datasetOf } from "@/lib/registry/catalogue";
 
@@ -80,7 +80,7 @@ export default async function handler(req, res) {
       return fail(res, 422, "bad_window", `\`from\` and \`to\` must be dates (YYYY-MM-DD), in order, from ${record.temporal.start} on.`);
     }
     asked = { from, to };
-    got = await readArchive({ ...place, from, to });
+    got = record.reader === "open-meteo-soil" ? await readSoilArchive({ ...place, from, to }) : await readArchive({ ...place, from, to });
   }
 
   if (!got.ok) {

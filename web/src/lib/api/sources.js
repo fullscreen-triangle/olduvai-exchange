@@ -452,3 +452,50 @@ export async function readArchive({ latitude, longitude, from, to }) {
   await keep(key, value);
   return { ok: true, ...value, kept: false };
 }
+
+/** The layers of the reanalysis's soil, in centimetres, as its fields name them. */
+export const SOIL_LAYERS = Object.freeze([
+  [0, 7],
+  [7, 28],
+  [28, 100],
+  [100, 255],
+]);
+
+/**
+ * Daily soil temperature and water content at four depths for a place, from the archive.
+ *
+ * Rows are `[date, t0, t1, t2, t3, m0, m1, m2, m3]`: the day's mean temperature of each of
+ * `SOIL_LAYERS` in °C, then its water content in m³ per m³. ⚠️ A reanalysis: a weather
+ * model's soil, pulled toward observations of the air above it. No probe is in the ground.
+ * A day with any of the eight missing is dropped and counted.
+ */
+export async function readSoilArchive({ latitude, longitude, from, to }) {
+  const key = `open-meteo-soil-${where(latitude, longitude)}-${from}-${to}`;
+  const had = await kept(key, HALF_DAY_MS);
+  if (had) return { ok: true, ...had, kept: true };
+  const fields = [
+    ...SOIL_LAYERS.map(([a, b]) => `soil_temperature_${a}_to_${b}cm_mean`),
+    ...SOIL_LAYERS.map(([a, b]) => `soil_moisture_${a}_to_${b}cm_mean`),
+  ];
+  const got = await getJson(
+    `https://archive-api.open-meteo.com/v1/archive?latitude=${latitude}&longitude=${longitude}` +
+      `&start_date=${from}&end_date=${to}&daily=${fields.join(",")}&timezone=GMT`
+  );
+  if (!got.ok) return { ok: false, reason: got.reason };
+  const time = got.body?.daily?.time;
+  if (!Array.isArray(time)) return { ok: false, reason: "the archive answered without daily values" };
+  const rows = [];
+  let missing = 0;
+  for (let i = 0; i < time.length; i += 1) {
+    const values = fields.map((f) => got.body.daily[f]?.[i]);
+    if (values.every((v) => typeof v === "number" && Number.isFinite(v))) rows.push([time[i], ...values]);
+    else missing += 1;
+  }
+  const value = {
+    rows,
+    dropped: { missing },
+    cell: { latitude: got.body.latitude, longitude: got.body.longitude, elevation_m: got.body.elevation, grid: "the provider's" },
+  };
+  await keep(key, value);
+  return { ok: true, ...value, kept: false };
+}

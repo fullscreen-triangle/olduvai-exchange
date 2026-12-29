@@ -467,3 +467,194 @@ function WaitingChart({ samples, from, threshold, usual }) {
     </svg>
   );
 }
+
+// ── the ground below ─────────────────────────────────────────────────────────────────────
+
+const band = (x, unit = "") => `${x.mid}${unit} (${x.low} to ${x.high})`;
+
+/**
+ * The strata and their heat properties, then the two cycles at each depth: a table, and the
+ * swing against depth as a drawing, the day's fading within half a metre and the year's
+ * reaching two.
+ */
+export function WaveViews({ made, slots }) {
+  const d = slots.diffusivity;
+  const w = slots.wave_below;
+  if (d?.status !== "derived" || w?.status !== "derived") return null;
+  const W = 760;
+  const H = 240;
+  const pad = { l: 52, r: 12, t: 12, b: 26 };
+  const deepest = w.deepest_cm;
+  const top = Math.max(w.surface.day_swing, w.surface.year_swing);
+  const x = (v) => pad.l + (v / top) * (W - pad.l - pad.r);
+  const y = (cm) => pad.t + (cm / deepest) * (H - pad.t - pad.b);
+  const line = (key, end) => [`M${x(key === "day_swing" ? w.surface.day_swing : w.surface.year_swing).toFixed(1)},${y(0).toFixed(1)}`, ...w.rows.map((r) => `L${x(r[key][end]).toFixed(1)},${y(r.depth_cm).toFixed(1)}`)].join(" ");
+  const area = (key) => `${line(key, "high")} ${[...w.rows].reverse().map((r) => `L${x(r[key].low).toFixed(1)},${y(r.depth_cm).toFixed(1)}`).join(" ")} L${x(key === "day_swing" ? w.surface.day_swing : w.surface.year_swing).toFixed(1)},${y(0).toFixed(1)} Z`;
+  return (
+    <>
+      <section style={{ marginTop: "1.2rem" }} data-view="wave-depth">
+        <h2 className="x-h2">The day and the year, going down</h2>
+        <p className="x-muted x-small">
+          How far the temperature swings at each depth. The day&apos;s cycle (orange) is spent within half a metre; the year&apos;s (pale) is still felt at two. Each band runs
+          from the soil at its driest to its wettest and across the map&apos;s interval for its density. Computed; no probe is in this ground.
+        </p>
+        <svg className="x-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The swing of the day's and the year's temperature cycle against depth">
+          {[0, 50, 100, 150, 200].filter((cm) => cm <= deepest).map((cm) => (
+            <g key={cm}>
+              <line x1={pad.l} x2={W - pad.r} y1={y(cm)} y2={y(cm)} className="x-chart-grid" />
+              <text x={pad.l - 6} y={y(cm) + 4} textAnchor="end" className="x-chart-text">{cm === 0 ? "surface" : `${cm} cm`}</text>
+            </g>
+          ))}
+          {[0, 5, 10, 15, 20].filter((k) => k <= top).map((k) => (
+            <text key={k} x={x(k)} y={H - 8} textAnchor="middle" className="x-chart-text">{k} K</text>
+          ))}
+          <path d={area("year_swing")} className="x-chart-band" />
+          <path d={line("year_swing", "mid")} fill="none" stroke="var(--ink)" strokeWidth="1.5" />
+          <path d={area("day_swing")} fill="var(--accent)" opacity="0.25" />
+          <path d={line("day_swing", "mid")} fill="none" stroke="var(--accent)" strokeWidth="1.5" />
+        </svg>
+        <div className="x-scroll" style={{ marginTop: "0.6rem" }}>
+          <table className="x-table" data-wave="rows">
+            <thead>
+              <tr>
+                <th className="x-num">depth</th>
+                <th className="x-num">the day swings</th>
+                <th className="x-num">and is late by</th>
+                <th className="x-num">the year swings</th>
+                <th className="x-num">and is late by</th>
+                <th>the year peaks near</th>
+                <th className="x-num">the year&apos;s wave today</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="x-num">surface</td>
+                <td className="x-num">{w.surface.day_swing} K</td>
+                <td className="x-num">peaks at {hourText(w.surface.day_peak_hour)}</td>
+                <td className="x-num">{w.surface.year_swing} K</td>
+                <td className="x-num">—</td>
+                <td>{w.surface.year_peak_day}</td>
+                <td className="x-num">—</td>
+              </tr>
+              {w.rows.map((r) => (
+                <tr key={r.depth_cm}>
+                  <td className="x-num">{r.depth_cm} cm</td>
+                  <td className="x-num">{band(r.day_swing, " K")}</td>
+                  <td className="x-num">{band(r.day_delay_h, " h")}</td>
+                  <td className="x-num">{band(r.year_swing, " K")}</td>
+                  <td className="x-num">{band(r.year_delay_d, " d")}</td>
+                  <td>{r.year_peak_day}</td>
+                  <td className="x-num">{(r.now_K - 273.15).toFixed(1)} °C</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="x-muted x-small">
+          &ldquo;The year&apos;s wave today&rdquo; is the year&apos;s mean with the delayed wave added, at that depth, on the day asked for; the day&apos;s cycle rides on it. The surface
+          is what the satellites see on clear days: the sunlit skin, hotter by day than the soil a centimetre under it.
+        </p>
+      </section>
+
+      <section style={{ marginTop: "1.2rem" }} data-view="wave-strata">
+        <h2 className="x-h2">What the ground is made of, and how it passes heat on</h2>
+        <div className="x-scroll">
+          <table className="x-table" data-wave="strata">
+            <thead>
+              <tr>
+                <th>stratum</th>
+                <th className="x-num">sand · clay</th>
+                <th className="x-num">density</th>
+                <th className="x-num">water, driest to wettest</th>
+                <th className="x-num">conducts</th>
+                <th className="x-num">diffusivity</th>
+                <th className="x-num">a day reaches</th>
+                <th className="x-num">a year reaches</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.strata.map((st) => (
+                <tr key={st.top}>
+                  <td style={{ whiteSpace: "nowrap" }}>{st.top} to {st.bottom} cm</td>
+                  <td className="x-num">{st.sand}% · {st.clay}%</td>
+                  <td className="x-num">{st.bulk_density} kg/dm³</td>
+                  <td className="x-num">
+                    {st.moisture.low} to {st.moisture.high} m³/m³{st.moisture.read ? "" : " (assumed)"}
+                  </td>
+                  <td className="x-num">{st.conductivity} W/m/K</td>
+                  <td className="x-num">{band(st.kappa_mm2_s, " mm²/s")}</td>
+                  <td className="x-num">{band(st.day_cm, " cm")}</td>
+                  <td className="x-num">{band(st.year_m, " m")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="x-muted x-small">
+          &ldquo;Reaches&rdquo; is the depth at which a cycle has shrunk to about a third (1/e) of what it was at the top of the stratum. Sand, clay and density are the soil
+          map&apos;s predictions; how wet the stratum runs is{" "}
+          {d.moisture === "assumed" ? "not read, and is taken from nearly dry to nearly full" : "the 5th to the 95th of a weather model's daily values for the layer that holds it"}.
+          Conductivity is Johansen&apos;s rule with quartz taken to be the sand share, which the maps do not give.
+        </p>
+      </section>
+    </>
+  );
+}
+
+/** A wave's check: the year at each depth of the weather model's soil, beside the one carried down. */
+export function WaveCheck({ checked }) {
+  if (!checked || !checked.rows.length) {
+    return <p className="x-muted">There is nothing to set this beside: the weather model&apos;s soil was not read.</p>;
+  }
+  const c = Object.values(checked.classes)[0];
+  return (
+    <article>
+      <h2 className="x-h2">Set beside another computation</h2>
+      <p className="x-method">
+        No probe is in this ground, so this is not held to a measurement. A weather model keeps a soil of its own at four depths, pulled toward what is observed in the
+        air above. Its year at each depth is fitted as one wave ({checked.first} to {checked.last}) and set beside the surface&apos;s year carried down to the middle of that
+        layer. Two computations that agree are still two computations.
+      </p>
+      <div className="x-scroll">
+        <table className="x-table" data-wave="check">
+          <thead>
+            <tr>
+              <th>layer of the weather model</th>
+              <th className="x-num">the year swings, carried down</th>
+              <th className="x-num">in the weather model</th>
+              <th>fits</th>
+              <th>peaks near, carried down</th>
+              <th>in the weather model</th>
+              <th className="x-num">apart</th>
+              <th>fits</th>
+            </tr>
+          </thead>
+          <tbody>
+            {checked.rows.map((r) => (
+              <tr key={r.layer}>
+                <td>{r.layer}</td>
+                <td className="x-num">{r.swing.mid.toFixed(1)} K ({r.swing.low.toFixed(1)} to {r.swing.high.toFixed(1)})</td>
+                <td className="x-num">{r.read_swing.toFixed(1)} K</td>
+                <td><span className={r.fits_swing ? "x-yes" : "x-no"}>{String(r.fits_swing)}</span></td>
+                <td>{r.peak_day}</td>
+                <td>{r.read_peak_day}</td>
+                <td className="x-num">{Math.abs(r.peak_off_days)} d {r.peak_off_days >= 0 ? "later" : "earlier"}</td>
+                <td><span className={r.fits_peak ? "x-yes" : "x-no"}>{String(r.fits_peak)}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {c?.down && (
+        <p>
+          Each taken from its own top layer down to {c.down.to_cm} cm: {pct(c.down.share)} of the swing is left here and {pct(c.down.read_share)} in the weather
+          model&apos;s soil; it arrives {c.down.days} days later here and {c.down.read_days} there.
+        </p>
+      )}
+      <p className="x-muted x-small">
+        The two start from different surfaces. The satellite sees the sunlit skin on clear days; the weather model&apos;s top layer is seven centimetres of soil under
+        whatever grows on it. A swing fits when the weather model&apos;s lies inside the band carried down; a peak fits within a week of the band of its delay.
+      </p>
+    </article>
+  );
+}
