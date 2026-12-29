@@ -48,6 +48,12 @@ const GROUND_WORD = { index: "measured", icon: "computed or filled in", symbol: 
 
 const UNREAD = hex("#5a5a5a");
 
+/** A layer's colour as the three numbers a box takes: `#rrggbb` or `rgb(r, g, b)`. */
+function rgbOf(css) {
+  const m = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/.exec(css);
+  return m ? [Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255] : hex(css);
+}
+
 /**
  * `layers` lets something read on the same cells be drawn on them: a satellite capture, a
  * prediction, the cells a prediction missed. A layer is `{id, label, level, colorOf(cell),
@@ -94,7 +100,7 @@ export default function TerrainCells({ terrain, place, layers = NO_LAYERS, initi
     });
     const painted = (box) => {
       const css = layer.colorOf(box.cell);
-      return { ...at(box), color: css ? hex(css) : UNREAD };
+      return { ...at(box), color: css ? rgbOf(css) : UNREAD };
     };
     const own = layer && layer.level === Math.min(levelAt, surface.levels.length - 1);
     return { solid: drawing.solid.map(own ? painted : at), band: drawing.band.map(own ? painted : at), outline: drawing.outline.map(at), marks: own ? [] : drawing.marks.map(at) };

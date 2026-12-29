@@ -235,7 +235,7 @@ export function SoilBelow({ soil }) {
                         )}
                         {s.texture && <span className="x-muted x-small"> {Math.round(s.sand)} · {Math.round(s.silt)} · {Math.round(s.clay)}</span>}
                       </td>
-                      <td>{s.texture ?? "—"}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>{s.texture ?? "—"}</td>
                       {shown.map((id) => {
                         const d = s.at(id);
                         const digits = COLUMN_LABEL[id][1];

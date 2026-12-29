@@ -121,12 +121,13 @@
 .x-app button.x-btn:disabled { opacity: 0.5; cursor: default; }
 .x-app button.x-btn.on { background: var(--accent-wash); border-color: var(--accent); color: var(--accent); }
 .x-app button.x-btn.x-primary, .x-app a.x-btn.x-primary { background: var(--accent); border-color: var(--accent); color: var(--wash); font-weight: 500; }
-.x-seg { display: inline-flex; }
+.x-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; row-gap: 0.25rem; }
 .x-seg .x-btn { border-radius: 0; margin-left: -1px; }
 .x-seg .x-btn:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
 .x-seg .x-btn:last-child { border-radius: 0 6px 6px 0; }
 .x-app pre.x-rdf { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; overflow: auto; max-height: 70vh; margin: 0; }
-.x-toggle { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--ink); font-size: 13px; cursor: pointer; }
+.x-toggle { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--ink); font-size: 13px; cursor: pointer; max-width: 100%; }
+.x-toggle select { min-width: 0; max-width: 100%; flex: 0 1 auto; }
 
 .x-strata { display: inline-flex; width: 7rem; height: 0.8rem; border-radius: 3px; overflow: hidden; vertical-align: -0.1rem; border: 1px solid var(--line); }
 .x-strata i { display: block; height: 100%; }
