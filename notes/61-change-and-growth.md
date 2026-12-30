@@ -181,5 +181,11 @@ A comparison takes 5 to 17 s the first time, almost all of it reading files.
 - The Predictions page now links its newest capture and the one used before it to both pages
   (`?a=…&b=…`). The registry (`web/src/lib/registry/extensions.js`) enters the test as kage's
   tools `change` and `growth`. No reason names them yet.
+- **That link's first pair shows the open item on clouds.** For 23 → 28 Dec 2026, five days
+  apart, Changes certified 2,278 blocks where one is allowed. The earlier capture had 64%
+  cloud on the tile. The certified blocks lie along the window's west edge and around two
+  dark patches of the earlier capture; the later one shows open ground there. That reads as
+  haze and shadow the classification passed as clear, not as a change of the ground. It was
+  judged from the picture only.
 - Not checked: a real phone, and the pairs of the tables in section 5 through the page. They
   are older than the 420 days the page lists.
