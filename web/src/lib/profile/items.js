@@ -98,6 +98,36 @@ export const ITEMS = Object.freeze({
     reads: ["place"],
     layer: null,
   },
+  "/dashboard/regions": {
+    key: "regions",
+    label: "Regions",
+    band: "computed",
+    question: "What do the records say about a piece of ground you draw: its weather and greenness through the year, what the coming weeks have been like in past years, and how it compares with other ground or with itself in another period?",
+    method:
+      "Draw a boundary on the map and name it. The region is measured on the WGS 84 ellipsoid and read at up to four points inside it, at the spacing of each source: a weather reanalysis of about 7.8 km and the Terra and Aqua greenness cells of 250 m. The readings are fused as samples of one cycle: the year's cycle is fitted at its stated period, and what is left over gives a band of four samples in five. The cycle and its band are then composed for any date, the coming weeks are set beside each past year's, and two regions, or one region in two periods, are compared cycle with cycle. Satellite captures can be tested inside a drawn region on the Changes and Growth pages.",
+    reads: ["place"],
+    layer: null,
+  },
+  "/dashboard/change": {
+    key: "change",
+    label: "Changes",
+    band: "decision",
+    question: "What changed on this ground between two satellite captures, beyond what the satellite, the air and the sun alone would change?",
+    method:
+      "Two Sentinel-2 captures of a 3.86 km window around the place are compared block by block, at sides of 10 m to 640 m, in four bands. For each block the earlier capture gives an interval for the later one: every shift of up to one pixel, times the gain between the captures give or take a declared tolerance. A block is certified as changed when the later capture lies farther outside that interval than its noise allows, with a threshold set so that at most one block is expected to be certified by noise alone over every test made. The tolerance is calibrated on pairs five days apart over which nothing changed.",
+    reads: ["place"],
+    layer: null,
+  },
+  "/dashboard/growth": {
+    key: "growth",
+    label: "Growth",
+    band: "decision",
+    question: "Where did the vegetation on this ground grow or die back between two satellite captures, beyond what the satellite, the air and the sun alone would change?",
+    method:
+      "The same test as Changes, asked of greenness: the red and near-infrared bands each get their interval and their noise, and the box of the two is carried through the vegetation index, whose least and greatest values over a box are at its corners. A block greener than the box allows is certified growth, browner certified loss. With the gain held at one, a window that greened as a whole is growth; with the gain taken from the window, only growth beyond the window's own is.",
+    reads: ["place"],
+    layer: null,
+  },
   "/dashboard/prices": {
     key: "prices",
     label: "Economics",
@@ -122,6 +152,8 @@ export const FAMILIES = Object.freeze([
   { key: "weather", label: "Weather", of: "geodcat-ap-plus-weather", profile: true, items: ["/dashboard/crop-weather", "/dashboard/weather"] },
   { key: "ground", label: "Ground", of: "geodcat-ap-plus-terrain", profile: true, items: ["/dashboard/terrain"] },
   { key: "life", label: "Flora and fauna", of: "extensions assembled per reason", profile: true, items: ["/dashboard/reasons"] },
+  { key: "regions", label: "Your ground", of: "helicopter regions, drawn on the map", profile: true, items: ["/dashboard/regions"] },
+  { key: "change", label: "Change", of: "the change test, on Sentinel-2 captures", profile: true, items: ["/dashboard/change", "/dashboard/growth"] },
   { key: "sky", label: "Sky", of: "olduvai-core orbit", profile: true, items: ["/dashboard/satellites"] },
   { key: "roads", label: "Roads", of: "traffic provider", profile: true, items: ["/dashboard/traffic"] },
   { key: "markets", label: "Markets", of: "not connected", profile: true, items: ["/dashboard/prices", "/dashboard/advisories"] },

@@ -67,15 +67,15 @@ export const PROCESSORS = [
   {
     name: "Open-Meteo",
     hosts: ["api.open-meteo.com", "ensemble-api.open-meteo.com", "geocoding-api.open-meteo.com", "archive-api.open-meteo.com"],
-    purpose: "Weather forecasts, past weather, ground elevation, and finding a place by its name",
-    sent: "The coordinates of your position or of the place you chose, and the place name you typed",
+    purpose: "Weather forecasts, past weather (also at points inside a region you draw, on the Regions page), ground elevation, and finding a place by its name",
+    sent: "The coordinates of your position, of the place you chose, or of up to four points inside a region you drew (never its name or note), and the place name you typed",
     by: "server and browser",
   },
   {
     name: "ORNL DAAC (NASA)",
     hosts: ["modis.ornl.gov"],
-    purpose: "Satellite readings of vegetation, of surface temperature and of burnt ground at a profile's place, for the Reasons page",
-    sent: "The coordinates of the place you chose",
+    purpose: "Satellite readings of vegetation, of surface temperature and of burnt ground at a profile's place, for the Reasons page, and of vegetation at points inside a region you draw, for the Regions page",
+    sent: "The coordinates of the place you chose, or of up to four points inside a region you drew",
     by: "server",
   },
   {
@@ -88,8 +88,8 @@ export const PROCESSORS = [
   {
     name: "Element 84 Earth Search",
     hosts: ["earth-search.aws.element84.com"],
-    purpose: "The list of Sentinel-2 satellite captures that hold a profile's place, for the Predictions page",
-    sent: "The coordinates of the place you chose, and a range of dates",
+    purpose: "The list of Sentinel-2 satellite captures that hold a profile's place, or the centre of a region you drew, for the Predictions, Changes and Growth pages",
+    sent: "The coordinates of the place you chose or of a drawn region's centre, and a range of dates",
     by: "server",
   },
   {
@@ -151,7 +151,7 @@ export const PROCESSORS = [
   {
     name: "Mapbox",
     hosts: ["api.mapbox.com"],
-    purpose: "The maps and the terrain drawn under your position",
+    purpose: "The maps and the terrain drawn under your position, and the satellite map regions are drawn on",
     sent: "Requests for the map of the area shown. Your browser asks Mapbox directly",
     by: "browser",
   },

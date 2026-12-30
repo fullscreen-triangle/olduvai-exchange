@@ -68,7 +68,7 @@ Web client:
 
 ```bash
 cd web && npm install && npm run dev
-node --test $(find src -name '*.test.mjs')    # from web/: 794 tests, no browser and no server
+node --test $(find src -name '*.test.mjs')    # from web/: 884 tests, no browser and no server
 ```
 
 The web tests need nothing running. The ones under `lib/gdw`, `lib/machines` and `lib/reason`
@@ -168,6 +168,26 @@ taken; how far the day and the year reach into the soil; and what the soil's lif
 from what the soil holds, by the microbiology extension. The Terrain page carries the soil
 under its cells, and the Predictions page a globe with the satellites and the ground on one
 clock. See [`notes/60-cycles-soil-and-time.md`](notes/60-cycles-soil-and-time.md).
+
+Two pages compare two Sentinel-2 captures of the profile's ground. **Changes** certifies the
+blocks, from 10 m to 640 m on a side, that differ by more than a shift of a pixel, the gain
+between the captures and the sensor's noise explain. **Growth** asks the same of greenness and
+says whether a block greened or browned. Both run kage's change test, written in JavaScript in
+`web/src/lib/change/` and checked against kage's own code on a recorded case. The gain's
+tolerance is calibrated on this ground's dry-season pairs; a tolerance from one season did not
+hold the next, and the pages say so. See
+[`notes/61-change-and-growth.md`](notes/61-change-and-growth.md).
+
+The **Regions** page is a satellite map to draw on. A participant draws a farm's boundary, a
+field, a dam or a road, names it, notes what is there and tags it. Shapes can be reshaped by
+dragging their vertices, and written to and read from GeoJSON files. The drawing, measuring on
+the ellipsoid, masking and laying one region over another come from helicopter's regions
+package, vendored in `web/src/lib/regions/helicopter/` with each file's hash. Onto a drawn
+region the page projects the weather and greenness records. They are read at points inside the
+region, fused as samples of the year's cycle, composed for the days ahead, and set beside each
+past year. Two regions, or one region in two periods, are compared cycle with cycle. The
+Changes and Growth pages can be limited to a drawn region. See
+[`notes/62-regions.md`](notes/62-regions.md).
 
 The interface is the one the DCAT-AP-PLUS extensions use (the weather explorer and GeoDCAT
 Studio): a bar, a list of families, and a page that is a question with its inputs on the left

@@ -87,6 +87,10 @@ export function capturesOf(body, tile = null) {
       red: a.red.href,
       nir: a.nir.href,
       scl: a.scl.href,
+      // The other two 10 m bands, for the change test's true colour and its four-band test
+      // (`lib/api/change.js`). The greenness reader does not read them.
+      blue: a.blue?.href ?? null,
+      green: a.green?.href ?? null,
     });
   }
   const count = new Map();
@@ -113,7 +117,8 @@ async function postJson(url, body) {
 
 /** The captures of a place between two days: `{ok, tile, captures, kept}`. */
 export async function listCaptures({ latitude, longitude }, from, to, now = new Date()) {
-  const key = `s2-items-${where(latitude, longitude)}-${from}-${to}`;
+  // ⚠️ "v2" since the blue and green bands were kept: a list kept before then lacks them.
+  const key = `s2-items-v2-${where(latitude, longitude)}-${from}-${to}`;
   const finished = day(to) < Math.floor(now.getTime() / 86400000) - 30;
   const had = await kept(key, finished ? null : THREE_HOURS_MS);
   if (had) return { ok: true, ...had, kept: true };

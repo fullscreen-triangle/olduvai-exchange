@@ -12,3 +12,6 @@ web/public/spectacular/** -text
 
 # The deploy scripts are run by sh, here and on the server, and a CR in one is a syntax error.
 scripts/*.sh text eol=lf
+
+# helicopter regions, vendored as source: web/src/lib/regions/build.js records each file's SHA-256.
+web/src/lib/regions/helicopter/** -text

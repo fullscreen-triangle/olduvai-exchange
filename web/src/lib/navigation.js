@@ -206,6 +206,44 @@ export const LEFT_RAIL = [
     kind: "context",
     blockedBy: null,
   },
+  /**
+   * Regions drawn on the map (note 62). The drawing, measuring and overlaying are the helicopter
+   * regions package's; what is projected onto a region is the exchange's readers and cycles.
+   */
+  {
+    href: "/dashboard/regions",
+    label: "Regions",
+    blurb: "Draw and name your ground, project its weather and greenness history onto it, and compare it with other ground",
+    api: "/api/regions/weather",
+    kind: "context",
+    blockedBy: null,
+  },
+  /**
+   * ⭐ Two pages of one test (note 61). Each asks `/api/change/compare` for two Sentinel-2
+   * captures of the profile's ground: Changes in four bands, Growth in greenness.
+   *
+   * `kind: "context"`: the captures are a provider's, for a declared place, and a certified
+   * block is a difference the declared allowances do not explain. It locates nothing and enters
+   * no coalition. ⚠️ `blockedBy: null`: the page asks for the list of captures first and says
+   * per request what is missing (a sign-in, the catalogue, a capture's files); no single gate
+   * describes that.
+   */
+  {
+    href: "/dashboard/change",
+    label: "Changes",
+    blurb: "What changed on the profile's ground between two satellite captures, beyond what the satellite, the air and the sun explain",
+    api: "/api/change/compare",
+    kind: "context",
+    blockedBy: null,
+  },
+  {
+    href: "/dashboard/growth",
+    label: "Growth",
+    blurb: "Where the vegetation grew or died back between two satellite captures, by the same test",
+    api: "/api/change/compare",
+    kind: "context",
+    blockedBy: null,
+  },
   {
     href: "/dashboard/traffic",
     label: "Traffic",
