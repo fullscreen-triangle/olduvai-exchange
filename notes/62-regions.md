@@ -16,8 +16,8 @@ regions drawn near Skukuza on 30 Dec 2026.
 | The page | the exchange | `web/src/pages/dashboard/regions.js`, `web/src/components/regions/` |
 
 The helicopter files are copied byte for byte. `web/src/lib/regions/build.js` records the
-SHA-256 of each, and `regions.test.mjs` checks them. The package is not yet committed in
-helicopter, so `commit` is `null`.
+SHA-256 of each, and `regions.test.mjs` checks them. `commit` names the helicopter commit they
+were copied from, `36dbaad` on its `reorganise-root` branch.
 
 ## 2. Drawing
 

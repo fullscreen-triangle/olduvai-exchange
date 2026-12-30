@@ -6,13 +6,13 @@
  * mounts them, as it mounts the other extensions (notes 54, 57). The files are copied byte for
  * byte, and `regions.test.mjs` checks each one against the SHA-256 recorded here.
  *
- * ⚠️ `commit` is `null` while the package is not committed in helicopter. A pass says each file
- * is the one that was copied; it does not say which commit of helicopter it came from.
+ * `commit` is the helicopter commit the files were copied from (branch `reorganise-root`). A pass
+ * says each file is the one recorded here; the commit says where to find it in helicopter.
  */
 export const BUILD = Object.freeze({
   repository: "fullscreen-triangle/helicopter",
   path: "typescript/regions/src",
-  commit: null,
+  commit: "36dbaad831fad6858e8c4f8da58f2ad876623623",
   copied: "2026-12-30",
   sha256: Object.freeze({
     "geodesy.js": "0fd75146e0de52b46f3fd14b285e72983b789a69ef51cc79c24609dcb29ec294",
