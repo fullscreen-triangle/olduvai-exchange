@@ -61,7 +61,9 @@ extensions. This one is the exchange's own, for what is used here.
 | `geodcat-ap-plus-terrain` | on the server (since note 59) | The ground cell by cell; captures and soil are summed into its cells (note 60) |
 | `exchange-cycles` | the exchange's own (since note 60) | A cycle as a record, the season's count, the next capture, a cycle carried into the ground |
 | `dcat-ap-plus-microbiology` | in the page (since note 60) | The scope of a set of compounds in a network of reactions |
-| kage, plasmata, svar, shigenaga, ndombolo, compound, catalysis, route, vehicle | no | Listed so the registry says what exists; a slot that needs one is open |
+| kage (its change test, written again here; note 61) | in the exchange | `change`, `growth`: asked by the Changes and Growth pages; no reason names them yet |
+| helicopter regions (note 62) | in the page | `measure-region`, `overlay-regions`, `mask-region`: asked by the Regions page; no reason names them yet |
+| plasmata, svar, shigenaga, ndombolo, compound, catalysis, route, vehicle | no | Listed so the registry says what exists; a slot that needs one is open |
 
 For an engine that describes itself, the entry lists only the tools a reason has used. The
 engine's own manifest stays the full list and is read at run time.

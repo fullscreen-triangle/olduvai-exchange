@@ -165,6 +165,21 @@ A comparison takes 5 to 17 s the first time, almost all of it reading files.
 - 876 tests of the web application pass; 12 are new. The cross-check against kage's own code
   is one of them.
 - ESLint passes on every new file, and Next's compiler compiles the new pages.
-- Not checked: the pages in a browser. The disk was too full for a build, and the routes need a
-  signed-in account on `olduvai-server`. Every number above was computed by the same library
-  and reader, called from a script.
+- When this note was first written the pages had not been run in a browser. The disk was too
+  full for a build, and the routes need a signed-in account on `olduvai-server`. Every number
+  above was computed by the same library and reader, called from a script.
+- **Since run on the staging copy** (30 Dec 2026, commit `bedc248`, Chrome, signed in, at
+  1360 and 390 pixels wide). Both pages listed 99 captures of tile 36JUT, chose a pair,
+  compared it and drew their pictures and tables, with no failing request and no sideways
+  overflow. A first comparison took 4 to 8 s.
+
+| Page | Pair it opened on | Answer |
+|---|---|---|
+| Changes | 7 Jan → 28 Dec 2026 | 4,717 blocks certified over 786,384 tests (k = 4.84); 23 of 36 at 640 m |
+| Growth, gain one | 31 Oct → 28 Dec 2026 | index 0.306 → 0.358; 7 blocks of growth, at 320 m and 640 m; no loss |
+
+- The Predictions page now links its newest capture and the one used before it to both pages
+  (`?a=…&b=…`). The registry (`web/src/lib/registry/extensions.js`) enters the test as kage's
+  tools `change` and `growth`. No reason names them yet.
+- Not checked: a real phone, and the pairs of the tables in section 5 through the page. They
+  are older than the 420 days the page lists.

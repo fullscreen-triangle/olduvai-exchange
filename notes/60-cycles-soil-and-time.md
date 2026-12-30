@@ -216,8 +216,11 @@ minute its capture was taken. Nothing in the capture's record was used to comput
 
 - **kage.** It was named for predicting a capture and comparing. As read on 29 Dec 2026 it
   compares recordings and makes none, and it reads video. The prediction is the exchange's.
-  Holding a predicted capture to the real one above the sensor's noise would be kage's, once
-  it reads still captures. It is not mounted.
+  Since 30 Dec 2026 kage's change test runs here on still captures
+  ([note 61](61-change-and-growth.md)), and the Predictions page hands it the newest capture
+  and the one before. Still open: holding the *predicted* capture to the real one by that
+  test. The prediction is one greenness value for a cell of about 112 m, and the test needs
+  two images on one 10 m grid.
 - **The season's newest reading is five weeks old.** The 16-day greenness product is
   published about a month late. Sentinel-2 reads the same ground within a day, on another
   scale; the two are not joined.

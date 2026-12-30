@@ -311,6 +311,7 @@ test("the band holds about as often as it promises, a miss is carried forward, a
   assert.equal(out.outcomes.length, hits.length);
 
   assert.equal(out.newest.id, newest.id);
+  assert.equal(out.newest.before.id, captures[captures.length - 2].id, "the capture before it is named, for the change test");
   for (let c = 0; c < 10; c += 1) assert.equal(out.newest.status[c], 2, `cell ${c} fell below its band`);
   assert.ok(out.newest.counts.below >= 10);
   assert.ok(out.newest.counts.within >= 20, "the cells that did not jump are mostly inside");

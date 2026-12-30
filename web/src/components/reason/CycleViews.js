@@ -1,4 +1,5 @@
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { placeParam } from "@/lib/profile/store";
@@ -158,6 +159,22 @@ export function CaptureViews({ made, slots, place, placeName }) {
         {ground.status === "ready" && <TerrainCells terrain={ground.terrain} place={place} layers={layers} initial={{ level: LEVEL, mode: "newest-held" }} />}
         {ground.status === "loading" && <div className="x-scene" aria-busy="true" />}
         {ground.status === "none" && <p className="x-muted">The cells cannot be drawn: {ground.why}</p>}
+        {/* The other half of "predict, then compare": the newest capture held to the one before
+            it by kage's change test (note 61), block by block at 10 m, not cell by cell. */}
+        {out.newest.before && (
+          <p className="x-small" data-view="capture-compare" style={{ marginTop: "0.6rem" }}>
+            The newest capture ({dayText(out.newest.time)}) against the one used before it ({dayText(out.newest.before.time)}), block by block from 10 m to 640 m, by
+            the change test:{" "}
+            <Link href={`/dashboard/change?a=${encodeURIComponent(out.newest.before.id)}&b=${encodeURIComponent(out.newest.id)}`} style={{ color: "var(--accent)" }}>
+              Changes
+            </Link>{" "}
+            ·{" "}
+            <Link href={`/dashboard/growth?a=${encodeURIComponent(out.newest.before.id)}&b=${encodeURIComponent(out.newest.id)}`} style={{ color: "var(--accent)" }}>
+              Growth
+            </Link>
+            <span className="x-muted">. A cell outside its band here says the capture was not what the ground&apos;s own past predicted; a certified block there says the two captures differ by more than the satellite, the air and the sun explain.</span>
+          </p>
+        )}
       </section>
 
       <section style={{ marginTop: "1.2rem" }} data-view="capture-record">

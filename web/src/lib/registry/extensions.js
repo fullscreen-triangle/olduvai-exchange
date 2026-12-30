@@ -164,17 +164,69 @@ export const EXTENSIONS = Object.freeze([
       },
     ],
   },
-  // Declared, not mounted. A reason that needs one of these has its slot left open, with
-  // "mounting" as what it needs. They are listed so the registry says what exists.
+  /**
+   * kage's change test and helicopter's regions (notes 61, 62). Both are helicopter's; both
+   * run here from source kept in this repository, each held to its origin by a test: the change
+   * test to what kage's own code said of a recorded case, the regions files to their hashes.
+   *
+   * ⚠️ No reason names these tools yet. The Changes, Growth and Regions pages ask them directly,
+   * and the Predictions page hands its two newest captures to `change`. They are entered so the
+   * registry says what the exchange can do, and so a reason can be given them.
+   */
   {
     id: "kage",
-    label: "Recordings (kage)",
-    repository: "vision/helicopter (kage)",
-    mounted: null,
+    label: "Change between captures (kage)",
+    repository: "fullscreen-triangle/helicopter (kage)",
+    mounted: "exchange",
+    module: "lib/change/decide.js",
     note:
-      "Whether one acquisition explains a recording's physical imprints. Its reports are read on the Witness page; the tool itself is not mounted. It was named for predicting a satellite capture and comparing; as read on 2026-12-29 it compares recordings and makes none, and it reads video. The prediction of a capture is `exchange-cycles.predict-capture`; holding a predicted capture to the real one above the sensor's noise would be kage's, once it reads still captures.",
-    tools: [],
+      "Whether two captures of one ground differ by more than the declared differences explain: a shift of up to a pixel, the gain between them give or take a tolerance, and the sensor's noise. kage's test (kage.change.decide, commit 5ef59de) is written again in JavaScript in lib/change and held to kage's own answers on a recorded case; kage itself is not run. It compares and makes nothing: the prediction of a capture is `exchange-cycles.predict-capture`, and the predicted capture is held to the real one cell by cell there. Here the real capture is held to the one before it, block by block. Its reports on recordings are still read on the Witness page. The tolerance is calibrated on this ground and did not hold from one season to the next (note 61 §4).",
+    tools: [
+      {
+        name: "change",
+        takes: ["capture_before", "capture_after"],
+        gives: ["changed_blocks"],
+        question: "Which blocks of this ground, from 10 m to 640 m on a side, differ between these two captures by more than a shift of a pixel, the gain and the noise explain?",
+      },
+      {
+        name: "growth",
+        takes: ["capture_before", "capture_after"],
+        gives: ["greener_blocks", "browner_blocks"],
+        question: "Which blocks are greener or browner in the later capture than the same declared differences allow?",
+      },
+    ],
   },
+  {
+    id: "helicopter-regions",
+    label: "Regions drawn on a map (helicopter)",
+    repository: "fullscreen-triangle/helicopter (typescript/regions)",
+    mounted: "page",
+    module: "lib/regions/helicopter/index.js",
+    note:
+      "Ground a participant draws: shapes with a name, a note and tags, measured on the WGS 84 ellipsoid, masked onto a raster, laid over one another, and written to and read from GeoJSON. Vendored as source with each file's hash (lib/regions/build.js); the package is not yet committed in helicopter, so no commit is recorded. What is projected onto a region is the exchange's own readers and cycles. A drawing stays in the participant's browser; the server is told points inside it, or its outline for a change test, never its name or note.",
+    tools: [
+      {
+        name: "measure-region",
+        takes: ["region"],
+        gives: ["region_area", "region_points"],
+        question: "How large is this drawn ground, and at which points inside it should a record be read?",
+      },
+      {
+        name: "overlay-regions",
+        takes: ["region", "other_region"],
+        gives: ["shared_area"],
+        question: "How much ground do these two regions share, as an interval?",
+      },
+      {
+        name: "mask-region",
+        takes: ["region", "raster_grid"],
+        gives: ["blocks_inside"],
+        question: "Which blocks of this raster lie wholly inside the region?",
+      },
+    ],
+  },
+  // Declared, not mounted. A reason that needs one of these has its slot left open, with
+  // "mounting" as what it needs. They are listed so the registry says what exists.
   {
     id: "plasmata",
     label: "Physics (plasmata)",

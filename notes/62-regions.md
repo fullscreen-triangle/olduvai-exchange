@@ -176,4 +176,14 @@ Captures of tile 36JUT, under the calibrated tolerance:
   drawing a circle, projecting temperature, comparing two regions on rain, laying one over the
   other, and the regions kept in the browser.
 - Greenness was run through the same functions from a script, not through the page.
-- Not checked: the page signed in against `olduvai-server`, and a phone or touch screen.
+- **Since run on the staging copy** (30 Dec 2026, commit `bedc248`, Chrome, signed in against
+  `olduvai-server`, at 1360 and 390 pixels wide). A rectangle drawn on the map with two clicks
+  became a region of 36.4 ha with its boundary and centre. A field of 100.6 ha was read from a
+  GeoJSON file. Air temperature was projected onto it: mean 22.0 °C, swing 8.1 °C, warmest
+  8 Feb, 12,784 days fitted, which is section 4.1's field again. From its panel the Changes
+  page opened limited to it, with 53,304 tests (k = 4.28) and 60 blocks certified between
+  7 Jan and 28 Dec 2026. No request failed and nothing overflowed sideways.
+- The registry (`web/src/lib/registry/extensions.js`) enters the package as
+  `helicopter-regions`, run in the page. No reason names its tools yet.
+- Not checked: comparing two regions through the page on the server, and a real phone or
+  touch screen. The phone-width run read a file; it did not draw.

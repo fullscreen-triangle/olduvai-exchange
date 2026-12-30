@@ -315,8 +315,11 @@ export function predictCaptures({ captures: all, cells, next, rain = null, estim
   const missesOf = Array.from({ length: cells }, () => []);
   const outsideBefore = [];
   const last = rows[rows.length - 1];
+  // The capture used before the newest: the pair the change test is asked about (note 61).
+  const prior = rows.length > 1 ? captures[rows[rows.length - 2].k] : null;
   const newest = {
     id: captures[last.k].id,
+    before: prior ? { id: prior.id, time: prior.time, platform: prior.platform } : null,
     time: captures[last.k].time,
     platform: captures[last.k].platform,
     sun_elevation: captures[last.k].sun_elevation ?? null,
