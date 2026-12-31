@@ -197,6 +197,15 @@ rests on and what was decided about it. Bands can be selected by a range as poss
 or excluded. See [`notes/63-scientific-views.md`](notes/63-scientific-views.md); the notes the
 catalogue came from are in [`notes/scientific/`](notes/scientific/).
 
+Ten **section pages** sit under the rail's families and draw the readings as charts of their
+own kinds, many to a page: Climate and Atmosphere (Weather), Relief and Soil (Ground),
+Vegetation and Plants and animals (Flora and fauna), Change in charts and Checks (Change),
+Passes and Orbits and ground (Sky). The charts are the exchange's own, in plain SVG: box
+plots, violins, heat maps, rasters with contour lines, polar plots, a skew-T, a tephigram,
+trees, treemaps, UpSet and alluvial diagrams and more. Charts of one table share a selection.
+Orbits and ground plays the satellites and a moving ground object on one Cesium globe. See
+[`notes/64-sections-of-charts.md`](notes/64-sections-of-charts.md).
+
 The interface is the one the DCAT-AP-PLUS extensions use (the weather explorer and GeoDCAT
 Studio): a bar, a list of families, and a page that is a question with its inputs on the left
 and its answer on the right. The colours are the exchange's own near-black. See
