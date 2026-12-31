@@ -85,6 +85,7 @@ export const TABLES = Object.freeze({
   sounding: { row: "one hour and pressure level of the air", from: "a weather model's values at pressure levels (not a balloon), three days from today" },
   indices: { row: "one hour and one figure of the whole column", from: "the weather engine's sounding tools, asked of the model's column" },
   hours: { row: "one hour at the surface", from: "a weather model's hourly values (not a station): the last 92 days and the next 7" },
+  change: { row: "one block certified as changed", from: "the change test, on the newest clear Sentinel-2 capture and the clear one nearest a year before it" },
   occurrences: { row: "one record of an organism", from: "GBIF: a sample of the records in a box of about 20 km around the place" },
 });
 
@@ -465,6 +466,28 @@ export function makeTables({ place, today }) {
       const got = await series("gbif-occurrences");
       const rows = got.records.map((r) => ({ ...r, record: `gbif|${r.key}`, month_name: r.month ? T.MONTH_DOMAIN[r.month - 1] : null, in_year: r.year ? String(r.year) : null }));
       return { rows, ctx: { facets: got.facets, box: got.box, total: got.total, sampled: got.sampled, bias: got.bias }, facts: [`${count(got.total)} records in a box of ${got.box.height_km} km by ${got.box.width_km} km around the place.`, got.bias, `Drawn record by record: ${got.sampled.how}. Counts by year, month, kind and class are of the whole box.`] };
+    },
+    change: async () => {
+      const from = new Date(Date.parse(`${today}T00:00:00Z`) - 420 * 86400000).toISOString().slice(0, 10);
+      const list = await ask(`/api/change/captures?at=${at}&from=${from}&to=${today}`);
+      // The pair the Changes page opens on: the newest clear capture, and the clear one nearest a year before.
+      const clear = list.captures.filter((c) => c.cloud_cover != null && c.cloud_cover < 5);
+      if (clear.length < 2) throw new Error(`two captures with under 5% cloud on the tile in the last 420 days; there are ${clear.length}`);
+      const b = clear[clear.length - 1];
+      const want = Date.parse(b.time) - 365 * 86400000;
+      const a = clear.slice(0, -1).reduce((best, c) => (Math.abs(Date.parse(c.time) - want) < Math.abs(Date.parse(best.time) - want) ? c : best));
+      const data = await ask(`/api/change/compare?at=${at}&a=${a.id}&b=${b.id}&from=${from}&to=${today}&mode=bands&tau=calibrated&gain=window`);
+      const rows = T.changeRows(data);
+      const r = data.result;
+      return {
+        rows,
+        ctx: { levels: r.levels, before: data.before, after: data.after, k: r.k, tests: r.n_tests, total: r.blocks_total, pixel_m: data.pixel_m, side: data.side },
+        facts: [
+          `${data.before.time.slice(0, 10)} (${data.before.platform}) against ${data.after.time.slice(0, 10)} (${data.after.platform}), over a window of ${T.round((data.side * data.pixel_m) / 1000, 2)} km.`,
+          `${count(r.blocks_total)} blocks are certified as changed over ${count(r.n_tests)} tests; a block is certified beyond ${n3(r.k)} standard deviations, so that about ${n3(r.eps)} false one is expected in all.`,
+          rows.length < r.blocks_total ? `The ${count(rows.length)} strongest are drawn one by one.` : null,
+        ].filter(Boolean),
+      };
     },
     check: async () => {
       const [engine, decisions] = await Promise.all([gdw(), dcs()]);

@@ -103,8 +103,9 @@ export function Across({ rows }) {
   const properties = useMemo(() => [...new Set(rows.map((r) => r.property))], [rows]);
   const [picked, setPicked] = useState(null);
   const property = properties.includes(picked) ? picked : properties.find((p) => /^Clay/i.test(p)) ?? properties[0];
-  const depths = useMemo(() => [...new Set(rows.map((r) => r.depth))], [rows]);
   const mine = useMemo(() => rows.filter((r) => r.property === property), [rows, property]);
+  // The layers of the property that is open: bedrock depth has one layer of its own, and it is not clay's.
+  const depths = useMemo(() => [...new Set(mine.map((r) => r.depth))], [mine]);
   const texture = useMemo(() => {
     const find = (re) => properties.find((p) => re.test(p));
     const names = [find(/^Clay/i), find(/^Sand/i), find(/^Silt/i)];

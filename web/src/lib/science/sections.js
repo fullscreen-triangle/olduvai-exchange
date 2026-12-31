@@ -75,6 +75,17 @@ export const SECTIONS = Object.freeze([
     blurb: "Records of organisms around the place: by class, as a tree of life, by season, by how they were made",
   },
   {
+    id: "changed",
+    href: "/dashboard/changed",
+    label: "Change in charts",
+    family: "change",
+    badge: "the change test",
+    question: "Between two satellite captures of this ground, what changed: at which sizes, in which bands, and by how much?",
+    method:
+      "The change test's answer for the newest clear capture and the clear one nearest a year before it, drawn as its numbers: blocks certified at each size from 10 m to 640 m, maps of them, the bands each changed in, and for the strongest blocks the interval the earlier capture allows beside what the later one read. The pictures of the two captures are on the Changes page.",
+    blurb: "What the change test certified between two captures: by block size, by band, and block by block",
+  },
+  {
     id: "checks",
     href: "/dashboard/checks",
     label: "Checks",

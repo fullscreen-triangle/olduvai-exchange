@@ -625,6 +625,24 @@ const DESCRIBE = {
     limits: [],
   }),
 
+  change: (r, ctx) => ({
+    name: `A block of ${r.size} certified as changed`,
+    definition: "A square of ground whose reading in the later capture lies outside the interval the earlier capture allows for it, by more than the two captures' noise explains.",
+    subject: `the block ${num(r.east, 5)} m east and ${num(r.north, 5)} m north of the window's south-west corner`,
+    value: words(`${r.band}: read ${num(r.after, 4)}, where the earlier capture allows ${num(r.lo, 4)} to ${num(r.hi, 4)}`),
+    basis: "derived",
+    decision: `Certified: ${num(r.z, 4)} standard deviations beyond the interval, against a threshold of ${num(ctx?.k, 4)}. The test certifies a difference between two captures; it does not say what on the ground changed.`,
+    spatial: `${r.size} on a side: ${Math.round((r.side / (ctx?.pixel_m ?? 10)) ** 2).toLocaleString("en-GB")} pixels of 10 m`,
+    temporal: ctx?.before ? `${ctx.before.time.slice(0, 10)} against ${ctx.after.time.slice(0, 10)}` : "two captures",
+    reference: "the tile's UTM zone; reflectance as a share of 1",
+    resolution: "10 m pixels, summed into blocks",
+    uncertainty: "The interval is the earlier reading times a tolerance and the window's gain; the noise is the two captures' own, from differences of neighbouring pixels.",
+    derivation: { by: "kage's change test, as the exchange runs it", method: `Changed in: ${r.bands}. The band named is the one it lay furthest out in.`, inputs: [] },
+    evidence: ["Cloud or shadow the scene classification misses is certified too: a capture with haze shows blocks that are not a change of the ground."],
+    provenance: from("sentinel-2-l2a"),
+    limits: [ctx?.total > 500 ? "Only the strongest blocks are listed one by one; the maps hold every block." : null].filter(Boolean),
+  }),
+
   sounding: (r, ctx) => ({
     name: `The air at ${r.kind === "surface" ? "the surface" : `${r.pressure} hPa`}`,
     definition: "A weather model's temperature, dew point, humidity and wind at one pressure level over the place, for one hour. It is not a balloon's sounding.",

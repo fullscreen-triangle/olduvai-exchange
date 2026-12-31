@@ -198,6 +198,16 @@ export const ITEMS = Object.freeze({
     reads: ["place"],
     layer: null,
   },
+  "/dashboard/changed": {
+    key: "changed",
+    label: "Change in charts",
+    band: "decision",
+    question: "Between two satellite captures of this ground, what changed: at which sizes, in which bands, and by how much?",
+    method:
+      "The change test's answer for the newest clear capture and the clear one nearest a year before it, drawn as its numbers: blocks certified at each size from 10 m to 640 m, maps of them, the bands each changed in, and for the strongest blocks the interval the earlier capture allows beside what the later one read. The pictures of the two captures are on the Changes page.",
+    reads: ["place"],
+    layer: null,
+  },
   "/dashboard/checks": {
     key: "checks",
     label: "Checks",
@@ -253,7 +263,7 @@ export const FAMILIES = Object.freeze([
   { key: "ground", label: "Ground", of: "geodcat-ap-plus-terrain", profile: true, items: ["/dashboard/terrain", "/dashboard/relief", "/dashboard/soil"] },
   { key: "life", label: "Flora and fauna", of: "extensions assembled per reason", profile: true, items: ["/dashboard/reasons", "/dashboard/vegetation", "/dashboard/wildlife"] },
   { key: "regions", label: "Your ground", of: "helicopter regions, drawn on the map", profile: true, items: ["/dashboard/regions"] },
-  { key: "change", label: "Change", of: "the change test, on Sentinel-2 captures", profile: true, items: ["/dashboard/change", "/dashboard/growth", "/dashboard/checks"] },
+  { key: "change", label: "Change", of: "the change test, on Sentinel-2 captures", profile: true, items: ["/dashboard/change", "/dashboard/growth", "/dashboard/changed", "/dashboard/checks"] },
   { key: "views", label: "Views", of: "spectacular, over every table of readings", profile: true, items: ["/dashboard/science"] },
   { key: "sky", label: "Sky", of: "olduvai-core orbit", profile: true, items: ["/dashboard/satellites", "/dashboard/passes", "/dashboard/orbits"] },
   { key: "roads", label: "Roads", of: "traffic provider", profile: true, items: ["/dashboard/traffic"] },

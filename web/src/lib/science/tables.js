@@ -1117,3 +1117,45 @@ export function correlationRows(columns, pearsonOf) {
   }
   return rows;
 }
+
+// ── change between two captures ──────────────────────────────────────────────────────────
+
+/**
+ * One row per block the change test certified, from a comparison of two captures
+ * (`lib/api/change.js:compareCaptures`): its size, where it lies, the bands it changed in,
+ * the band it changed most in, how many standard deviations beyond the interval the later
+ * reading lay (`z`), that reading, and the interval the earlier capture allows.
+ */
+export function changeRows(data) {
+  const span = data.side * data.pixel_m;
+  return data.result.blocks.map((b) => {
+    const side = b.size * data.pixel_m;
+    return {
+      record: `block|${b.size}|${b.row}|${b.col}`,
+      side,
+      size: `${side} m`,
+      east: round((b.col + 0.5) * side, 1),
+      north: round(span - (b.row + 0.5) * side, 1),
+      bands: (b.bands ?? [b.band]).join(" + "),
+      band_list: b.bands ?? [b.band],
+      band: b.band,
+      in_bands: (b.bands ?? [b.band]).length,
+      z: b.z,
+      after: b.after,
+      lo: b.lo,
+      hi: b.hi,
+      way: finite(b.after) && finite(b.hi) && b.after > b.hi ? "brighter than allowed" : "darker than allowed",
+    };
+  });
+}
+
+/** A level's packed block codes as a grid: 0 not tested, 1 tested and not certified, 2 and 3 certified. */
+export function changeCodes(level) {
+  const raw = atob(level.codes);
+  const values = new Array(level.w * level.h).fill(NaN);
+  for (let i = 0; i < values.length && i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    values[i] = code === 0 ? NaN : code === 1 ? 0 : 1;
+  }
+  return { values, rows: level.h, cols: level.w };
+}

@@ -317,6 +317,15 @@ export const LEFT_RAIL = [
     blockedBy: null,
   },
   {
+    href: "/dashboard/changed",
+    label: "Change in charts",
+    blurb: "What the change test certified between two captures: by block size, by band, and block by block",
+    // A section of charts (note 64): it reads through the routes the other items ask.
+    api: null,
+    kind: "context",
+    blockedBy: null,
+  },
+  {
     href: "/dashboard/checks",
     label: "Checks",
     blurb: "Past forecasts held to what was read, the misses, and what each answer rests on",
