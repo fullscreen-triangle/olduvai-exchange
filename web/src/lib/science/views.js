@@ -174,6 +174,7 @@ export const FIELDS = Object.freeze({
     ...record,
     hour: Q("hours from the first hour of the forecast"),
     quantity: N("quantity"),
+    named: N("quantity and unit"),
     family: N("family of tools"),
     basis: N("basis", { palette: { reading: LIGHT, derived: RUST, stated: GREY } }),
     tool: N("tool"),
@@ -280,7 +281,7 @@ const wide = (view) => ({ ...view, span: 4 });
  */
 export const FIGURES = Object.freeze({
   // The ground.
-  dem: { table: "terrain", views: [T("Height of each cell", map("height")), T("Heights", hist("height")), T("Height against east", sc("east", "height")), T("The band's two ends", sc("low", "high"))] },
+  dem: { table: "terrain", views: [T("Height of each cell", map("height")), T("Heights", hist("height")), T("Height against east", sc("east", "height")), T("Height against north", sc("north", "height"))] },
   terrain3d: { table: "terrain", views: [wide(T("The ground as points in space", s3("east", "north", "height", "height"))), T("Height of each cell", map("height")), T("Heights", hist("height"))] },
   hillshade: { table: "terrain", views: [T("Shaded relief, lit from the north-west", map("shade")), T("Height of each cell", map("height")), T("Brightness", hist("shade")), T("Brightness against slope", sc("slope", "shade"))] },
   slope: { table: "terrain", views: [T("Slope of the middle heights", map("slope")), T("Least against greatest slope the bands allow", sc("slope_low", "slope_high")), T("Greatest slope the bands allow", hist("slope_high")), T("Least slope the bands allow", hist("slope_low"))] },
@@ -327,8 +328,8 @@ export const FIGURES = Object.freeze({
   climatology: { table: "weather", views: [T("Mean temperature through the year, every year", dens("day", "temperature", { height: 300 })), T("Highest and lowest of the day", dens("tmin", "tmax", { height: 300 })), T("Usual temperature for each calendar day", sc("day", "usual", null, { pointSize: 2 })), T("Daily range through the year", sc("day", "range", null, { pointSize: 2 })), T("Days read in each month", bars("month"))] },
   et0: { table: "weather", views: [T("Reference evapotranspiration through the year", sc("day", "et0", null, { pointSize: 2 })), T("Rain against reference evapotranspiration", sc("et0", "rain", "wet", { pointSize: 2 })), wide(T("Rain less reference evapotranspiration", sc("year", "deficit", "wet", { height: 240, pointSize: 2 }))), T("Month", bars("month"))] },
   airSeries: { table: "air", by: "quantity", views: [wide(T("Lower end of the band, hour by hour", sc("hour", "low", "basis", { height: 220 }))), wide(T("Upper end of the band, hour by hour", sc("hour", "high", "basis", { height: 220 }))), T("Width of the band", hist("width", { bins: 24 })), T("Width through the forecast", sc("hour", "width", "basis"))] },
-  airBands: { table: "airNow", views: [wide(T("Every quantity of the first hour, each on its own scale", band("low", "high", "quantity", "basis", { scale: "label", height: 460 }))), T("Basis", bars("basis")), T("Tools between a band and the forecast", bars("steps", "basis"))] },
-  airStatus: { table: "air", views: [wide(T("Quantity × outcome: a band, or the engine's refusal", matrix("status", "quantity", { height: 460 }))), T("Outcome", bars("status")), T("Tool", bars("tool", "status")), T("Hours of the forecast", hist("hour", { bins: 28 }))] },
+  airBands: { table: "airNow", views: [wide(T("Every quantity of the first hour, each on its own scale", band("low", "high", "named", "basis", { scale: "label", height: 480 }))), T("Basis", bars("basis")), T("Tools between a band and the forecast", bars("steps", "basis"))] },
+  airStatus: { table: "air", views: [wide(T("Quantity × outcome: a band, or the engine's refusal", matrix("status", "named", { height: 480 }))), T("Outcome", bars("status")), T("Tool", bars("tool", "status")), T("Hours of the forecast", hist("hour", { bins: 28 }))] },
   toolMatrix: { table: "tools", views: [wide(T("What each quantity is derived from: takes across, gives down", matrix("source", "target", { height: 520 }))), T("Family", bars("family", "state")), T("Can it be asked with the bands held?", bars("state"))] },
   toolGraph: { table: "tools", views: [wide(T("The weather engine's tools: what leads to what", edges("layers", { height: 520 }))), T("Family", bars("family", "state")), T("Can it be asked?", bars("state"))] },
   blockers: { table: "tools", views: [wide(T("Tools by what they take, coloured by whether that input is held", edges("sankey", { height: 520 }))), T("Can it be asked?", bars("state")), T("The input", bars("held", "state")), T("Tool", bars("tool", "state", { height: 420 }))] },

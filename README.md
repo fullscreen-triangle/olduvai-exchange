@@ -68,7 +68,7 @@ Web client:
 
 ```bash
 cd web && npm install && npm run dev
-node --test $(find src -name '*.test.mjs')    # from web/: 907 tests, no browser and no server
+node --test $(find src -name '*.test.mjs')    # from web/: 908 tests, no browser and no server
 ```
 
 The web tests need nothing running. The ones under `lib/gdw`, `lib/machines` and `lib/reason`
@@ -188,6 +188,14 @@ region, fused as samples of the year's cycle, composed for the days ahead, and s
 past year. Two regions, or one region in two periods, are compared cycle with cycle. The
 Changes and Growth pages can be limited to a drawn region. See
 [`notes/62-regions.md`](notes/62-regions.md).
+
+The **Scientific views** page is a catalogue of 250 kinds of scientific view, in ten families.
+Each is drawn by spectacular as linked views over a table of what the exchange reads for the
+place, or is drawn on another page, or is not drawn with what it would need. A selected mark
+opens as a record: the quantity, the ground and time it stands for, how it was made, what it
+rests on and what was decided about it. Bands can be selected by a range as possible, certain
+or excluded. See [`notes/63-scientific-views.md`](notes/63-scientific-views.md); the notes the
+catalogue came from are in [`notes/scientific/`](notes/scientific/).
 
 The interface is the one the DCAT-AP-PLUS extensions use (the weather explorer and GeoDCAT
 Studio): a bar, a list of families, and a page that is a question with its inputs on the left

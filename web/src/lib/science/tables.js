@@ -17,6 +17,7 @@
  * Pure. Tests: `node --test web/src/lib/science/science.test.mjs`.
  */
 
+import { symbol } from "../gdw/units.js";
 import { unpack } from "../s2/cells.js";
 import { unpackFloats } from "../soil/soil.js";
 import { addDays, dayOf } from "../reason/series.js";
@@ -625,6 +626,10 @@ export const AIR_STATED = Object.freeze({ wavelength: { value: 5.5e-7, why: "gre
 export function airRows(forecast, engine, { hours = 168, tools = AIR_TOOLS, stated = AIR_STATED } = {}) {
   const manifest = engine.describe();
   const defs = tools.map((name) => manifest.tools.find((t) => t.name === name)).filter(Boolean);
+  // Each quantity's unit, as the manifest gives it for the slot wherever a tool takes or gives it.
+  const units = new Map();
+  for (const t of manifest.tools) for (const io of [...t.inputs, ...t.outputs]) if (!units.has(io.slot)) units.set(io.slot, symbol(io.unit));
+  const named = (slot) => (units.get(slot) ? `${slot} (${units.get(slot)})` : slot);
   const rows = [];
   const taken = forecast.hours.slice(0, hours);
   const t0 = Date.parse(taken[0]?.time ?? "");
@@ -638,13 +643,13 @@ export function airRows(forecast, engine, { hours = 168, tools = AIR_TOOLS, stat
       held[`${slot}_low`] = band.lo;
       held[`${slot}_high`] = band.hi;
       depth[slot] = 0;
-      rows.push({ record: `air|${h.time}|${slot}`, time: h.time, hour, quantity: slot, family: "forecast", basis: "reading", tool: "ensemble forecast", low: round(band.lo, 6), high: round(band.hi, 6), width: round(band.hi - band.lo, 6), depth: 0, steps: "0", status: "band", sentence: null });
+      rows.push({ record: `air|${h.time}|${slot}`, time: h.time, hour, quantity: slot, named: named(slot), family: "forecast", basis: "reading", tool: "ensemble forecast", low: round(band.lo, 6), high: round(band.hi, 6), width: round(band.hi - band.lo, 6), depth: 0, steps: "0", status: "band", sentence: null });
     }
     for (const [slot, s] of Object.entries(stated)) {
       held[`${slot}_low`] = s.value;
       held[`${slot}_high`] = s.value;
       depth[slot] = 0;
-      rows.push({ record: `air|${h.time}|${slot}`, time: h.time, hour, quantity: slot, family: "stated", basis: "stated", tool: "stated by the page", low: s.value, high: s.value, width: 0, depth: 0, steps: "0", status: "band", sentence: s.why });
+      rows.push({ record: `air|${h.time}|${slot}`, time: h.time, hour, quantity: slot, named: named(slot), family: "stated", basis: "stated", tool: "stated by the page", low: s.value, high: s.value, width: 0, depth: 0, steps: "0", status: "band", sentence: s.why });
     }
     for (const tool of defs) {
       const inputs = {};
@@ -684,6 +689,7 @@ export function airRows(forecast, engine, { hours = 168, tools = AIR_TOOLS, stat
           time: h.time,
           hour,
           quantity: output.slot,
+          named: named(output.slot),
           family: tool.family,
           basis: "derived",
           tool: tool.name,

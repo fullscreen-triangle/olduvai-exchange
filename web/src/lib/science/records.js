@@ -484,7 +484,7 @@ const DESCRIBE = {
         : null,
       evidence: [],
       provenance: r.basis === "stated" ? { dataset: "stated by this page (lib/science/tables.js:AIR_STATED)" } : r.basis === "reading" ? { dataset: "Open-Meteo ensemble forecast", instruments: ["an ensemble of weather forecasts"], publisher: "Open-Meteo.com", rights: "CC BY 4.0" } : { dataset: "derived from the forecast's bands", instruments: ["an ensemble of weather forecasts"], reader: "weather engine", build: ctx?.build ?? null },
-      limits: r.steps && r.steps !== "0" ? [`${r.steps} tool${r.steps === "1" ? "" : "s"} stand between this band and the forecast.`] : [],
+      limits: r.steps && r.steps !== "0" ? [r.steps === "1" ? "One tool stands between this band and the forecast." : `${r.steps} tools stand between this band and the forecast.`] : [],
       leads_to: asks,
     };
   },
