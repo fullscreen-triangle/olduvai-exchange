@@ -199,7 +199,7 @@ What the tables showed that day:
   0.005° of the engine's.
 - **Soil.** All 35 pairs of layers of the two soil products share a value.
 - **Air.** The weather engine refused wind chill for all 168 hours: the air is warmer than
-  the index is defined for. 20 of its 45 tools can be asked with the bands held.
+  the index is defined for. 21 of its 45 tools can be asked with the bands held.
 - **Reasons.** 54 slots in 5 reasons, none open. "Vegetation ahead" has three estimates of
   its goal and "stage of the season" two; in each, all rest on one instrument, so each
   counts as one independent observation.
