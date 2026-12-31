@@ -175,7 +175,13 @@ function Figure({ t, tables, picked, onPick }) {
   // ⚠️ The rows that pass are read by their place in the table, not by key: the views do not
   // report back a selection equal to one pushed in (so a parent cannot loop), and a range
   // pushed from the band picker would otherwise never be seen here.
-  const chosenRows = useMemo(() => (selected && rows ? [...selected].sort((a, b) => a - b).map((i) => rows[i]).filter(Boolean) : null), [selected, rows]);
+  // The views report "nothing filtered" when every row passes. With a range pushed in, that
+  // means the range holds every row, which is a selection and is shown as one.
+  const chosenRows = useMemo(() => {
+    if (!rows) return null;
+    if (selected) return [...selected].sort((a, b) => a - b).map((i) => rows[i]).filter(Boolean);
+    return pushed ? rows : null;
+  }, [selected, pushed, rows]);
   const about = TABLES[figure.table];
   const fields = fieldsDeclared(figure.table);
   const banded = Boolean(fields.low && fields.high);
