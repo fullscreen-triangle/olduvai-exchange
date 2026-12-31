@@ -601,6 +601,13 @@ export const AIR_TOOLS = Object.freeze([
 ]);
 
 /**
+ * What the page states so that a tool can be asked. The optical tool wants the light's
+ * wavelength; green light, the middle of the range the tool is for, is stated here and
+ * shown as stated.
+ */
+export const AIR_STATED = Object.freeze({ wavelength: { value: 5.5e-7, why: "green light of 550 nm, the middle of the range the optical tool is for" } });
+
+/**
  * One row per hour and quantity of the air: the forecast's bands, and what the weather
  * engine derives from them.
  *
@@ -611,9 +618,11 @@ export const AIR_TOOLS = Object.freeze([
  *
  * A tool is given every band it takes, whether the forecast's or an earlier tool's, so
  * `depth` is how many tools stand between a row and the forecast. A tool that refuses gives
- * a row with no band and the engine's sentence: a refusal is a record too.
+ * a row with no band and the engine's own sentence: a refusal is a record too. A tool with an
+ * input nothing holds is **not asked**, and its row says which input; that sentence is this
+ * file's, not the engine's.
  */
-export function airRows(forecast, engine, { hours = 168, tools = AIR_TOOLS } = {}) {
+export function airRows(forecast, engine, { hours = 168, tools = AIR_TOOLS, stated = AIR_STATED } = {}) {
   const manifest = engine.describe();
   const defs = tools.map((name) => manifest.tools.find((t) => t.name === name)).filter(Boolean);
   const rows = [];
@@ -630,6 +639,12 @@ export function airRows(forecast, engine, { hours = 168, tools = AIR_TOOLS } = {
       held[`${slot}_high`] = band.hi;
       depth[slot] = 0;
       rows.push({ record: `air|${h.time}|${slot}`, time: h.time, hour, quantity: slot, family: "forecast", basis: "reading", tool: "ensemble forecast", low: round(band.lo, 6), high: round(band.hi, 6), width: round(band.hi - band.lo, 6), depth: 0, steps: "0", status: "band", sentence: null });
+    }
+    for (const [slot, s] of Object.entries(stated)) {
+      held[`${slot}_low`] = s.value;
+      held[`${slot}_high`] = s.value;
+      depth[slot] = 0;
+      rows.push({ record: `air|${h.time}|${slot}`, time: h.time, hour, quantity: slot, family: "stated", basis: "stated", tool: "stated by the page", low: s.value, high: s.value, width: 0, depth: 0, steps: "0", status: "band", sentence: s.why });
     }
     for (const tool of defs) {
       const inputs = {};
@@ -649,12 +664,12 @@ export function airRows(forecast, engine, { hours = 168, tools = AIR_TOOLS } = {
         inputs[highKey] = held[highKey];
         deep = Math.max(deep, depth[input.slot] ?? 0);
       }
-      const out = missing ? { refused: `absent: stage; needs a value for \`${missing}\`` } : engine.evaluate(tool.name, inputs);
+      const out = missing ? null : engine.evaluate(tool.name, inputs);
       for (const output of tool.outputs) {
         if (output.kind !== "quantity") continue;
         const [lowKey, highKey] = output.k1;
-        const low = out.values?.[lowKey];
-        const high = out.values?.[highKey];
+        const low = out?.values?.[lowKey];
+        const high = out?.values?.[highKey];
         const got = finite(low) && finite(high);
         // The first tool to give a quantity keeps it; a second would overwrite a band another
         // row already rests on.
@@ -678,8 +693,8 @@ export function airRows(forecast, engine, { hours = 168, tools = AIR_TOOLS } = {
           depth: deep + 1,
           steps: String(deep + 1),
           takes: tool.inputs.map((i) => i.slot),
-          status: got ? "band" : "refused",
-          sentence: got ? null : out.refused ?? "the engine gave no band",
+          status: got ? "band" : missing ? "not asked" : "refused",
+          sentence: got ? null : missing ? `not asked: no band is held for ${missing}` : out.refused ?? "the engine gave no band",
         });
       }
     }

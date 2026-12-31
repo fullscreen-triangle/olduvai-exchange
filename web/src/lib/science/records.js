@@ -464,16 +464,16 @@ const DESCRIBE = {
     const asks = ctx?.manifest ? ctx.manifest.tools.filter((t) => t.inputs.some((i) => i.slot === r.quantity)).map((t) => `the weather engine's tool ${t.name} takes it`) : [];
     return {
       name: (out?.doc ?? input?.doc ?? r.quantity).replace(/\.$/, ""),
-      definition: tool ? tool.question : "A band the forecast gives: the least and the greatest value over the members of an ensemble of forecasts, each widened by half of the last digit the provider prints.",
+      definition: tool ? tool.question : r.basis === "stated" ? `A value this page states so that a tool can be asked: ${r.sentence}.` : "A band the forecast gives: the least and the greatest value over the members of an ensemble of forecasts, each widened by half of the last digit the provider prints.",
       subject: "the air at the place",
-      value: r.status === "refused" ? words("no band: the engine refused") : span(r.low, r.high, unit, 6),
+      value: r.status === "refused" ? words("no band: the engine refused") : r.status === "not asked" ? words("no band: the tool was not asked") : span(r.low, r.high, unit, 6),
       basis: r.basis,
-      decision: r.status === "refused" ? `The weather engine refused: ${r.sentence}` : NO_RULE,
+      decision: r.status === "refused" ? `The weather engine refused: ${r.sentence}` : r.status === "not asked" ? `The tool ${r.tool} was ${r.sentence}.` : NO_RULE,
       spatial: "the forecast's cell holding the place",
       temporal: `the hour ${r.time}`,
       reference: `${out?.cf_standard_name ?? input?.cf_standard_name ? `CF name ${out?.cf_standard_name ?? input?.cf_standard_name}; ` : ""}SI units; instants with their offset from UTC`,
       resolution: "hourly",
-      uncertainty: r.basis === "reading" ? "The band spans the ensemble's members. It is the spread of one forecasting system, not a bound on the weather." : `A band out for bands in (${tool?.band === "exact" ? "the exact image of the inputs' bands" : "evaluated at the corners of the inputs' bands"}). It is as right as its inputs and its method.`,
+      uncertainty: r.basis === "stated" ? "None: it is declared, not measured." : r.basis === "reading" ? "The band spans the ensemble's members. It is the spread of one forecasting system, not a bound on the weather." : `A band out for bands in (${tool?.band === "exact" ? "the exact image of the inputs' bands" : "evaluated at the corners of the inputs' bands"}). It is as right as its inputs and its method.`,
       derivation: tool
         ? {
             by: `the weather engine, tool ${tool.name}`,
@@ -483,7 +483,7 @@ const DESCRIBE = {
           }
         : null,
       evidence: [],
-      provenance: r.basis === "reading" ? { dataset: "Open-Meteo ensemble forecast", instruments: ["an ensemble of weather forecasts"], publisher: "Open-Meteo.com", rights: "CC BY 4.0" } : { dataset: "derived from the forecast's bands", instruments: ["an ensemble of weather forecasts"], reader: "weather engine", build: ctx?.build ?? null },
+      provenance: r.basis === "stated" ? { dataset: "stated by this page (lib/science/tables.js:AIR_STATED)" } : r.basis === "reading" ? { dataset: "Open-Meteo ensemble forecast", instruments: ["an ensemble of weather forecasts"], publisher: "Open-Meteo.com", rights: "CC BY 4.0" } : { dataset: "derived from the forecast's bands", instruments: ["an ensemble of weather forecasts"], reader: "weather engine", build: ctx?.build ?? null },
       limits: r.steps && r.steps !== "0" ? [`${r.steps} tool${r.steps === "1" ? "" : "s"} stand between this band and the forecast.`] : [],
       leads_to: asks,
     };

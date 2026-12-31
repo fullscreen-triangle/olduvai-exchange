@@ -10,6 +10,7 @@ import { FAMILIES, REFUSALS, TEMPLATES, tally, template } from "@/lib/science/ca
 import { TABLES, makeTables } from "@/lib/science/load";
 import { describe, describes, summarise } from "@/lib/science/records";
 import { MODES, selectBands } from "@/lib/science/select";
+import { withContext } from "@/lib/science/figure";
 import { FIGURES, choicesOf, columnsOf, fieldsDeclared, rowsFor, specOf } from "@/lib/science/views";
 
 /**
@@ -46,6 +47,8 @@ export default function ScienceDesk({ profile }) {
   const tables = useMemo(() => makeTables({ place: { latitude: place.latitude, longitude: place.longitude }, today: today() }), [place.latitude, place.longitude]);
 
   const open = (n) => router.replace({ pathname: HREF, query: { t: n } }, undefined, { shallow: true, scroll: false });
+  const pick = (value) => router.replace({ pathname: HREF, query: { t: t.n, for: value } }, undefined, { shallow: true, scroll: false });
+  const askedFor = typeof router.query.for === "string" ? router.query.for : null;
   const showFamily = (id) => router.replace({ pathname: HREF, query: { family: id } }, undefined, { shallow: true, scroll: false });
   const inFamily = TEMPLATES.filter((x) => x.family === family.id);
   const counts = TALLY.families[family.id];
@@ -66,7 +69,7 @@ export default function ScienceDesk({ profile }) {
         <p className="x-small x-muted" style={{ margin: "0.6rem 0 0.4rem" }}>
           {family.label}: {counts.drawn} drawn here, {counts.page} on another page, {counts.refused} not drawn, of {counts.total}.
         </p>
-        <div className="x-scroll" style={{ maxHeight: "17rem", overflowY: "auto" }}>
+        <div className="x-scroll" style={{ maxHeight: "12.5rem", overflowY: "auto" }}>
           <table className="x-table">
             <tbody>
               {inFamily.map((x) => (
@@ -112,7 +115,7 @@ export default function ScienceDesk({ profile }) {
             : {t.says}.
           </p>
         )}
-        {t.state === "drawn" && <Figure key={t.n} t={t} tables={tables} />}
+        {t.state === "drawn" && <Figure key={t.n} t={t} tables={tables} picked={askedFor} onPick={pick} />}
       </section>
     </>
   );
@@ -146,12 +149,11 @@ function useTable(tables, id) {
   return state;
 }
 
-function Figure({ t, tables }) {
+function Figure({ t, tables, picked, onPick }) {
   const figure = FIGURES[t.figure];
   const loaded = useTable(tables, figure.table);
   const all = loaded.phase === "ready" ? loaded.rows : null;
   const choices = useMemo(() => (all ? choicesOf(figure, all) : []), [figure, all]);
-  const [picked, setPicked] = useState(null);
   const choice = figure.by ? (choices.includes(picked) ? picked : choices.includes(t.first) ? t.first : choices[0]) : null;
   const rows = useMemo(() => (all ? rowsFor(figure, all, choice) : null), [figure, all, choice]);
   const columns = useMemo(() => (rows && rows.length ? columnsOf(figure, rows) : null), [figure, rows]);
@@ -162,6 +164,7 @@ function Figure({ t, tables }) {
   const [pushed, setPushed] = useState(null);
   const [reset, setReset] = useState(0);
   const [opened, setOpened] = useState([]);
+  const [handle, setHandle] = useState(null);
   useEffect(() => {
     setSelected(null);
     setPushed(null);
@@ -169,7 +172,10 @@ function Figure({ t, tables }) {
   }, [choice]);
 
   const byRecord = useMemo(() => new Map((rows ?? []).map((r) => [String(r.record), r])), [rows]);
-  const chosenRows = useMemo(() => (selected && rows ? rows.filter((r) => selected.has(String(r.record))) : null), [selected, rows]);
+  // ⚠️ The rows that pass are read by their place in the table, not by key: the views do not
+  // report back a selection equal to one pushed in (so a parent cannot loop), and a range
+  // pushed from the band picker would otherwise never be seen here.
+  const chosenRows = useMemo(() => (selected && rows ? [...selected].sort((a, b) => a - b).map((i) => rows[i]).filter(Boolean) : null), [selected, rows]);
   const about = TABLES[figure.table];
   const fields = fieldsDeclared(figure.table);
   const banded = Boolean(fields.low && fields.high);
@@ -197,7 +203,7 @@ function Figure({ t, tables }) {
           <span className="x-muted x-small">drawn for</span>
           <span className="x-seg">
             {choices.map((c) => (
-              <button key={c} type="button" className={`x-btn ${c === choice ? "on" : ""}`} onClick={() => setPicked(c)} aria-pressed={c === choice}>
+              <button key={c} type="button" className={`x-btn ${c === choice ? "on" : ""}`} onClick={() => onPick(c)} aria-pressed={c === choice}>
                 {c}
               </button>
             ))}
@@ -227,7 +233,7 @@ function Figure({ t, tables }) {
 
       {columns && (
         <>
-          <SpectacularView spec={spec} columns={columns} onKeys={setSelected} selectKeys={pushed} reset={reset} minHeight={320} />
+          <SpectacularView spec={spec} columns={columns} onSelect={setSelected} selectKeys={pushed} reset={reset} onHandle={setHandle} minHeight={320} />
 
           <div className="x-actions" data-part="selection">
             <span data-count={chosenRows ? chosenRows.length : rows.length}>
@@ -238,9 +244,14 @@ function Figure({ t, tables }) {
                 Clear
               </button>
             )}
+            {handle && (
+              <button type="button" className="x-btn" data-part="save" onClick={() => save(handle, { t, title, about, facts: loaded.facts, rows: rows.length, selected: chosenRows ? chosenRows.length : null })}>
+                Save as SVG
+              </button>
+            )}
           </div>
 
-          {banded && <BandPicker rows={rows} unit={fields.low.title} onPick={(keys) => setPushed(keys)} />}
+          {banded && <BandPicker rows={rows} onPick={(keys) => setPushed(keys)} />}
 
           <Selection
             table={figure.table}
@@ -256,6 +267,15 @@ function Figure({ t, tables }) {
       )}
     </div>
   );
+}
+
+function save(handle, context) {
+  const blob = new Blob([withContext(handle.toSVG(), context)], { type: "image/svg+xml" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${context.t.id}.svg`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 /**

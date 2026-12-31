@@ -292,13 +292,16 @@ export function makeTables({ place, today }) {
       const rows = T.airRows(f, engine, { hours: 168 });
       const refused = rows.filter((r) => r.status === "refused");
       const which = [...new Set(refused.map((r) => r.quantity))];
+      const unasked = [...new Set(rows.filter((r) => r.status === "not asked").map((r) => r.quantity))];
       return {
         rows,
         ctx: { manifest: engine.describe(), build: GDW_BUILD },
         facts: [
           `${f.source.model_label}, ${f.source.members} members; 168 hours from ${f.hours[0]?.time}.`,
-          refused.length ? `The weather engine refused ${count(refused.length)} of ${count(rows.length)}: ${which.join(", ")}. The sentence is in each record.` : "The weather engine refused none.",
-        ],
+          refused.length ? `The weather engine refused ${count(refused.length)} of ${count(rows.length)}: ${which.join(", ")}. Its sentence is in each record.` : "The weather engine refused none.",
+          unasked.length ? `Not asked, for want of an input: ${unasked.join(", ")}.` : null,
+          `Stated by the page so that a tool can be asked: ${Object.entries(T.AIR_STATED).map(([k, s]) => `${k} (${s.why})`).join("; ")}.`,
+        ].filter(Boolean),
       };
     },
     airNow: async () => {

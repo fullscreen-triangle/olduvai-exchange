@@ -20,6 +20,7 @@ import { REASONS, paramsOf } from "../reason/reasons.js";
 import { DATASETS } from "../registry/catalogue.js";
 import { extension } from "../registry/extensions.js";
 import { FAMILIES, REFUSALS, TEMPLATES, tally, template } from "./catalogue.js";
+import { withContext } from "./figure.js";
 import { drainedInto, horizon, ruggedness, sectorOf, shade, slopes } from "./ground.js";
 import { TABLES } from "./load.js";
 import { ancestry, contraction, coverage, depths, errors, independent } from "./metrics.js";
@@ -399,6 +400,15 @@ test("the air's table holds the forecast's bands, what the engine derives, and i
     assert.equal(r.low, null);
     assert.ok(r.sentence && r.sentence.length > 5, `${r.quantity} carries the engine's sentence`);
   }
+  assert.ok(refused.every((r) => /needs/.test(r.sentence)), "a refusal's sentence is the engine's own");
+  assert.equal(at("wavelength").basis, "stated", "the wavelength the optical tool wants is stated, and shown as stated");
+  assert.equal(at("optical_refractivity").status, "band");
+  // With nothing stated, the optical tool is not asked, and the row says so in the page's words.
+  const bare = T.airRows({ hours: [hour("2026-12-31T00:00+02:00", 298)] }, gdw, { hours: 1, stated: {} });
+  const optical = bare.find((r) => r.quantity === "optical_refractivity");
+  assert.equal(optical.status, "not asked");
+  assert.equal(optical.sentence, "not asked: no band is held for wavelength");
+  assert.equal(describe("air", optical, { manifest: gdw.describe() }).value.kind, "words");
   const names = new Set(rows.map((r) => r.quantity));
   for (const q of ["pressure", "air_density", "vapour_pressure", "optical_refractivity", "radio_refractivity", "sound_speed"]) assert.ok(names.has(q), `the catalogue opens a figure on ${q}`);
 
@@ -610,4 +620,17 @@ test("spectacular is entered in the registry as mounted, with the tool the page 
   assert.equal(e.mounted, "page");
   assert.deepEqual(e.tools.map((t) => t.name), ["linked-views"]);
   assert.ok(Object.keys(FIELDS).every((table) => TABLES[table]), "every table with declared fields is one the loader fills");
+});
+
+test("a saved figure carries what it is, where its rows come from and its limit", () => {
+  const t = template(6);
+  const svg = '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="10"><g/></svg>';
+  const out = withContext(svg, { t, title: "Slope <magnitude> map", about: TABLES.terrain, facts: ["16,384 cells."], rows: 16384, selected: 12 });
+  assert.match(out, /^<\?xml version="1.0"\?><svg [^>]*><title>Slope &lt;magnitude&gt; map<\/title><desc>Template 6: /);
+  assert.ok(out.includes("12 of 16384 rows were selected when it was saved."));
+  assert.ok(out.includes(t.limit.replace(/&/g, "&amp;")), "the template's limit is in the file");
+  assert.ok(out.includes("One row is one cell of the ground."));
+  assert.ok(out.endsWith("<g/></svg>"));
+  assert.ok(withContext(svg, { t, title: "x", about: TABLES.terrain, rows: 3 }).includes("3 rows; nothing was brushed."));
+  assert.equal(withContext("not a figure", { t, title: "x", about: TABLES.terrain, rows: 3 }), "not a figure");
 });
