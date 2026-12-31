@@ -14,8 +14,8 @@
  *
  * - `reader`: how the readings are fetched here (`lib/api/sources.js`), or `null`. ⚠️ A
  *   dataset that covers a claim and has no reader fills nothing; the slot says a reader is
- *   what it needs. Two of those below are in that state on purpose: they are registered
- *   so a reason about animals finds them, and reading them is not built.
+ *   what it needs. One of those below (the camera traps) is in that state on purpose: it is
+ *   registered so a reason about animals finds it, and reading it is not built.
  * - `period_days`: how long one reading stands for. A 16-day composite is not known until
  *   its sixteen days are over, and a check of a forecast must not read it earlier. `null`
  *   for a dataset that is one survey and not a series.
@@ -237,10 +237,15 @@ export const DATASETS = Object.freeze([
     cadence: "added to continuously",
     rights: "Per record: CC BY 4.0, CC BY-NC 4.0 or CC0.",
     license: null,
-    reader: null,
+    reader: "gbif-occurrences",
     provides: ["occurrence"],
-    carries: { occurrence: { unit: "record", doc: "a named organism recorded at a place and time. A count of records counts observers as much as organisms" } },
-    note: "676,368 records in a 33 × 40 km box around Skukuza: 664,689 animals (two bird atlases give about 510,000), 9,540 plants, 10,820 mammals.",
+    carries: {
+      occurrence: {
+        unit: "record",
+        doc: "a named organism recorded at a place and time: its kingdom, phylum, class, order, family, genus and species as far as it was named, the day, and the kind of record (seen by a person, a specimen, a material sample). Read for a box 0.1° either way from the place: counts of every record by year, month, kind, kingdom, class and dataset, and the first 300 records of each of the ten classes with the most. A count of records counts observers as much as organisms",
+      },
+    },
+    note: "Read 31 Dec 2026: 356,061 records in the 22 × 20 km box around Skukuza, dated 1912 to 2026. 349,653 are animals, 4,400 plants, 1,951 bacteria, 18 fungi; 288,521 are birds, 47,638 insects, 5,502 mammals. 262,036 (74%) come from two datasets of bird sightings, eBird's observations and the Southern African Bird Atlas Project 2. 304,682 were seen by a person, 44,313 are material samples, 6,733 preserved specimens.",
   },
   {
     id: "snapshot-safari-kruger",

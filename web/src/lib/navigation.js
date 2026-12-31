@@ -112,6 +112,24 @@ export const LEFT_RAIL = [
     blockedBy: "terrain-engine",
   },
   {
+    href: "/dashboard/relief",
+    label: "Relief",
+    blurb: "Heights with contour lines, shading, slope as a band, facing, profiles, the horizon",
+    // A section of charts (note 64): it reads through the routes the other items ask.
+    api: null,
+    kind: "context",
+    blockedBy: null,
+  },
+  {
+    href: "/dashboard/soil",
+    label: "Soil",
+    blurb: "Properties down the profile, texture, cells across the ground, depth–time sections, wetting and drying",
+    // A section of charts (note 64): it reads through the routes the other items ask.
+    api: null,
+    kind: "context",
+    blockedBy: null,
+  },
+  {
     href: "/dashboard/satellites",
     label: "Satellites",
     blurb: "What passes overhead, propagated from published elements",
@@ -129,6 +147,24 @@ export const LEFT_RAIL = [
     // participant whose estimate is still the uninformed prior, because that would report
     // satellites over Zimbabwe to a reader in Lisbon.
     blockedBy: "no-observations",
+  },
+  {
+    href: "/dashboard/passes",
+    label: "Passes",
+    blurb: "The sky from the place, passes, ground tracks, distance, orbit repeats, the sun at each capture",
+    // A section of charts (note 64): it reads through the routes the other items ask.
+    api: null,
+    kind: "context",
+    blockedBy: null,
+  },
+  {
+    href: "/dashboard/orbits",
+    label: "Orbits and ground",
+    blurb: "A globe with the satellites and a moving ground object on one clock, and the lines of sight between them",
+    // A section of charts (note 64): it reads through the routes the other items ask.
+    api: null,
+    kind: "context",
+    blockedBy: null,
   },
   {
     href: "/dashboard/flights",
@@ -170,6 +206,24 @@ export const LEFT_RAIL = [
     // between this route and `lib/ai/sources.js`.
     blockedBy: "no-observations",
   },
+  {
+    href: "/dashboard/climate",
+    label: "Climate",
+    blurb: "Temperature and rain since 1991: series, the year's shape, spreads by month, calendars, cycles",
+    // A section of charts (note 64): it reads through the routes the other items ask.
+    api: null,
+    kind: "context",
+    blockedBy: null,
+  },
+  {
+    href: "/dashboard/atmosphere",
+    label: "Atmosphere",
+    blurb: "The column of air on a skew-T and a tephigram, winds aloft, the wind rose, radiation, the shape of the day",
+    // A section of charts (note 64): it reads through the routes the other items ask.
+    api: null,
+    kind: "context",
+    blockedBy: null,
+  },
   /**
    * ⭐ A grower's weather needs as a profile, and the forecast projected onto it.
    *
@@ -202,6 +256,24 @@ export const LEFT_RAIL = [
     href: "/dashboard/reasons",
     label: "Reasons",
     blurb: "What the exchange sets out to find for this profile, the extension it assembles to find it, and how the answer has held",
+    api: null,
+    kind: "context",
+    blockedBy: null,
+  },
+  {
+    href: "/dashboard/vegetation",
+    label: "Vegetation",
+    blurb: "The record, the year's shape, years compared, the rain before, burns, the newest pictures",
+    // A section of charts (note 64): it reads through the routes the other items ask.
+    api: null,
+    kind: "context",
+    blockedBy: null,
+  },
+  {
+    href: "/dashboard/wildlife",
+    label: "Plants and animals",
+    blurb: "Records of organisms around the place: by class, as a tree of life, by season, by how they were made",
+    // A section of charts (note 64): it reads through the routes the other items ask.
     api: null,
     kind: "context",
     blockedBy: null,
@@ -241,6 +313,15 @@ export const LEFT_RAIL = [
     label: "Growth",
     blurb: "Where the vegetation grew or died back between two satellite captures, by the same test",
     api: "/api/change/compare",
+    kind: "context",
+    blockedBy: null,
+  },
+  {
+    href: "/dashboard/checks",
+    label: "Checks",
+    blurb: "Past forecasts held to what was read, the misses, and what each answer rests on",
+    // A section of charts (note 64): it reads through the routes the other items ask.
+    api: null,
     kind: "context",
     blockedBy: null,
   },

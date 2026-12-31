@@ -138,6 +138,96 @@ export const ITEMS = Object.freeze({
     reads: ["place"],
     layer: null,
   },
+  "/dashboard/climate": {
+    key: "climate",
+    label: "Climate",
+    band: "asserted",
+    question: "What has the weather of this ground been, year on year, and what shape does its year have?",
+    method:
+      "Daily temperature, rain and reference evapotranspiration since 1991, from a weather archive (a model pulled toward observations) for the cell that holds the place. Drawn as series, as years laid over one another, as box plots, violins and ridges by month, as heat maps and calendars, and as the relations and cycles in the day's numbers.",
+    reads: ["place"],
+    layer: null,
+  },
+  "/dashboard/atmosphere": {
+    key: "atmosphere",
+    label: "Atmosphere",
+    band: "asserted",
+    question: "What is the air doing above this ground, level by level, and at its surface hour by hour?",
+    method:
+      "A weather model's column of air at pressure levels, on a skew-T log-P diagram and a tephigram, with its winds on a hodograph and its three days as time–height sections. The weather engine works out the column's water, freezing level, convective energy and lifted index as bands. At the surface: where the wind blows from, the sun's radiation, and the shape of the day.",
+    reads: ["place"],
+    layer: null,
+  },
+  "/dashboard/relief": {
+    key: "relief",
+    label: "Relief",
+    band: "asserted",
+    question: "What is the shape of this ground: how high, how steep, facing which way, and what can be seen from it?",
+    method:
+      "16,384 cells of an elevation model, each height a band as the terrain extension reads it. Drawn as a raster with lines of equal height, as shaded relief, as slope bands, as a rose of the ways cells face, as arrows down the fall of the ground, as profiles through the place, as the horizon round the compass, and as how alike heights are by distance.",
+    reads: ["place"],
+    layer: null,
+  },
+  "/dashboard/soil": {
+    key: "soil",
+    label: "Soil",
+    band: "asserted",
+    question: "What is the soil here made of, layer by layer, and how does it warm, wet and dry?",
+    method:
+      "Two soil products' bands for each property and layer, side by side; iSDAsoil's cells across the ground as rasters and as a triangle of texture; and a weather archive's soil in four layers as depth–time sections, the year's wave in each layer, and the wetting and drying of the top layer. None of it was measured at the place.",
+    reads: ["place"],
+    layer: null,
+  },
+  "/dashboard/vegetation": {
+    key: "vegetation",
+    label: "Vegetation",
+    band: "asserted",
+    question: "How green has this ground been, how does its year run, and which years ran alike?",
+    method:
+      "Greenness (NDVI) every 16 days since 2000 from two satellites, and Sentinel-2 captures cell by cell. Drawn as the record, the year's shape over a band of the usual, each reading's departure, years clustered by their curves, years passing between thirds from season to season, sets of rain years, the rain before, the two satellites against each other, burns and what followed, and the newest pictures.",
+    reads: ["place"],
+    layer: null,
+  },
+  "/dashboard/wildlife": {
+    key: "wildlife",
+    label: "Plants and animals",
+    band: "asserted",
+    question: "What has been recorded living on and around this ground, and when?",
+    method:
+      "Records of organisms reported to GBIF in a box of about 20 km around the place: counts for the whole box by class, year, month and kind of record, and a sample of records drawn as a tree and a treemap of their taxonomy. A count of records counts observers as much as organisms, and the page says so wherever it matters.",
+    reads: ["place"],
+    layer: null,
+  },
+  "/dashboard/checks": {
+    key: "checks",
+    label: "Checks",
+    band: "asserted",
+    question: "Did the bands the exchange gave hold when the reading came, and what do its answers rest on?",
+    method:
+      "Every past forecast of greenness, made with only what was known that day, is held to the reading that then came: the bands and the readings, how often the bands held, and the misses set out by size, season and normality. Then each reason's answer is followed back, slot by slot, to the instruments under it.",
+    reads: ["place"],
+    layer: null,
+  },
+  "/dashboard/passes": {
+    key: "passes",
+    label: "Passes",
+    band: "asserted",
+    question: "Where are the satellites that read this ground, when are they above it, and how well do they keep their orbits?",
+    method:
+      "Five satellites' positions through today, computed from published orbital elements by the exchange's engine: the sky from the place with the ground's horizon, the passes as a timeline, the tracks over the Earth, distance and its rate of change, and for every Sentinel-2 capture how well it kept the orbit's repeat and where the sun stood.",
+    reads: ["place"],
+    layer: null,
+  },
+  "/dashboard/orbits": {
+    key: "orbits",
+    label: "Orbits and ground",
+    band: "asserted",
+    question: "Where are the satellites that read this ground, and what on the ground can they see, on one clock?",
+    method:
+      "A globe playing one scene in time: the satellites on their orbits and objects on the ground, with a line between a satellite and a ground object while the satellite is above that object's horizon. The ground object follows a stated path, a line drawn on the Regions page, or a recording of yours.",
+    reads: ["place"],
+    layer: null,
+  },
   "/dashboard/prices": {
     key: "prices",
     label: "Economics",
@@ -159,13 +249,13 @@ export const ITEMS = Object.freeze({
 });
 
 export const FAMILIES = Object.freeze([
-  { key: "weather", label: "Weather", of: "geodcat-ap-plus-weather", profile: true, items: ["/dashboard/crop-weather", "/dashboard/weather"] },
-  { key: "ground", label: "Ground", of: "geodcat-ap-plus-terrain", profile: true, items: ["/dashboard/terrain"] },
-  { key: "life", label: "Flora and fauna", of: "extensions assembled per reason", profile: true, items: ["/dashboard/reasons"] },
+  { key: "weather", label: "Weather", of: "geodcat-ap-plus-weather", profile: true, items: ["/dashboard/crop-weather", "/dashboard/weather", "/dashboard/climate", "/dashboard/atmosphere"] },
+  { key: "ground", label: "Ground", of: "geodcat-ap-plus-terrain", profile: true, items: ["/dashboard/terrain", "/dashboard/relief", "/dashboard/soil"] },
+  { key: "life", label: "Flora and fauna", of: "extensions assembled per reason", profile: true, items: ["/dashboard/reasons", "/dashboard/vegetation", "/dashboard/wildlife"] },
   { key: "regions", label: "Your ground", of: "helicopter regions, drawn on the map", profile: true, items: ["/dashboard/regions"] },
-  { key: "change", label: "Change", of: "the change test, on Sentinel-2 captures", profile: true, items: ["/dashboard/change", "/dashboard/growth"] },
+  { key: "change", label: "Change", of: "the change test, on Sentinel-2 captures", profile: true, items: ["/dashboard/change", "/dashboard/growth", "/dashboard/checks"] },
   { key: "views", label: "Views", of: "spectacular, over every table of readings", profile: true, items: ["/dashboard/science"] },
-  { key: "sky", label: "Sky", of: "olduvai-core orbit", profile: true, items: ["/dashboard/satellites"] },
+  { key: "sky", label: "Sky", of: "olduvai-core orbit", profile: true, items: ["/dashboard/satellites", "/dashboard/passes", "/dashboard/orbits"] },
   { key: "roads", label: "Roads", of: "traffic provider", profile: true, items: ["/dashboard/traffic"] },
   { key: "markets", label: "Markets", of: "not connected", profile: true, items: ["/dashboard/prices", "/dashboard/advisories"] },
   { key: "you", label: "You", of: "observed, not declared", profile: false, items: ["/dashboard/position", "/dashboard/gps", "/dashboard/flights"] },

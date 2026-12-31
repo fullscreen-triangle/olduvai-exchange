@@ -24,7 +24,7 @@ export default function Page() {
         </Title>
         <p className="x-question">What do the readings of this ground show, drawn every way a scientist would draw them, and what is each mark made of?</p>
         <p className="x-method">
-          A catalogue of {T.total} kinds of scientific view. {T.drawn} are drawn here from what the exchange reads for the profile&apos;s place; {T.page} are drawn on another page;{" "}
+          A catalogue of {T.total} kinds of scientific view. {T.drawn} are drawn from what the exchange reads for the profile&apos;s place, {T.in_sections} of them on the section pages as {T.charts} charts of {T.kinds} kinds (a box plot as a box plot, a wind rose as a rose); {T.page} are drawn on another page;{" "}
           {T.refused} are not drawn, each with what it would need ({Object.entries(T.why)
             .sort((a, b) => b[1] - a[1])
             .map(([code, n]) => `${n}: ${REFUSALS[code]}`)

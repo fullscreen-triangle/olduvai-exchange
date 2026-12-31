@@ -1,6 +1,7 @@
 import { fail, methodNotAllowed, notImplemented } from "@/lib/api/upstream";
 import { requireAccount } from "@/lib/api/session";
 import { ENGINE_BUILD, readTerrain } from "@/lib/api/gdt";
+import { readOccurrences } from "@/lib/api/gbif";
 import { FIRST_DAY, MAX_DAYS, readCaptures } from "@/lib/api/sentinel2";
 import { readSoilCells, readSoilColumn } from "@/lib/api/soil";
 import { MODIS, readArchive, readModisYear, readSoilArchive } from "@/lib/api/sources";
@@ -17,11 +18,14 @@ import { dataset as datasetOf } from "@/lib/registry/catalogue";
  *   GET /api/sources/sentinel-2-l2a?at=lat,lon&from=2026-10-01&to=2026-12-29
  *   GET /api/sources/isdasoil?at=lat,lon
  *   GET /api/sources/soilgrids?at=lat,lon
+ *   GET /api/sources/gbif-occurrences?at=lat,lon
  *
  * The first three give rows of readings. The fourth gives a terrain record: the elevation model
  * is read by the terrain extension, started as a program (`lib/api/gdt.js`), and what comes
  * back is its answer for a window of cells around the place. The fifth gives satellite
  * captures of that same window, each summed into the terrain's cells (`lib/api/sentinel2.js`).
+ * The last gives what was recorded living in a box around the place: counts of every record
+ * and a sample of the records (`lib/api/gbif.js`).
  *
  * A dataset is asked for by its id in `lib/registry/catalogue.js`. One with no reader is
  * refused by name: it is registered, and reading it is not built.
@@ -61,6 +65,7 @@ export default async function handler(req, res) {
   if (record.reader === "terrain-engine") return terrain(res, { id, record, place, declaration });
   if (record.reader === "s2-cells") return captures(req, res, { id, record, place, declaration });
   if (record.reader === "soil-cells" || record.reader === "soil-column") return soil(res, { id, record, place, declaration });
+  if (record.reader === "gbif-occurrences") return occurrences(res, { id, record, place, declaration });
 
   let got;
   let asked;
@@ -135,6 +140,42 @@ async function soil(res, { id, record, place, declaration }) {
       // ⭐ Said with the readings, not only in the catalogue: these are a model's predictions.
       basis: "computed",
       declaration: { ...declaration, centre: { ...place, declared: true, sigma_m: null } },
+    },
+  });
+}
+
+/**
+ * What was recorded living in a box around a place: counts of every record GBIF holds for the
+ * box, and a sample of the records. It takes no year and no dates: the counts by year are of
+ * the whole record.
+ */
+async function occurrences(res, { id, record, place, declaration }) {
+  const got = await readOccurrences(place);
+  if (!got.ok) {
+    return notImplemented(res, {
+      blockedBy: "upstream-unreachable",
+      upstream: got.reason,
+      note: `${record.publisher} did not answer (${got.reason}). Nothing is known to be wrong with the records; they could not be fetched.`,
+      declaration,
+    });
+  }
+  const variable = record.provides[0];
+  const { ok, ...rest } = got;
+  return res.status(200).json({
+    ok: true,
+    data: {
+      dataset: id,
+      variable,
+      unit: record.carries[variable].unit,
+      at: place,
+      ...rest,
+      declaration: {
+        ...declaration,
+        // The count is of every record in the box; the records sent are the sample.
+        readings: [`${got.total} records counted in the box`, `${got.records.length} of them read`],
+        readings_count: got.total,
+        centre: { ...place, declared: true, sigma_m: null },
+      },
     },
   });
 }

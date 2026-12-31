@@ -104,6 +104,30 @@ export function makeReader(today) {
         if (got.pending > 0) throw new Error(`the soil service is still answering: ${got.parts - got.pending} of ${got.parts} parts of the column are in; ask again in a minute`);
         if (!got.column.length) throw new Error(`the soil column could not be read${got.failed?.length ? ` (${got.failed[0]})` : ""}`);
         return { ...base, period_days: 1, rows: [], dropped: {}, cell: got.at, column: got.column, lag_days: 0, summary: { properties: got.column.length, depths: got.column[0]?.depths.length ?? 0 } };
+      } else if (d.reader === "gbif-occurrences") {
+        // Not a series: counts of every record in a box around the place, and a sample of the
+        // records. ⚠️ `bias` goes wherever a count from it is shown: a count of records counts
+        // observers as much as organisms.
+        const got = await getJson(`/api/sources/${datasetId}?at=${at}`);
+        onProgress(1, 1);
+        return {
+          ...base,
+          period_days: 1,
+          rows: [],
+          dropped: {},
+          cell: null,
+          box: got.box,
+          total: got.total,
+          facets: got.facets,
+          records: got.records,
+          sampled: got.sampled,
+          bias: got.bias,
+          read_at: got.read_at,
+          // GBIF did not answer and this is an older reading the server had kept.
+          stale: !!got.stale,
+          lag_days: 0,
+          summary: { total: got.total, records: got.records.length },
+        };
       } else if (d.reader === "s2-cells") {
         // Stretches of ninety days: a first read of one takes the server half a minute.
         const stretches = [];

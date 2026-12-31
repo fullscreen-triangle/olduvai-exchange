@@ -81,7 +81,7 @@ export default function ScienceDesk({ profile }) {
                     </button>
                   </td>
                   <td className="x-small" style={{ whiteSpace: "nowrap" }}>
-                    {x.state === "drawn" ? <span className="x-tag x-accent">drawn</span> : x.state === "page" ? <span className="x-tag">on a page</span> : <span className="x-muted">{REFUSALS[x.refused]}</span>}
+                    {x.state === "drawn" ? <span className="x-tag x-accent">{x.sections.length ? `drawn · ${[...new Set(x.sections.map((c) => c.kind))].slice(0, 2).join(", ")}` : "drawn"}</span> : x.state === "page" ? <span className="x-tag">on a page</span> : <span className="x-muted">{REFUSALS[x.refused]}</span>}
                   </td>
                 </tr>
               ))}
@@ -101,6 +101,21 @@ export default function ScienceDesk({ profile }) {
           {t.what}
         </p>
 
+        {t.sections.length > 0 && (
+          <div className="x-panel" style={{ maxWidth: "62rem" }} data-part="sections">
+            <strong>Drawn as its own kind of chart</strong>
+            <ul style={{ margin: "0.3rem 0 0", paddingLeft: "1.1rem" }}>
+              {t.sections.map((c) => (
+                <li key={`${c.section}|${c.title}`}>
+                  <Link href={c.href ?? HREF} style={{ color: "var(--accent)" }}>
+                    {c.label}
+                  </Link>
+                  : {c.title} <span className="x-badge">{c.kind}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {t.state === "refused" && (
           <div style={{ maxWidth: "46rem" }}>
             <Refusal label="not drawn" blocker={REFUSALS[t.refused]} needs={t.needs} />
@@ -115,7 +130,7 @@ export default function ScienceDesk({ profile }) {
             : {t.says}.
           </p>
         )}
-        {t.state === "drawn" && <Figure key={t.n} t={t} tables={tables} picked={askedFor} onPick={pick} />}
+        {t.figure && <Figure key={t.n} t={t} tables={tables} picked={askedFor} onPick={pick} />}
       </section>
     </>
   );
@@ -129,7 +144,7 @@ const PAGE_NAMES = {
 };
 
 /** A table being read, read, or not readable: `{phase, rows, ctx, facts, reason}`. */
-function useTable(tables, id) {
+export function useTable(tables, id) {
   const [state, setState] = useState({ phase: "reading" });
   useEffect(() => {
     let gone = false;
@@ -343,7 +358,7 @@ function BandPicker({ rows, onPick }) {
   );
 }
 
-function Selection({ table, rows, fields, ctx, opened, setOpened, byRecord, tables }) {
+export function Selection({ table, rows, fields, ctx, opened, setOpened, byRecord, tables }) {
   const top = opened[opened.length - 1] ?? null;
   const single = !top && rows && rows.length === 1 ? { table, record: String(rows[0].record) } : null;
   const target = top ?? single;

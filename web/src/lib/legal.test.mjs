@@ -39,10 +39,10 @@ const NOT_A_REQUEST = new Set([
   "www.gbif.org",
   "lila.science",
   "registry.opendata.aws",
-  // ⚠️ Where two catalogued datasets are read from. They are in the catalogue and have no
-  // reader (`lib/registry/catalogue.js`), so nothing asks these hosts. The day a reader is
-  // written for either, its host leaves this list and goes in the privacy notice.
-  "api.gbif.org",
+  // ⚠️ Where one catalogued dataset (the camera traps) is read from. It is in the catalogue
+  // and has no reader (`lib/registry/catalogue.js`), so nothing asks this host. The day a
+  // reader is written for it, its host leaves this list and goes in the privacy notice, as
+  // GBIF's did when `lib/api/gbif.js` was written.
   "storage.googleapis.com",
 ]);
 

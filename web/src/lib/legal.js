@@ -46,7 +46,7 @@ export const OPERATOR = {
 };
 
 /** The day the terms and the privacy notice last changed. Change it when either does. */
-export const LEGAL_UPDATED = "28 December 2026";
+export const LEGAL_UPDATED = "31 December 2026";
 
 /** Whether an address is one a `mailto:` link can carry. */
 export function isEmail(text) {
@@ -111,6 +111,13 @@ export const PROCESSORS = [
     hosts: ["rest.isric.org"],
     purpose: "The soil profile down to two metres at a profile's place, for the Terrain page",
     sent: "The coordinates of the place you chose",
+    by: "server",
+  },
+  {
+    name: "GBIF (Global Biodiversity Information Facility)",
+    hosts: ["api.gbif.org"],
+    purpose: "The records of plants, animals and other organisms noted around a profile's place: how many, of which groups, in which years and months, and a sample of the records",
+    sent: "The corners of a box about 22 km across with the place you chose at its middle, the number GBIF gives a group of organisms or a dataset, and paging numbers. No account and no name",
     by: "server",
   },
   {

@@ -33,7 +33,9 @@ import { DATASETS } from "../registry/catalogue.js";
 import { cellAt } from "../s2/cells.js";
 import { ancestry, coverage, depths, errors, independent } from "./metrics.js";
 import { isSensor, sensorsOf } from "./records.js";
+import { fetchSounding, indicesRows, soundingRows } from "./sounding.js";
 import { ecdf, pearson, qqNormal } from "./stats.js";
+import { fetchSurface } from "./surface.js";
 import * as T from "./tables.js";
 
 /** The layers of the reanalysis's soil, in centimetres (`lib/api/sources.js:SOIL_LAYERS`). */
@@ -80,6 +82,10 @@ export const TABLES = Object.freeze({
   correlations: { row: "one pair of the day's numbers", from: "the weather archive" },
   spectrum: { row: "one period of a daily series", from: "the weather archive" },
   check: { row: "one past forecast of one way of choosing past years", from: "the reason “vegetation ahead”, run for every past reading" },
+  sounding: { row: "one hour and pressure level of the air", from: "a weather model's values at pressure levels (not a balloon), three days from today" },
+  indices: { row: "one hour and one figure of the whole column", from: "the weather engine's sounding tools, asked of the model's column" },
+  hours: { row: "one hour at the surface", from: "a weather model's hourly values (not a station): the last 92 days and the next 7" },
+  occurrences: { row: "one record of an organism", from: "GBIF: a sample of the records in a box of about 20 km around the place" },
 });
 
 async function ask(url) {
@@ -423,6 +429,42 @@ export function makeTables({ place, today }) {
         rows.push(...mine);
       }
       return { rows, facts };
+    },
+    sounding: async () => {
+      const got = await fetchSounding(place, { model: "gfs_seamless", days: 3 });
+      if (!got.ok) throw new Error(`the weather model's pressure levels did not answer (${got.reason})`);
+      const profiles = got.sounding;
+      const rows = soundingRows(profiles, {});
+      const below = [...new Set(rows.filter((r) => r.below_ground).map((r) => r.pressure))].sort((a, b) => b - a);
+      return {
+        rows,
+        ctx: { profiles, source: profiles.source },
+        facts: [
+          `${profiles.source.model_label ?? profiles.source.model}: ${profiles.hours.length} hours from ${profiles.source.first}, ${profiles.source.levels.length} pressure levels. It is a weather model, not a balloon.`,
+          `The model puts the ground at ${profiles.source.elevation_m} m. ${below.length ? `Levels that lie below it in some hour: ${below.join(", ")} hPa; they are left out of the diagrams.` : "No level lies below it."}`,
+        ],
+      };
+    },
+    indices: async () => {
+      const [t, engine] = await Promise.all([table("sounding"), gdw()]);
+      const profiles = t.ctx.profiles;
+      // Every sixth hour: the engine lifts a parcel through the whole column for each.
+      const hours = profiles.hours.map((_, i) => i).filter((i) => i % 6 === 0);
+      const rows = indicesRows(profiles, engine, { hours });
+      const refused = rows.filter((r) => r.status !== "band");
+      return { rows, ctx: { source: profiles.source, build: GDW_BUILD }, facts: [`${hours.length} hours, six apart. ${refused.length ? `The weather engine gave no band for ${refused.length} of ${rows.length}; its sentence is in each record.` : "The weather engine answered every one with a band."}`] };
+    },
+    hours: async () => {
+      const got = await fetchSurface(place, {});
+      if (!got.ok) throw new Error(`the weather model's hourly values did not answer (${got.reason})`);
+      const { rows, source } = got.surface;
+      const calm = rows.filter((r) => r.speed_class === "calm").length;
+      return { rows, ctx: { source }, facts: [`${count(rows.length)} hours (${count(source.past)} past, ${count(source.forecast)} forecast), from ${source.first} to ${source.last}. A weather model, not a station.`, `${count(calm)} hours were calm (under 0.5 m/s) and have no direction.`] };
+    },
+    occurrences: async () => {
+      const got = await series("gbif-occurrences");
+      const rows = got.records.map((r) => ({ ...r, record: `gbif|${r.key}`, month_name: r.month ? T.MONTH_DOMAIN[r.month - 1] : null, in_year: r.year ? String(r.year) : null }));
+      return { rows, ctx: { facets: got.facets, box: got.box, total: got.total, sampled: got.sampled, bias: got.bias }, facts: [`${count(got.total)} records in a box of ${got.box.height_km} km by ${got.box.width_km} km around the place.`, got.bias, `Drawn record by record: ${got.sampled.how}. Counts by year, month, kind and class are of the whole box.`] };
     },
     check: async () => {
       const [engine, decisions] = await Promise.all([gdw(), dcs()]);

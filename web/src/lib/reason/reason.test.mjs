@@ -98,7 +98,9 @@ test("the catalogue closes an open record at the day asked for, and writes it op
   assert.ok(block.includes('dcat:startDate "2000-02-18"^^xsd:date'));
   assert.ok(!block.includes("dcat:endDate"), "a record still being added to has no end");
   assert.ok(ttl.includes("<https://creativecommons.org/licenses/by/4.0/>"));
-  assert.equal(dataset("gbif-occurrences").reader, null);
+  // The world's occurrence records are read (`lib/api/gbif.js`); the camera traps are not.
+  assert.equal(dataset("gbif-occurrences").reader, "gbif-occurrences");
+  assert.equal(dataset("snapshot-safari-kruger").reader, null);
 });
 
 test("covering takes the dataset that covers place, window and variable, and no other", () => {
@@ -177,11 +179,17 @@ test("what cannot be bound is open, and says which of three things it needs", ()
       { slot: "balance", role: "derived", tool: "energy-balance", takes: { series: "sightings" } },
     ],
   };
-  const ext = assemble(animals, { place: PLACE, asOf: TODAY, params, gdw });
+  // With the whole catalogue, sightings are bound to the one covering dataset that is read.
+  const whole = assemble(animals, { place: PLACE, asOf: TODAY, params, gdw }).slots.find((s) => s.slot === "sightings");
+  assert.deepEqual(whole.covering, ["gbif-occurrences", "snapshot-safari-kruger"]);
+  assert.equal(whole.status, "bound");
+  assert.equal(whole.binding.dataset, "gbif-occurrences");
+
+  // With only the camera traps to cover them: covered, and nothing here reads it.
+  const ext = assemble(animals, { place: PLACE, asOf: TODAY, params, gdw, datasets: DATASETS.filter((d) => d.id !== "gbif-occurrences") });
   const get = (slot) => ext.slots.find((s) => s.slot === slot);
-  // Covered, and nothing here reads it.
-  assert.deepEqual(get("sightings").covering, ["gbif-occurrences", "snapshot-safari-kruger"]);
-  assert.match(get("sightings").needs, /a reader for gbif-occurrences or snapshot-safari-kruger/);
+  assert.deepEqual(get("sightings").covering, ["snapshot-safari-kruger"]);
+  assert.match(get("sightings").needs, /a reader for snapshot-safari-kruger: it covers this, and nothing here fetches its readings/);
   // Not covered by anything in the catalogue.
   assert.match(get("sea").needs, /a dataset in the catalogue that covers/);
   // A tool nobody declares.

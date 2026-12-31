@@ -11,6 +11,13 @@
  * - **refused** (`refused`): it is not drawn, with what it needs. A refusal is an answer:
  *   it names the reading, the model or the mark that is missing.
  *
+ * ⭐ On top of that, a template may be drawn **in a section** (`sections`): one of the
+ * section pages (Climate, Atmosphere, Relief, Soil, Vegetation, Plants and animals, Checks,
+ * Passes, Orbits and ground) draws it as a chart of its own kind: a box plot as a box plot,
+ * a wind rose as a rose. Which chart draws which template is read from the section pages
+ * themselves (`drawn.js`), and it overrides a refusal written below: a template is refused
+ * only while nothing draws it.
+ *
  * ⭐ The numbers come from this file and nowhere else: `tally()` counts them, a test holds
  * the count of entries to 250, and the page prints what `tally()` returns.
  *
@@ -23,6 +30,9 @@
  *   and the one profile is a piece of ground with none.
  * - `not-applicable`: the template assumes something the exchange does not claim.
  */
+
+import { DRAWN } from "./drawn.js";
+import { SECTIONS } from "./sections.js";
 
 export const FAMILIES = Object.freeze([
   { id: "ground", label: "Ground and below", from: 1, to: 20 },
@@ -331,6 +341,13 @@ const LIST = [
 
 const familyOf = (n) => FAMILIES.find((f) => n >= f.from && n <= f.to);
 
+const hrefOf = Object.fromEntries(SECTIONS.map((s) => [s.id, s]));
+
+/** The charts of the section pages that draw a template: `[{section, label, href, title, kind}]`. */
+function chartsOf(n) {
+  return DRAWN.filter((d) => d.n === n).map((d) => ({ section: d.section, label: hrefOf[d.section]?.label ?? d.section, href: hrefOf[d.section]?.href ?? null, title: d.title, kind: d.kind }));
+}
+
 /** Every template: `{n, id, name, what, family, figure? | page? | refused?, …}`. */
 export const TEMPLATES = Object.freeze(
   LIST.map(([n, name, what, does]) =>
@@ -340,8 +357,9 @@ export const TEMPLATES = Object.freeze(
       name,
       what,
       family: familyOf(n).id,
-      state: does.figure ? "drawn" : does.page ? "page" : "refused",
       ...does,
+      sections: chartsOf(n),
+      state: does.figure || chartsOf(n).length ? "drawn" : does.page ? "page" : "refused",
     })
   )
 );
@@ -358,6 +376,7 @@ export function tally(templates = TEMPLATES) {
     refused: list.filter((t) => t.state === "refused").length,
   });
   const why = {};
-  for (const t of templates) if (t.refused) why[t.refused] = (why[t.refused] ?? 0) + 1;
-  return { ...count(templates), families: Object.fromEntries(FAMILIES.map((f) => [f.id, count(templates.filter((t) => t.family === f.id))])), why };
+  for (const t of templates) if (t.state === "refused") why[t.refused] = (why[t.refused] ?? 0) + 1;
+  const charts = templates.flatMap((t) => t.sections);
+  return { ...count(templates), kinds: new Set(DRAWN.map((d) => d.kind)).size, charts: new Set(DRAWN.map((d) => `${d.section}|${d.title}`)).size, in_sections: templates.filter((t) => t.sections.length).length, links: charts.length, families: Object.fromEntries(FAMILIES.map((f) => [f.id, count(templates.filter((t) => t.family === f.id))])), why };
 }
