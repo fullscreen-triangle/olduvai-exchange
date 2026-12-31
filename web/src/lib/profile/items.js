@@ -128,6 +128,16 @@ export const ITEMS = Object.freeze({
     reads: ["place"],
     layer: null,
   },
+  "/dashboard/science": {
+    key: "views",
+    label: "Scientific views",
+    band: "asserted",
+    question: "What do the readings of this ground show, drawn every way a scientist would draw them, and what is each mark made of?",
+    method:
+      "A catalogue of 250 kinds of scientific view. Each is drawn by spectacular over a table of what the exchange reads for the place, with its views linked through one crossfilter, or is drawn on another page, or is not drawn with what it would need. A selected mark opens as a record: the quantity, the ground and time it stands for, how it was made, what it rests on, and what was decided about it. Bands can be selected by a range as possible, certain or excluded.",
+    reads: ["place"],
+    layer: null,
+  },
   "/dashboard/prices": {
     key: "prices",
     label: "Economics",
@@ -154,6 +164,7 @@ export const FAMILIES = Object.freeze([
   { key: "life", label: "Flora and fauna", of: "extensions assembled per reason", profile: true, items: ["/dashboard/reasons"] },
   { key: "regions", label: "Your ground", of: "helicopter regions, drawn on the map", profile: true, items: ["/dashboard/regions"] },
   { key: "change", label: "Change", of: "the change test, on Sentinel-2 captures", profile: true, items: ["/dashboard/change", "/dashboard/growth"] },
+  { key: "views", label: "Views", of: "spectacular, over every table of readings", profile: true, items: ["/dashboard/science"] },
   { key: "sky", label: "Sky", of: "olduvai-core orbit", profile: true, items: ["/dashboard/satellites"] },
   { key: "roads", label: "Roads", of: "traffic provider", profile: true, items: ["/dashboard/traffic"] },
   { key: "markets", label: "Markets", of: "not connected", profile: true, items: ["/dashboard/prices", "/dashboard/advisories"] },

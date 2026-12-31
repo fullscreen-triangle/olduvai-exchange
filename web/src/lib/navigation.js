@@ -244,6 +244,19 @@ export const LEFT_RAIL = [
     kind: "context",
     blockedBy: null,
   },
+  /**
+   * ⭐ No route of its own. The page reads through the routes the other items already ask
+   * (`/api/sources/…`, `/api/regions/weather`, `/api/orbit/tracks`) and through the engines
+   * loaded in the tab; a table is read when a view that needs it is opened (note 63).
+   */
+  {
+    href: "/dashboard/science",
+    label: "Scientific views",
+    blurb: "A catalogue of 250 kinds of scientific view over this ground's readings: drawn, drawn elsewhere, or not drawn with the reason",
+    api: null,
+    kind: "context",
+    blockedBy: null,
+  },
   {
     href: "/dashboard/traffic",
     label: "Traffic",

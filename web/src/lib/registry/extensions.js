@@ -225,6 +225,23 @@ export const EXTENSIONS = Object.freeze([
       },
     ],
   },
+  {
+    id: "spectacular",
+    label: "Linked views (spectacular)",
+    repository: "fullscreen-triangle/spectacular (packages/viz)",
+    mounted: "page",
+    module: "lib/spectacular/runtime.js",
+    note:
+      "Linked views of one flat table over a crossfilter that runs in WebAssembly: a brush in one view filters the others, and a selection comes back as the records that pass. The Scientific views page draws its catalogue with it (lib/science/views.js), and the Reasons and Requirements pages their checks. It draws and selects; it decides nothing about what a record means.",
+    tools: [
+      {
+        name: "linked-views",
+        takes: ["table", "view_spec"],
+        gives: ["selected_records"],
+        question: "Which records of this table pass every brush drawn on its views?",
+      },
+    ],
+  },
   // Declared, not mounted. A reason that needs one of these has its slot left open, with
   // "mounting" as what it needs. They are listed so the registry says what exists.
   {

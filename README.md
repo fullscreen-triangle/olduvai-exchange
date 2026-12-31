@@ -68,7 +68,7 @@ Web client:
 
 ```bash
 cd web && npm install && npm run dev
-node --test $(find src -name '*.test.mjs')    # from web/: 884 tests, no browser and no server
+node --test $(find src -name '*.test.mjs')    # from web/: 907 tests, no browser and no server
 ```
 
 The web tests need nothing running. The ones under `lib/gdw`, `lib/machines` and `lib/reason`
