@@ -85,7 +85,8 @@ it, and a template is refused only while nothing draws it.
   convective energy, lifted index, each a band or the engine's refusal.
 - **Hours at the surface** (`lib/science/surface.js`): the same provider's hourly values with
   wind direction and the sun's radiation, 92 days back and 7 ahead. Not a station.
-- **Records of organisms** (`lib/api/gbif.js`): GBIF's occurrence records in a box of 0.1° either way from the place. Counts for
+- **Records of organisms** (`lib/api/gbif.js`): occurrence records of the Global Biodiversity
+  Information Facility (GBIF) in a box of 0.1° either way from the place. Counts for
   the whole box come from GBIF. Single records are a sample: the first 300 for each of the
   ten largest classes. GBIF is added to the privacy notice's list of services; the corners of
   the box are sent, and nothing else.
